@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { detectSystemJava } from './javaManager.js';
+import { relayClient } from './relayClient.js';
 import { accessRoutes, authMiddleware } from './routes/access.js';
 import { backupsRoutes } from './routes/backups.js';
 import { contentRoutes } from './routes/content.js';
@@ -13,6 +14,7 @@ import { playersRoutes } from './routes/players.js';
 import { serversRoutes } from './routes/servers.js';
 import { softwareRoutes } from './routes/software.js';
 import { systemRoutes } from './routes/system.js';
+import { tunnelsRoutes } from './routes/tunnels.js';
 import { worldsRoutes } from './routes/worlds.js';
 import { serverManager } from './serverManager.js';
 import { PROJECT_ROOT } from './store.js';
@@ -47,6 +49,7 @@ app.route('/api/servers', filesRoutes);
 app.route('/api/servers', worldsRoutes);
 app.route('/api/servers', contentRoutes);
 app.route('/api/servers', backupsRoutes);
+app.route('/api/servers', tunnelsRoutes);
 
 // Static frontend file serving (works identically on Bun and Node.js)
 const MIME_TYPES: Record<string, string> = {
@@ -145,6 +148,8 @@ function handleClientMessage(client: WsClient, raw: string): void {
 }
 
 serverManager.onEvent(broadcastEvent);
+relayClient.setChangeListener((serverId) => serverManager.refreshServer(serverId));
+relayClient.initAllFromStore();
 startSystemSampler((stats, point) => {
   broadcastEvent({ type: 'system:stats', stats, point });
 });
@@ -274,6 +279,7 @@ async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`\n[MCSOA] Received ${signal}, stopping running Minecraft servers...`);
+  relayClient.disconnectAll();
   await serverManager.stopAll();
   process.exit(0);
 }

@@ -17,6 +17,7 @@ import { PlayersPage } from './pages/PlayersPage';
 import { ServersPage } from './pages/ServersPage';
 import { SoftwarePage } from './pages/SoftwarePage';
 import { TaskManagerPage } from './pages/TaskManagerPage';
+import { TunnelsPage } from './pages/TunnelsPage';
 import { WorldsPage } from './pages/WorldsPage';
 import type {
   ConsoleLine,
@@ -41,6 +42,7 @@ const VALID_TABS: NavTab[] = [
   'access',
   'files',
   'backups',
+  'tunnels',
   'taskmanager',
 ];
 
@@ -470,6 +472,13 @@ export default function App() {
         return <FilesPage server={selectedServer} />;
       case 'backups':
         return <BackupsPage server={selectedServer} />;
+      case 'tunnels':
+        return (
+          <TunnelsPage
+            server={selectedServer}
+            onServerUpdated={handleServerUpdated}
+          />
+        );
     }
   };
 

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeCrash } from './crashAnalyzer.js';
 import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
+import { relayClient } from './relayClient.js';
 import {
   ensureEulaAccepted,
   readServerProperties,
@@ -197,11 +198,20 @@ class ServerManager {
   getServerView(cfg: ServerConfig): ServerView {
     const state = this.getOrInitState(cfg.id);
     const ip = detectLanIp();
-    const address = cfg.port === 25565 ? ip : `${ip}:${cfg.port}`;
+    const lanAddress = cfg.port === 25565 ? ip : `${ip}:${cfg.port}`;
+    const tunnel = relayClient.getRuntime(cfg.id);
+    const address =
+      tunnel.status === 'connected' && tunnel.publicDomain
+        ? tunnel.publicDomain
+        : lanAddress;
     return {
       ...cfg,
       ...state,
       address,
+      lanAddress,
+      publicDomain: tunnel.publicDomain,
+      tunnelStatus: tunnel.status,
+      tunnelError: tunnel.error,
     };
   }
 
@@ -662,6 +672,7 @@ class ServerManager {
   }
 
   async deleteServer(id: string): Promise<boolean> {
+    relayClient.disconnect(id);
     if (this.processes.has(id)) {
       await this.stopServer(id);
     }

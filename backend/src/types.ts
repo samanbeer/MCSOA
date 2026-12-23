@@ -39,6 +39,10 @@ export interface ServerConfig {
   jvmArgs: string;
   requiredJava: number;
   autoUpdate: 'ask' | 'auto' | 'off';
+  tunnelEnabled?: boolean;
+  tunnelSubdomain?: string;
+  tunnelToken?: string;
+  relayHost?: string;
   createdAt: string;
 }
 
@@ -60,6 +64,10 @@ export interface ServerRuntimeState {
 
 export interface ServerView extends ServerConfig, ServerRuntimeState {
   address: string;
+  lanAddress: string;
+  publicDomain: string | null;
+  tunnelStatus: 'disconnected' | 'connecting' | 'connected' | 'error';
+  tunnelError: string | null;
 }
 
 export interface SoftwareInfo {

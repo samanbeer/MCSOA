@@ -1,0 +1,248 @@
+import {
+  Check,
+  Copy,
+  Globe,
+  Loader2,
+  Power,
+  Radio,
+  Settings2,
+  Square,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import type { ServerView, TunnelInfo } from '../types';
+
+interface TunnelsPageProps {
+  server: ServerView;
+  onServerUpdated: (server: ServerView) => void;
+}
+
+export function TunnelsPage({ server, onServerUpdated }: TunnelsPageProps) {
+  const [info, setInfo] = useState<TunnelInfo | null>(null);
+  const [subdomain, setSubdomain] = useState(server.id);
+  const [relayHost, setRelayHost] = useState('relay.mcsoa.party:25565');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = async () => {
+    try {
+      const res = await api.getTunnel(server.id);
+      setInfo(res);
+      setSubdomain(res.subdomain || server.id);
+      setRelayHost(res.relayHost || 'relay.mcsoa.party:25565');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, [server.id, server.tunnelStatus, server.publicDomain]);
+
+  const handleSave = async (enabled: boolean) => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await api.saveTunnel(server.id, {
+        enabled,
+        subdomain: subdomain.trim(),
+        relayHost: relayHost.trim(),
+      });
+      setInfo(res);
+      if (res.server) onServerUpdated(res.server);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const liveStatus = server.tunnelStatus ?? info?.status ?? 'disconnected';
+  const liveDomain = server.publicDomain ?? info?.publicDomain ?? null;
+  const liveError = error ?? server.tunnelError ?? info?.error ?? null;
+  const baseDomain = info?.baseDomain ?? 'mcsoa.party';
+  const cleanPreview =
+    subdomain
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '')
+      .replace(/^[-_]+|[-_]+$/g, '') || server.id;
+
+  const handleCopy = () => {
+    if (!liveDomain) return;
+    void navigator.clipboard?.writeText(liveDomain);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className="page-container">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Tunnels</h1>
+          <div style={{ fontSize: 13.5, color: '#5d6673', fontWeight: 600, marginTop: 2 }}>
+            Share your server worldwide with a free <strong>*.{baseDomain}</strong> domain — no port forwarding or VPN needed.
+          </div>
+        </div>
+      </div>
+
+      {liveError && <div className="alert-error">{liveError}</div>}
+
+      {/* Hero Status Banner */}
+      <div className="hero-card" style={{ borderRadius: 10, marginBottom: 20 }}>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '5px 14px',
+            borderRadius: 999,
+            background:
+              liveStatus === 'connected'
+                ? 'rgba(38,184,50,0.22)'
+                : liveStatus === 'connecting'
+                ? 'rgba(230,145,0,0.25)'
+                : 'rgba(255,255,255,0.08)',
+            color:
+              liveStatus === 'connected'
+                ? '#4ade80'
+                : liveStatus === 'connecting'
+                ? '#fbbf24'
+                : '#cbd5e1',
+            fontSize: 12.5,
+            fontWeight: 700,
+            marginBottom: 12,
+          }}
+        >
+          <Radio size={14} />
+          {liveStatus === 'connected'
+            ? 'Connected — Public Worldwide (Frankfurt Relay)'
+            : liveStatus === 'connecting'
+            ? 'Connecting to Frankfurt Relay...'
+            : 'Local LAN Only'}
+        </div>
+
+        <div className="hero-address">
+          {liveDomain ?? `${cleanPreview}.${baseDomain}`}
+        </div>
+
+        {liveDomain && (
+          <button className="connect-pill" onClick={handleCopy}>
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+            {copied ? 'Copied!' : 'Copy Public Domain'}
+          </button>
+        )}
+      </div>
+
+      {/* Subdomain Setup Form */}
+      <div className="options-section">
+        <div className="options-section-title">
+          <Globe size={18} color="#26b832" />
+          MCSOA Cloud Public Domain
+        </div>
+
+        <p style={{ fontSize: 13.5, color: '#5d6673', lineHeight: 1.55, marginBottom: 16 }}>
+          Choose your custom Minecraft address below. Players anywhere in the world
+          just paste <strong>{cleanPreview}.{baseDomain}</strong> into Minecraft
+          Java Edition — no port number, no Tailscale, and no router configuration required.
+        </p>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'stretch',
+            gap: 0,
+            maxWidth: 520,
+            marginBottom: 16,
+          }}
+        >
+          <input
+            className="option-input"
+            style={{
+              flex: 1,
+              borderRadius: '7px 0 0 7px',
+              borderRight: 'none',
+              fontSize: 15,
+              padding: '10px 12px',
+            }}
+            value={subdomain}
+            onChange={(e) => setSubdomain(e.target.value)}
+            placeholder="samots_server1"
+          />
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              background: '#171a20',
+              color: '#4ade80',
+              fontWeight: 800,
+              fontSize: 14,
+              padding: '0 14px',
+              borderRadius: '0 7px 7px 0',
+              fontFamily: 'JetBrains Mono, monospace',
+            }}
+          >
+            .{baseDomain}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            className="btn-green"
+            disabled={saving || !subdomain.trim()}
+            onClick={() => void handleSave(true)}
+          >
+            {saving ? <Loader2 size={15} className="spin" /> : <Power size={15} />}
+            {liveStatus === 'connected' ? 'Update & Reconnect' : 'Enable Public Domain'}
+          </button>
+
+          {(info?.enabled || liveStatus === 'connected' || liveStatus === 'connecting') && (
+            <button
+              className="btn-danger"
+              disabled={saving}
+              onClick={() => void handleSave(false)}
+            >
+              <Square size={13} fill="currentColor" />
+              Disable Tunnel
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={() => setShowAdvanced((v) => !v)}
+            style={{ marginLeft: 'auto' }}
+          >
+            <Settings2 size={14} />
+            Advanced
+          </button>
+        </div>
+
+        {showAdvanced && (
+          <div
+            style={{
+              marginTop: 16,
+              paddingTop: 14,
+              borderTop: '1px solid #e2e7ef',
+            }}
+          >
+            <div className="form-field" style={{ maxWidth: 420 }}>
+              <label>Relay Server Host (host:port)</label>
+              <input
+                className="option-input"
+                value={relayHost}
+                onChange={(e) => setRelayHost(e.target.value)}
+                placeholder="relay.mcsoa.party:25565"
+              />
+              <span style={{ fontSize: 12, color: '#5d6673' }}>
+                Default Frankfurt relay: <code>relay.mcsoa.party:25565</code>.
+                You can also self-host <code>relay/index.mjs</code> on your own VPS.
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

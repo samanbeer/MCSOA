@@ -38,9 +38,36 @@ export function ConnectModal({ server, onClose }: ConnectModalProps) {
             to <strong>Multiplayer → Add Server</strong> and enter this address:
           </p>
 
+          {server.publicDomain && (
+            <div className="option-card" style={{ borderColor: '#26b832', background: '#f0fdf4' }}>
+              <div>
+                <div className="option-label" style={{ color: '#166534' }}>
+                  Public Worldwide Address
+                </div>
+                <div
+                  style={{
+                    fontFamily: 'JetBrains Mono, monospace',
+                    fontSize: 15,
+                    fontWeight: 800,
+                    marginTop: 4,
+                  }}
+                >
+                  {server.publicDomain}
+                </div>
+              </div>
+              <button
+                className="btn-green"
+                onClick={() => copyText('public', server.publicDomain!)}
+              >
+                {copiedField === 'public' ? <Check size={15} /> : <Copy size={15} />}
+                {copiedField === 'public' ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+          )}
+
           <div className="option-card">
             <div>
-              <div className="option-label">LAN Address</div>
+              <div className="option-label">Local LAN Address</div>
               <div
                 style={{
                   fontFamily: 'JetBrains Mono, monospace',
@@ -49,12 +76,12 @@ export function ConnectModal({ server, onClose }: ConnectModalProps) {
                   marginTop: 4,
                 }}
               >
-                {server.address}
+                {server.lanAddress ?? server.address}
               </div>
             </div>
             <button
               className="btn-green"
-              onClick={() => copyText('lan', server.address)}
+              onClick={() => copyText('lan', server.lanAddress ?? server.address)}
             >
               {copiedField === 'lan' ? <Check size={15} /> : <Copy size={15} />}
               {copiedField === 'lan' ? 'Copied' : 'Copy'}

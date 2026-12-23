@@ -14,6 +14,7 @@ import type {
   SoftwareVersion,
   SystemStats,
   TelemetryResponse,
+  TunnelInfo,
   WorldsData,
 } from './types';
 
@@ -386,6 +387,17 @@ export const api = {
       `/api/servers/${id}/backups/${encodeURIComponent(filename)}`,
       { method: 'DELETE' }
     ),
+
+  // Tunnels (MCSOA Cloud *.mcsoa.party)
+  getTunnel: (id: string) => request<TunnelInfo>(`/api/servers/${id}/tunnel`),
+  saveTunnel: (
+    id: string,
+    payload: { enabled: boolean; subdomain?: string; relayHost?: string }
+  ) =>
+    request<TunnelInfo & { server?: ServerView }>(`/api/servers/${id}/tunnel`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
 };
 
 export function getWsUrl(): string {

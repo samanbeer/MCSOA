@@ -54,6 +54,10 @@ export interface ServerView {
   tps: number | null;
   mspt: number | null;
   address: string;
+  lanAddress?: string;
+  publicDomain?: string | null;
+  tunnelStatus?: 'disconnected' | 'connecting' | 'connected' | 'error';
+  tunnelError?: string | null;
 }
 
 export interface SoftwareInfo {
@@ -226,6 +230,16 @@ export interface AuthUser {
   createdAt?: string;
 }
 
+export interface TunnelInfo {
+  enabled: boolean;
+  subdomain: string;
+  relayHost: string;
+  baseDomain: string;
+  status: 'disconnected' | 'connecting' | 'connected' | 'error';
+  publicDomain: string | null;
+  error: string | null;
+}
+
 export type NavTab =
   | 'servers'
   | 'server'
@@ -239,6 +253,7 @@ export type NavTab =
   | 'access'
   | 'files'
   | 'backups'
+  | 'tunnels'
   | 'taskmanager';
 
 export type WsEvent =

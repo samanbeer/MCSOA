@@ -1,7 +1,17 @@
-import { Check, Download, Loader2, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  Boxes,
+  Check,
+  Download,
+  KeyRound,
+  Loader2,
+  Package,
+  Search,
+  Upload,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import type {
+  ContentHit,
   ServerView,
   SoftwareId,
   SoftwareInfo,
@@ -13,16 +23,30 @@ interface SoftwarePageProps {
   onServerUpdated: (server: ServerView) => void;
 }
 
+type SoftwareTab = SoftwareId | 'modpacks';
+
 export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
   const [catalog, setCatalog] = useState<SoftwareInfo[]>([]);
-  const [selectedSoftware, setSelectedSoftware] = useState<SoftwareId>(
-    server.software
-  );
+  const [selectedTab, setSelectedTab] = useState<SoftwareTab>(server.software);
   const [includeSnapshots, setIncludeSnapshots] = useState(false);
   const [versions, setVersions] = useState<SoftwareVersion[]>([]);
   const [loadingVersions, setLoadingVersions] = useState(true);
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Modpack installer state
+  const [packSource, setPackSource] = useState<'modrinth' | 'curseforge'>('modrinth');
+  const [packQuery, setPackQuery] = useState('');
+  const [packHits, setPackHits] = useState<ContentHit[]>([]);
+  const [packSearching, setPackSearching] = useState(false);
+  const [installingPackId, setInstallingPackId] = useState<string | null>(null);
+  const [uploadingPack, setUploadingPack] = useState(false);
+  const [needsCfKey, setNeedsCfKey] = useState(false);
+  const [cfKeyMsg, setCfKeyMsg] = useState<string | null>(null);
+  const [cfKeyInput, setCfKeyInput] = useState('');
+  const [hasCfKey, setHasCfKey] = useState(false);
+  const packInputRef = useRef<HTMLInputElement>(null);
 
   const locked =
     server.status === 'starting' ||
@@ -38,11 +62,15 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
   }, []);
 
   useEffect(() => {
+    if (selectedTab === 'modpacks') {
+      void runPackSearch('', packSource);
+      return;
+    }
     let active = true;
     setLoadingVersions(true);
     setError(null);
     api
-      .listSoftwareVersions(selectedSoftware, includeSnapshots)
+      .listSoftwareVersions(selectedTab, includeSnapshots)
       .then((list) => {
         if (active) setVersions(list);
       })
@@ -55,13 +83,110 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
     return () => {
       active = false;
     };
-  }, [selectedSoftware, includeSnapshots]);
+  }, [selectedTab, includeSnapshots]);
 
-  const handleInstall = async (ver: string) => {
+  const runPackSearch = async (q: string, src: 'modrinth' | 'curseforge') => {
+    setPackSearching(true);
     setError(null);
+    setNeedsCfKey(false);
+    setCfKeyMsg(null);
     try {
-      const updated = await api.installSoftware(server.id, selectedSoftware, ver);
+      const res = await api.searchContent(server.id, q, src, 'modpack');
+      setPackHits(res.hits);
+      if (res.needsApiKey) {
+        setNeedsCfKey(true);
+        setCfKeyMsg(res.message ?? 'CurseForge API key required.');
+      } else if (src === 'curseforge') {
+        setHasCfKey(true);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setPackSearching(false);
+    }
+  };
+
+  const handleInstallVersion = async (ver: string) => {
+    if (selectedTab === 'modpacks') return;
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await api.installSoftware(server.id, selectedTab, ver);
       onServerUpdated(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleInstallModpack = async (hit: ContentHit) => {
+    if (locked) return;
+    setInstallingPackId(hit.projectId);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.installContent(
+        server.id,
+        hit.projectId,
+        hit.source,
+        'modpack',
+        true
+      );
+      if (res.server) onServerUpdated(res.server);
+      const loaderText =
+        res.detectedSoftware && res.detectedVersion
+          ? ` Auto-installed ${res.detectedSoftware.toUpperCase()} ${res.detectedVersion}!`
+          : '';
+      const disabledText =
+        res.disabledClientMods && res.disabledClientMods > 0
+          ? ` Disabled ${res.disabledClientMods} client-only mod(s) automatically.`
+          : '';
+      setNotice(
+        `${res.note ?? `Installed ${hit.title}`} (${res.installedFiles ?? 0} mods).${loaderText}${disabledText}`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setInstallingPackId(null);
+    }
+  };
+
+  const handleUploadModpack = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPack(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.uploadModpackZip(server.id, file, true);
+      if (res.server) onServerUpdated(res.server);
+      const loaderText =
+        res.detectedSoftware && res.detectedVersion
+          ? ` Auto-installed ${res.detectedSoftware.toUpperCase()} ${res.detectedVersion}!`
+          : '';
+      const disabledText =
+        res.disabledClientMods && res.disabledClientMods > 0
+          ? ` Disabled ${res.disabledClientMods} client-only mod(s) automatically.`
+          : '';
+      setNotice(
+        `${res.note ?? `Installed ${file.name}`} (${res.installedFiles} mods).${loaderText}${disabledText}`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setUploadingPack(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleSaveCfKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cfKeyInput.trim()) return;
+    try {
+      await api.saveCurseForgeKey(server.id, cfKeyInput.trim());
+      setHasCfKey(true);
+      setCfKeyInput('');
+      setNeedsCfKey(false);
+      void runPackSearch(packQuery, 'curseforge');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -82,13 +207,32 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
       </div>
 
       {error && <div className="alert-error">{error}</div>}
+      {notice && (
+        <div
+          style={{
+            background: '#eefbf0',
+            border: '1px solid #86efac',
+            color: '#166534',
+            padding: '11px 15px',
+            borderRadius: 7,
+            fontSize: 13.5,
+            fontWeight: 600,
+            marginBottom: 16,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <Check size={16} /> {notice}
+        </div>
+      )}
 
       {server.status === 'installing' && server.installProgress && (
         <div
           style={{
             background: '#1c1e21',
             color: '#fff',
-            borderRadius: 6,
+            borderRadius: 8,
             padding: 16,
             marginBottom: 20,
           }}
@@ -125,26 +269,26 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
             border: '1px solid #fde68a',
             color: '#92400e',
             padding: '10px 14px',
-            borderRadius: 5,
+            borderRadius: 6,
             marginBottom: 16,
             fontSize: 13.5,
             fontWeight: 600,
           }}
         >
-          Stop the server before switching software or Minecraft versions.
+          Stop the server before switching software, versions, or installing a modpack.
         </div>
       )}
 
-      {/* Software Type Selector */}
+      {/* Software Type Selector (Vanilla, Paper, Fabric, Forge + Modpacks) */}
       <div className="software-grid">
         {catalog.map((sw) => {
-          const isSelected = selectedSoftware === sw.id;
+          const isSelected = selectedTab === sw.id;
           const isCurrent = server.software === sw.id;
           return (
             <button
               key={sw.id}
               className={`software-card ${isSelected ? 'selected' : ''}`}
-              onClick={() => setSelectedSoftware(sw.id)}
+              onClick={() => setSelectedTab(sw.id)}
             >
               <div
                 style={{
@@ -168,152 +312,397 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
                   {isCurrent ? 'Active' : sw.badge}
                 </span>
               </div>
-              <p
-                style={{
-                  fontSize: 13,
-                  color: '#b0b7c3',
-                  lineHeight: 1.45,
-                }}
-              >
+              <p style={{ fontSize: 13, color: '#b0b7c3', lineHeight: 1.45 }}>
                 {sw.description}
               </p>
             </button>
           );
         })}
-      </div>
 
-      {/* Version Filter Bar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          marginBottom: 14,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            background: '#f4f6f8',
-            border: '1px solid #e2e6ea',
-            borderRadius: 5,
-            padding: '6px 12px',
-            flex: '1 1 240px',
-            maxWidth: 340,
-          }}
+        {/* Modpacks Card */}
+        <button
+          className={`software-card ${selectedTab === 'modpacks' ? 'selected' : ''}`}
+          onClick={() => setSelectedTab('modpacks')}
         >
-          <Search size={15} color="#5f6670" />
-          <input
-            style={{
-              border: 'none',
-              background: 'transparent',
-              outline: 'none',
-              width: '100%',
-              fontSize: 13.5,
-            }}
-            placeholder="Filter versions (e.g. 1.21.4)..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-
-        {(selectedSoftware === 'vanilla' || selectedSoftware === 'fabric') && (
-          <label
+          <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
-              fontSize: 13.5,
-              fontWeight: 600,
-              cursor: 'pointer',
+              justifyContent: 'space-between',
+              marginBottom: 8,
             }}
           >
-            <input
-              type="checkbox"
-              checked={includeSnapshots}
-              onChange={(e) => setIncludeSnapshots(e.target.checked)}
-            />
-            Show Snapshots / Pre-releases
-          </label>
-        )}
+            <span
+              style={{
+                fontSize: 18,
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+              }}
+            >
+              <Boxes size={18} color="#34d042" />
+              Modpacks
+            </span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                padding: '3px 8px',
+                borderRadius: 999,
+                background: '#26b832',
+                color: '#fff',
+              }}
+            >
+              Auto-Setup
+            </span>
+          </div>
+          <p style={{ fontSize: 13, color: '#b0b7c3', lineHeight: 1.45 }}>
+            Search Modrinth or CurseForge modpacks, or upload a .zip / .mrpack —
+            automatically installs the matching Forge/Fabric version.
+          </p>
+        </button>
       </div>
 
-      {/* Versions Grid */}
-      {loadingVersions ? (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: 32,
-            color: '#5f6670',
-            fontWeight: 600,
-          }}
-        >
-          <Loader2 size={18} className="spin" /> Loading {selectedSoftware}{' '}
-          versions...
+      {/* MODPACKS VIEW */}
+      {selectedTab === 'modpacks' ? (
+        <div>
+          <div className="options-section" style={{ padding: '16px 18px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+                marginBottom: 12,
+              }}
+            >
+              <div style={{ display: 'flex', gap: 6 }}>
+                <button
+                  className={packSource === 'modrinth' ? 'btn-dark' : 'btn-outline'}
+                  onClick={() => {
+                    setPackSource('modrinth');
+                    void runPackSearch(packQuery, 'modrinth');
+                  }}
+                >
+                  Modrinth
+                </button>
+                <button
+                  className={packSource === 'curseforge' ? 'btn-dark' : 'btn-outline'}
+                  onClick={() => {
+                    setPackSource('curseforge');
+                    void runPackSearch(packQuery, 'curseforge');
+                  }}
+                >
+                  CurseForge {hasCfKey ? '✓' : ''}
+                </button>
+              </div>
+
+              <div>
+                <input
+                  ref={packInputRef}
+                  type="file"
+                  accept=".zip,.mrpack"
+                  style={{ display: 'none' }}
+                  onChange={(e) => void handleUploadModpack(e)}
+                />
+                <button
+                  className="btn-green"
+                  disabled={locked || uploadingPack}
+                  onClick={() => packInputRef.current?.click()}
+                >
+                  {uploadingPack ? (
+                    <Loader2 size={14} className="spin" />
+                  ) : (
+                    <Upload size={14} />
+                  )}
+                  {uploadingPack
+                    ? 'Installing Modpack & Loader...'
+                    : 'Upload Modpack (.zip / .mrpack)'}
+                </button>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void runPackSearch(packQuery, packSource);
+              }}
+              style={{ display: 'flex', gap: 8 }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flex: 1,
+                  background: '#f5f7fa',
+                  border: '1px solid #d0d7e2',
+                  borderRadius: 7,
+                  padding: '8px 12px',
+                }}
+              >
+                <Search size={16} color="#5f6670" />
+                <input
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    outline: 'none',
+                    width: '100%',
+                    fontSize: 14,
+                  }}
+                  placeholder={`Search ${packSource === 'modrinth' ? 'Modrinth' : 'CurseForge'} modpacks (e.g. Cobblemon, All the Mods, Better MC)...`}
+                  value={packQuery}
+                  onChange={(e) => setPackQuery(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn-green" disabled={packSearching}>
+                {packSearching ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
+                Search
+              </button>
+            </form>
+          </div>
+
+          {packSource === 'curseforge' && needsCfKey && (
+            <form onSubmit={handleSaveCfKey} className="options-section">
+              <div className="options-section-title">
+                <KeyRound size={17} color="#26b832" />
+                Connect CurseForge API Key
+              </div>
+              <p style={{ fontSize: 13.5, color: '#5f6670', marginBottom: 12 }}>
+                {cfKeyMsg}
+              </p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <input
+                  type="password"
+                  className="option-input"
+                  style={{ flex: '1 1 260px' }}
+                  placeholder="Paste CurseForge API key ($2a$10$...)"
+                  value={cfKeyInput}
+                  onChange={(e) => setCfKeyInput(e.target.value)}
+                  required
+                />
+                <button type="submit" className="btn-green">
+                  <KeyRound size={14} /> Save Key
+                </button>
+              </div>
+            </form>
+          )}
+
+          {packSearching ? (
+            <div style={{ padding: 28, display: 'flex', gap: 10, alignItems: 'center', color: '#5d6673' }}>
+              <Loader2 size={18} className="spin" /> Searching modpacks...
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))',
+                gap: 12,
+              }}
+            >
+              {packHits.map((hit) => {
+                const busy = installingPackId === hit.projectId;
+                return (
+                  <div
+                    key={`${hit.source}:${hit.projectId}`}
+                    className="option-card"
+                    style={{ alignItems: 'flex-start' }}
+                  >
+                    <div style={{ display: 'flex', gap: 12, flex: 1, minWidth: 0 }}>
+                      {hit.iconUrl ? (
+                        <img
+                          src={hit.iconUrl}
+                          alt={hit.title}
+                          width={48}
+                          height={48}
+                          style={{ borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            width: 48,
+                            height: 48,
+                            borderRadius: 8,
+                            background: '#1c1e21',
+                            display: 'grid',
+                            placeItems: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Package size={22} color="#26b832" />
+                        </div>
+                      )}
+                      <div style={{ minWidth: 0 }}>
+                        <div className="option-label">{hit.title}</div>
+                        <div
+                          className="option-desc"
+                          style={{
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          {hit.description}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: '#6b7280', marginTop: 5, fontWeight: 600 }}>
+                          by {hit.author} · {(hit.downloads / 1000).toFixed(0)}k downloads
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      className="btn-green"
+                      style={{ padding: '6px 11px', flexShrink: 0 }}
+                      disabled={locked || busy || installingPackId !== null}
+                      onClick={() => void handleInstallModpack(hit)}
+                    >
+                      {busy ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
+                      {busy ? 'Installing...' : 'Install'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       ) : (
-        <div className="version-list">
-          {filtered.slice(0, 90).map((v) => {
-            const installed =
-              server.software === selectedSoftware &&
-              server.version === v.version &&
-              Boolean(server.jarFile);
-            return (
-              <div
-                key={v.version}
-                className={`version-row ${installed ? 'installed' : ''}`}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: 14.5 }}>
-                    {v.version}
-                  </div>
-                  {v.type !== 'release' && (
-                    <span
-                      style={{
-                        fontSize: 11,
-                        color: '#b45309',
-                        fontWeight: 700,
-                      }}
-                    >
-                      {v.type}
-                    </span>
-                  )}
-                </div>
+        /* STANDARD SOFTWARE VERSIONS VIEW */
+        <>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              marginBottom: 14,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                background: '#fff',
+                border: '1px solid #d0d7e2',
+                borderRadius: 7,
+                padding: '7px 12px',
+                flex: '1 1 240px',
+                maxWidth: 340,
+              }}
+            >
+              <Search size={15} color="#5f6670" />
+              <input
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  outline: 'none',
+                  width: '100%',
+                  fontSize: 13.5,
+                }}
+                placeholder="Filter versions (e.g. 1.20.1)..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
 
-                {installed ? (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      color: '#198a22',
-                      fontWeight: 700,
-                      fontSize: 12.5,
-                    }}
+            {(selectedTab === 'vanilla' || selectedTab === 'fabric') && (
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={includeSnapshots}
+                  onChange={(e) => setIncludeSnapshots(e.target.checked)}
+                />
+                Show Snapshots / Pre-releases
+              </label>
+            )}
+          </div>
+
+          {loadingVersions ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: 32,
+                color: '#5f6670',
+                fontWeight: 600,
+              }}
+            >
+              <Loader2 size={18} className="spin" /> Loading {selectedTab}{' '}
+              versions...
+            </div>
+          ) : (
+            <div className="version-list">
+              {filtered.slice(0, 90).map((v) => {
+                const installed =
+                  server.software === selectedTab &&
+                  server.version === v.version &&
+                  Boolean(server.jarFile);
+                return (
+                  <div
+                    key={v.version}
+                    className={`version-row ${installed ? 'installed' : ''}`}
                   >
-                    <Check size={15} /> Installed
-                  </span>
-                ) : (
-                  <button
-                    className="btn-green"
-                    style={{ padding: '5px 10px', fontSize: 12.5 }}
-                    disabled={locked}
-                    onClick={() => handleInstall(v.version)}
-                  >
-                    <Download size={13} />
-                    Install
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14.5 }}>
+                        {v.version}
+                      </div>
+                      {v.type !== 'release' && (
+                        <span
+                          style={{
+                            fontSize: 11,
+                            color: '#b45309',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {v.type}
+                        </span>
+                      )}
+                    </div>
+
+                    {installed ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          color: '#198a22',
+                          fontWeight: 700,
+                          fontSize: 12.5,
+                        }}
+                      >
+                        <Check size={15} /> Installed
+                      </span>
+                    ) : (
+                      <button
+                        className="btn-green"
+                        style={{ padding: '5px 10px', fontSize: 12.5 }}
+                        disabled={locked}
+                        onClick={() => handleInstallVersion(v.version)}
+                      >
+                        <Download size={13} />
+                        Install
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

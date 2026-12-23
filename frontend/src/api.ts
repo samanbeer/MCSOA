@@ -301,7 +301,8 @@ export const api = {
     id: string,
     projectId: string,
     source: 'modrinth' | 'curseforge' = 'modrinth',
-    kind?: 'plugin' | 'mod' | 'modpack'
+    kind?: 'plugin' | 'mod' | 'modpack',
+    autoSetupLoader = true
   ) =>
     request<{
       ok: boolean;
@@ -309,13 +310,18 @@ export const api = {
       version: string;
       note?: string;
       installedFiles?: number;
+      disabledClientMods?: number;
+      detectedSoftware?: SoftwareId | null;
+      detectedVersion?: string | null;
+      server?: ServerView;
     }>(`/api/servers/${id}/content/install`, {
       method: 'POST',
-      body: JSON.stringify({ projectId, source, kind }),
+      body: JSON.stringify({ projectId, source, kind, autoSetupLoader }),
     }),
-  uploadModpackZip: async (id: string, file: File) => {
+  uploadModpackZip: async (id: string, file: File, autoSetupLoader = true) => {
     const fd = new FormData();
     fd.append('file', file);
+    fd.append('autoSetupLoader', String(autoSetupLoader));
     const res = await fetch(`/api/servers/${id}/content/upload-modpack`, {
       method: 'POST',
       credentials: 'same-origin',
@@ -329,6 +335,10 @@ export const api = {
       filename: string;
       format: string;
       installedFiles: number;
+      disabledClientMods?: number;
+      detectedSoftware?: SoftwareId | null;
+      detectedVersion?: string | null;
+      server?: ServerView;
       note?: string;
     };
   },

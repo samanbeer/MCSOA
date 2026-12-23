@@ -6,7 +6,45 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { Hono } from 'hono';
+import { serverManager } from '../serverManager.js';
 import { DATA_DIR, ensureDataDirs, getServerDir, store } from '../store.js';
+import type { SoftwareId } from '../types.js';
+
+const CLIENT_ONLY_PATTERNS = [
+  /^missingmodschecker/i,
+  /^oculus[-_]/i,
+  /^iris[-_]/i,
+  /^embeddium[-_]/i,
+  /^rubidium[-_]/i,
+  /^sodium[-_]/i,
+  /^sodium-extra/i,
+  /^reeses[-_]sodium/i,
+  /^entity_texture_features/i,
+  /^entity_model_features/i,
+  /^3dskinlayers/i,
+  /^skinlayers3d/i,
+  /^immediatelyfast/i,
+  /^dynamic-fps/i,
+  /^dynamicfps/i,
+  /^blur[-_]/i,
+  /^legendarytooltips/i,
+  /^appleskin/i,
+  /^drippyloadingscreen/i,
+  /^fancymenu/i,
+];
+
+function disableKnownClientOnlyMods(modsDir: string): number {
+  if (!fs.existsSync(modsDir)) return 0;
+  let disabled = 0;
+  for (const entry of fs.readdirSync(modsDir)) {
+    if (!entry.endsWith('.jar')) continue;
+    if (CLIENT_ONLY_PATTERNS.some((rx) => rx.test(entry))) {
+      fs.renameSync(path.join(modsDir, entry), path.join(modsDir, `${entry}.disabled`));
+      disabled++;
+    }
+  }
+  return disabled;
+}
 
 const execFileAsync = promisify(execFile);
 
@@ -95,13 +133,24 @@ async function extractZip(archivePath: string, destDir: string): Promise<void> {
 
 async function installExtractedModpack(
   extractDir: string,
-  serverDir: string
+  serverDir: string,
+  options?: { cleanOldMods?: boolean }
 ): Promise<{
   format: 'mrpack' | 'curseforge-server' | 'curseforge-manifest';
   installedFiles: number;
   skippedClientMods: number;
+  disabledClientMods: number;
+  detectedSoftware: SoftwareId | null;
+  detectedVersion: string | null;
   note?: string;
 }> {
+  if (options?.cleanOldMods) {
+    const oldMods = path.join(serverDir, 'mods');
+    if (fs.existsSync(oldMods)) {
+      fs.rmSync(oldMods, { recursive: true, force: true });
+    }
+  }
+
   // Unwrap single top-level directory if present
   let root = extractDir;
   const top = fs.readdirSync(extractDir, { withFileTypes: true });
@@ -119,12 +168,21 @@ async function installExtractedModpack(
   if (fs.existsSync(mrIndexPath)) {
     const index = JSON.parse(fs.readFileSync(mrIndexPath, 'utf-8')) as {
       name?: string;
+      dependencies?: Record<string, string>;
       files?: Array<{
         path: string;
         downloads: string[];
         env?: { client?: string; server?: string };
       }>;
     };
+
+    const deps = index.dependencies ?? {};
+    const detectedVersion = deps.minecraft ?? null;
+    const detectedSoftware: SoftwareId | null = deps['fabric-loader']
+      ? 'fabric'
+      : deps.forge
+      ? 'forge'
+      : null;
 
     for (const ov of ['overrides', 'server-overrides']) {
       const ovDir = path.join(root, ov);
@@ -144,7 +202,6 @@ async function installExtractedModpack(
       return Boolean(f.downloads?.[0]);
     });
 
-    // Download mods in parallel batches of 5
     for (let i = 0; i < queue.length; i += 5) {
       const batch = queue.slice(i, i + 5);
       await Promise.all(
@@ -162,10 +219,15 @@ async function installExtractedModpack(
       );
     }
 
+    const disabledClientMods = disableKnownClientOnlyMods(path.join(serverDir, 'mods'));
+
     return {
       format: 'mrpack',
       installedFiles: installed,
       skippedClientMods: skipped,
+      disabledClientMods,
+      detectedSoftware,
+      detectedVersion,
       note: `Installed Modrinth modpack${index.name ? ` "${index.name}"` : ''}.`,
     };
   }
@@ -180,6 +242,44 @@ async function installExtractedModpack(
         fs.cpSync(src, path.join(serverDir, d), { recursive: true, force: true });
       }
     }
+
+    // Try to detect loader & MC version from manifest.json (if bundled) or mod filenames
+    let detectedSoftware: SoftwareId | null = null;
+    let detectedVersion: string | null = null;
+    const bundledManifest = path.join(root, 'manifest.json');
+    if (fs.existsSync(bundledManifest)) {
+      try {
+        const m = JSON.parse(fs.readFileSync(bundledManifest, 'utf-8')) as {
+          minecraft?: { version?: string; modLoaders?: Array<{ id: string }> };
+        };
+        detectedVersion = m.minecraft?.version ?? null;
+        const loaderId = m.minecraft?.modLoaders?.[0]?.id?.toLowerCase() ?? '';
+        if (loaderId.startsWith('forge')) detectedSoftware = 'forge';
+        else if (loaderId.startsWith('fabric')) detectedSoftware = 'fabric';
+      } catch {}
+    }
+
+    const modFiles = fs.readdirSync(path.join(serverDir, 'mods'));
+    if (!detectedSoftware) {
+      const hasForge = modFiles.some((f) => /forge/i.test(f));
+      const hasFabric = modFiles.some((f) => /fabric/i.test(f));
+      if (hasForge && !hasFabric) detectedSoftware = 'forge';
+      else if (hasFabric && !hasForge) detectedSoftware = 'fabric';
+    }
+    if (!detectedVersion) {
+      const verCounts = new Map<string, number>();
+      for (const f of modFiles) {
+        const m = f.match(/(1\.(?:16|17|18|19|20|21)(?:\.\d+)?)/);
+        if (m) verCounts.set(m[1], (verCounts.get(m[1]) ?? 0) + 1);
+      }
+      let best: [string, number] | null = null;
+      for (const entry of verCounts.entries()) {
+        if (!best || entry[1] > best[1]) best = entry;
+      }
+      if (best) detectedVersion = best[0];
+    }
+
+    const disabledClientMods = disableKnownClientOnlyMods(path.join(serverDir, 'mods'));
     const modCount = fs
       .readdirSync(path.join(serverDir, 'mods'))
       .filter((f) => f.endsWith('.jar')).length;
@@ -188,6 +288,9 @@ async function installExtractedModpack(
       format: 'curseforge-server',
       installedFiles: modCount,
       skippedClientMods: 0,
+      disabledClientMods,
+      detectedSoftware,
+      detectedVersion,
       note: 'Extracted CurseForge server pack (mods & configs).',
     };
   }
@@ -198,8 +301,17 @@ async function installExtractedModpack(
     const manifest = JSON.parse(fs.readFileSync(cfManifestPath, 'utf-8')) as {
       name?: string;
       overrides?: string;
+      minecraft?: { version?: string; modLoaders?: Array<{ id: string }> };
       files?: Array<{ projectID: number; fileID: number; required?: boolean }>;
     };
+
+    const detectedVersion = manifest.minecraft?.version ?? null;
+    const loaderId = manifest.minecraft?.modLoaders?.[0]?.id?.toLowerCase() ?? '';
+    const detectedSoftware: SoftwareId | null = loaderId.startsWith('forge')
+      ? 'forge'
+      : loaderId.startsWith('fabric')
+      ? 'fabric'
+      : null;
 
     const ovDir = path.join(root, manifest.overrides || 'overrides');
     if (fs.existsSync(ovDir)) {
@@ -213,7 +325,10 @@ async function installExtractedModpack(
         format: 'curseforge-manifest',
         installedFiles: 0,
         skippedClientMods: 0,
-        note: `Copied overrides from "${manifest.name ?? 'modpack'}". This is a CurseForge manifest ZIP referencing ${cfFiles.length} mods — add a free CurseForge API key above (or upload the Server Pack ZIP) to download those mods automatically.`,
+        disabledClientMods: 0,
+        detectedSoftware,
+        detectedVersion,
+        note: `Copied overrides from "${manifest.name ?? 'modpack'}". This is a CurseForge manifest ZIP referencing ${cfFiles.length} mods — add a free CurseForge API key (or upload the Server Pack ZIP) to download those mods automatically.`,
       };
     }
 
@@ -247,10 +362,15 @@ async function installExtractedModpack(
       );
     }
 
+    const disabledClientMods = disableKnownClientOnlyMods(destModsDir);
+
     return {
       format: 'curseforge-manifest',
       installedFiles: installed,
       skippedClientMods: Math.max(0, cfFiles.length - installed),
+      disabledClientMods,
+      detectedSoftware,
+      detectedVersion,
       note: `Installed ${installed}/${cfFiles.length} mods from CurseForge manifest "${manifest.name ?? 'modpack'}".`,
     };
   }
@@ -509,12 +629,14 @@ contentRoutes.post('/:id/content/install', async (c) => {
     projectId?: string;
     source?: 'modrinth' | 'curseforge';
     kind?: 'plugin' | 'mod' | 'modpack';
+    autoSetupLoader?: boolean;
   };
   if (!body.projectId) return c.json({ error: 'projectId is required' }, 400);
 
   const source = body.source ?? 'modrinth';
   const meta = getContentFolder(cfg.software);
   const kind = body.kind ?? meta?.defaultKind ?? 'modpack';
+  const autoSetup = body.autoSetupLoader !== false && kind === 'modpack';
   const serverDir = getServerDir(id);
 
   try {
@@ -575,8 +697,24 @@ contentRoutes.post('/:id/content/install', async (c) => {
         try {
           await downloadFileTo(dlUrl, tmpZip);
           await extractZip(tmpZip, tmpDir);
-          const result = await installExtractedModpack(tmpDir, serverDir);
-          return c.json({ ok: true, filename: dlName, version: 'modpack', ...result });
+          const result = await installExtractedModpack(tmpDir, serverDir, {
+            cleanOldMods: autoSetup,
+          });
+          let serverView = serverManager.getServerViewById(id);
+          if (autoSetup && result.detectedSoftware && result.detectedVersion) {
+            serverView = await serverManager.installSoftware(
+              id,
+              result.detectedSoftware,
+              result.detectedVersion
+            );
+          }
+          return c.json({
+            ok: true,
+            filename: dlName,
+            version: result.detectedVersion ?? 'modpack',
+            server: serverView,
+            ...result,
+          });
         } finally {
           fs.rmSync(tmpZip, { force: true });
           fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -635,11 +773,22 @@ contentRoutes.post('/:id/content/install', async (c) => {
       try {
         await downloadFileTo(file.url, tmpPack);
         await extractZip(tmpPack, tmpDir);
-        const result = await installExtractedModpack(tmpDir, serverDir);
+        const result = await installExtractedModpack(tmpDir, serverDir, {
+          cleanOldMods: autoSetup,
+        });
+        let serverView = serverManager.getServerViewById(id);
+        if (autoSetup && result.detectedSoftware && result.detectedVersion) {
+          serverView = await serverManager.installSoftware(
+            id,
+            result.detectedSoftware,
+            result.detectedVersion
+          );
+        }
         return c.json({
           ok: true,
           filename: file.filename,
-          version: chosen.version_number,
+          version: result.detectedVersion ?? chosen.version_number,
+          server: serverView,
           ...result,
         });
       } finally {
@@ -683,8 +832,19 @@ contentRoutes.post('/:id/content/upload-modpack', async (c) => {
   try {
     fs.writeFileSync(tmpZip, Buffer.from(await file.arrayBuffer()));
     await extractZip(tmpZip, tmpDir);
-    const result = await installExtractedModpack(tmpDir, getServerDir(id));
-    return c.json({ ok: true, filename: file.name, ...result });
+    const autoSetup = String(formData.get('autoSetupLoader') ?? 'true') !== 'false';
+    const result = await installExtractedModpack(tmpDir, getServerDir(id), {
+      cleanOldMods: autoSetup,
+    });
+    let serverView = serverManager.getServerViewById(id);
+    if (autoSetup && result.detectedSoftware && result.detectedVersion) {
+      serverView = await serverManager.installSoftware(
+        id,
+        result.detectedSoftware,
+        result.detectedVersion
+      );
+    }
+    return c.json({ ok: true, filename: file.name, server: serverView, ...result });
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
   } finally {

@@ -1285,8 +1285,8 @@ input[type='range']::-webkit-slider-thumb:hover {
 
 @keyframes pageTransitionIn {
   from {
-    opacity: 0;
-    transform: translateY(10px);
+    opacity: 0.96;
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -1296,8 +1296,8 @@ input[type='range']::-webkit-slider-thumb:hover {
 
 @keyframes fadeSlideUp {
   from {
-    opacity: 0;
-    transform: translateY(12px);
+    opacity: 0.96;
+    transform: translateY(8px);
   }
   to {
     opacity: 1;

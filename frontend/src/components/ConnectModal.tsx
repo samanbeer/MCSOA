@@ -90,7 +90,7 @@ export function ConnectModal({ server, onClose }: ConnectModalProps) {
 
           <div className="option-card">
             <div>
-              <div className="option-label">Port</div>
+              <div className="option-label">Java Port (TCP)</div>
               <div
                 style={{
                   fontFamily: 'JetBrains Mono, monospace',
@@ -110,6 +110,33 @@ export function ConnectModal({ server, onClose }: ConnectModalProps) {
               {copiedField === 'port' ? 'Copied' : 'Copy'}
             </button>
           </div>
+
+          {server.bedrockCrossplay && (
+            <div className="option-card" style={{ borderColor: '#26b832', background: '#f0fdf4' }}>
+              <div>
+                <div className="option-label" style={{ color: '#166534' }}>
+                  Bedrock Edition (UDP Port 19132)
+                </div>
+                <div
+                  style={{
+                    fontFamily: 'JetBrains Mono, monospace',
+                    fontSize: 14.5,
+                    fontWeight: 700,
+                    marginTop: 4,
+                  }}
+                >
+                  {(server.lanAddress ?? server.address).split(':')[0]} : 19132
+                </div>
+              </div>
+              <button
+                className="btn-green"
+                onClick={() => copyText('bedrock', '19132')}
+              >
+                {copiedField === 'bedrock' ? <Check size={15} /> : <Copy size={15} />}
+                {copiedField === 'bedrock' ? 'Copied' : 'Copy Port'}
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="modal-footer">

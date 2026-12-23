@@ -259,21 +259,10 @@ export default function App() {
   }, []);
 
   const navigateTab = useCallback((nextTab: NavTab, pushUrl = true) => {
-    const apply = () => setActiveTab(nextTab);
     if (pushUrl && window.location.pathname !== `/${nextTab}`) {
       window.history.pushState({ tab: nextTab }, '', `/${nextTab}`);
     }
-    const doc = document as Document & {
-      startViewTransition?: (cb: () => void) => void;
-    };
-    if (
-      typeof doc.startViewTransition === 'function' &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      doc.startViewTransition(apply);
-    } else {
-      apply();
-    }
+    setActiveTab(nextTab);
   }, []);
 
   useEffect(() => {
@@ -521,7 +510,6 @@ export default function App() {
           <div
             key={`${activeTab}:${selectedServerId ?? 'none'}`}
             className="page-transition-wrap"
-            style={{ viewTransitionName: 'main-page' }}
           >
             {renderMain()}
           </div>

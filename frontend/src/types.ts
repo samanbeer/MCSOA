@@ -58,6 +58,7 @@ export interface ServerView {
   address: string;
   lanAddress?: string;
   publicDomain?: string | null;
+  bedrockPort?: number | null;
   tunnelStatus?: 'disconnected' | 'connecting' | 'connected' | 'error';
   tunnelError?: string | null;
 }

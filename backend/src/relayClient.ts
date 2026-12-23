@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import dgram from 'node:dgram';
 import net from 'node:net';
 import WebSocket from 'ws';
 import { store } from './store.js';
@@ -11,6 +12,7 @@ export const DEFAULT_RELAY_DOMAIN =
 const FRAME_OPEN = 0x01;
 const FRAME_DATA = 0x02;
 const FRAME_CLOSE = 0x03;
+const FRAME_UDP = 0x05;
 
 function encodeFrame(type: number, connId: number, payload?: Buffer): Buffer {
   const len = payload ? payload.length : 0;
@@ -24,6 +26,7 @@ function encodeFrame(type: number, connId: number, payload?: Buffer): Buffer {
 export interface TunnelRuntime {
   status: 'disconnected' | 'connecting' | 'connected' | 'error';
   publicDomain: string | null;
+  bedrockPort: number | null;
   error: string | null;
 }
 
@@ -31,6 +34,7 @@ interface ActiveTunnel {
   serverId: string;
   ws: WebSocket | null;
   conns: Map<number, net.Socket>;
+  udpConns: Map<number, { sock: dgram.Socket; lastSeen: number }>;
   reconnectTimer: NodeJS.Timeout | null;
   stopped: boolean;
   runtime: TunnelRuntime;
@@ -49,6 +53,7 @@ class RelayClientManager {
       this.active.get(serverId)?.runtime ?? {
         status: 'disconnected',
         publicDomain: null,
+        bedrockPort: null,
         error: null,
       }
     );
@@ -114,11 +119,13 @@ class RelayClientManager {
       serverId,
       ws: null,
       conns: new Map(),
+      udpConns: new Map(),
       reconnectTimer: null,
       stopped: false,
       runtime: {
         status: 'connecting',
         publicDomain: null,
+        bedrockPort: null,
         error: null,
       },
     };
@@ -136,13 +143,15 @@ class RelayClientManager {
 
     const relayHost = cfg.relayHost || DEFAULT_RELAY_HOST;
     const proto = relayHost.startsWith('wss://') || relayHost.startsWith('ws://') ? '' : 'ws://';
+    const bedrockParam = cfg.bedrockCrossplay ? '&bedrock=1' : '';
     const url = `${proto}${relayHost}/tunnel?subdomain=${encodeURIComponent(
       cfg.tunnelSubdomain
-    )}&token=${encodeURIComponent(cfg.tunnelToken)}`;
+    )}&token=${encodeURIComponent(cfg.tunnelToken)}${bedrockParam}`;
 
     entry.runtime = {
       status: 'connecting',
       publicDomain: null,
+      bedrockPort: null,
       error: null,
     };
     this.onChange?.(entry.serverId);
@@ -156,11 +165,13 @@ class RelayClientManager {
           const msg = JSON.parse(data.toString('utf-8')) as {
             type?: string;
             domain?: string;
+            bedrockPort?: number | null;
           };
           if (msg.type === 'ready' && msg.domain) {
             entry.runtime = {
               status: 'connected',
               publicDomain: msg.domain,
+              bedrockPort: msg.bedrockPort ?? null,
               error: null,
             };
             this.onChange?.(entry.serverId);
@@ -175,6 +186,30 @@ class RelayClientManager {
       if (buf.length < 5) return;
       const type = buf[0];
       const connId = buf.readUInt32BE(1);
+
+      if (type === FRAME_UDP) {
+        let udpEntry = entry.udpConns.get(connId);
+        if (!udpEntry) {
+          const sock = dgram.createSocket('udp4');
+          udpEntry = { sock, lastSeen: Date.now() };
+          entry.udpConns.set(connId, udpEntry);
+          sock.on('message', (reply) => {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(encodeFrame(FRAME_UDP, connId, reply));
+            }
+          });
+          sock.on('error', () => {
+            entry.udpConns.delete(connId);
+            try {
+              sock.close();
+            } catch {}
+          });
+        } else {
+          udpEntry.lastSeen = Date.now();
+        }
+        udpEntry.sock.send(buf.subarray(5), 19132, '127.0.0.1');
+        return;
+      }
 
       if (type === FRAME_OPEN) {
         const fresh = store.get(entry.serverId);
@@ -221,16 +256,22 @@ class RelayClientManager {
         } catch {}
       }
       entry.conns.clear();
+      for (const u of entry.udpConns.values()) {
+        try {
+          u.sock.close();
+        } catch {}
+      }
+      entry.udpConns.clear();
       entry.ws = null;
 
       if (entry.stopped) return;
 
       const reason = reasonBuf?.toString('utf-8') || '';
       if (code === 4009) {
-        // Subdomain already taken by another user — do not spam reconnect
         entry.runtime = {
           status: 'error',
           publicDomain: null,
+          bedrockPort: null,
           error: reason || 'Subdomain is already taken by another server',
         };
         this.onChange?.(entry.serverId);
@@ -240,6 +281,7 @@ class RelayClientManager {
       entry.runtime = {
         status: 'connecting',
         publicDomain: null,
+        bedrockPort: null,
         error: reason || null,
       };
       this.onChange?.(entry.serverId);
@@ -251,6 +293,7 @@ class RelayClientManager {
       entry.runtime = {
         status: 'error',
         publicDomain: null,
+        bedrockPort: null,
         error: err.message,
       };
       this.onChange?.(entry.serverId);
@@ -273,6 +316,12 @@ class RelayClientManager {
       } catch {}
     }
     entry.conns.clear();
+    for (const u of entry.udpConns.values()) {
+      try {
+        u.sock.close();
+      } catch {}
+    }
+    entry.udpConns.clear();
     this.active.delete(serverId);
   }
 

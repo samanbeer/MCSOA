@@ -22,6 +22,7 @@ tunnelsRoutes.get('/:id/tunnel', (c) => {
     baseDomain: DEFAULT_RELAY_DOMAIN,
     status: rt.status,
     publicDomain: rt.publicDomain,
+    bedrockPort: rt.bedrockPort,
     error: rt.error,
   });
 });

@@ -398,6 +398,9 @@ export function DashboardPage({
         const bedrockHost =
           server.publicDomain ||
           (server.lanAddress ?? server.address).split(':')[0];
+        const bedrockPort = server.publicDomain
+          ? server.bedrockPort ?? 19132
+          : 19132;
         return (
           <div className="ex-info-group">
             <div className="ex-info-tab">
@@ -425,12 +428,14 @@ export function DashboardPage({
                   Address:{' '}
                   <code style={{ color: '#4ade80' }}>{bedrockHost}</code>
                   &nbsp;&nbsp;·&nbsp;&nbsp;Bedrock Port (UDP):{' '}
-                  <code style={{ color: '#4ade80' }}>19132</code>
+                  <code style={{ color: '#4ade80' }}>{bedrockPort}</code>
                 </div>
                 <button
                   className="btn-green"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(`${bedrockHost}:19132`);
+                    void navigator.clipboard?.writeText(
+                      `${bedrockHost}:${bedrockPort}`
+                    );
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1500);
                   }}
@@ -461,7 +466,7 @@ export function DashboardPage({
                   <li>
                     Enter <strong>Server Address</strong>:{' '}
                     <code>{bedrockHost}</code> and <strong>Port</strong>:{' '}
-                    <code>19132</code>.
+                    <code>{bedrockPort}</code>.
                   </li>
                   <li>
                     Tap <strong>Save &amp; Join</strong> — no Java account is required

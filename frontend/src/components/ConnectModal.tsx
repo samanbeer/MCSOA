@@ -111,34 +111,40 @@ export function ConnectModal({ server, onClose }: ConnectModalProps) {
             </button>
           </div>
 
-          {server.bedrockCrossplay && (
-            <div className="option-card" style={{ borderColor: '#26b832', background: '#f0fdf4' }}>
-              <div>
-                <div className="option-label" style={{ color: '#166534' }}>
-                  Bedrock Edition (UDP Port 19132)
+          {server.bedrockCrossplay && (() => {
+            const bPort = server.publicDomain
+              ? server.bedrockPort ?? 19132
+              : 19132;
+            const bHost =
+              server.publicDomain ||
+              (server.lanAddress ?? server.address).split(':')[0];
+            return (
+              <div className="option-card" style={{ borderColor: '#26b832', background: '#f0fdf4' }}>
+                <div>
+                  <div className="option-label" style={{ color: '#166534' }}>
+                    Bedrock Edition (UDP Port {bPort})
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: 'JetBrains Mono, monospace',
+                      fontSize: 14.5,
+                      fontWeight: 700,
+                      marginTop: 4,
+                    }}
+                  >
+                    {bHost} : {bPort}
+                  </div>
                 </div>
-                <div
-                  style={{
-                    fontFamily: 'JetBrains Mono, monospace',
-                    fontSize: 14.5,
-                    fontWeight: 700,
-                    marginTop: 4,
-                  }}
+                <button
+                  className="btn-green"
+                  onClick={() => copyText('bedrock', String(bPort))}
                 >
-                  {server.publicDomain ||
-                    (server.lanAddress ?? server.address).split(':')[0]}{' '}
-                  : 19132
-                </div>
+                  {copiedField === 'bedrock' ? <Check size={15} /> : <Copy size={15} />}
+                  {copiedField === 'bedrock' ? 'Copied' : 'Copy Port'}
+                </button>
               </div>
-              <button
-                className="btn-green"
-                onClick={() => copyText('bedrock', '19132')}
-              >
-                {copiedField === 'bedrock' ? <Check size={15} /> : <Copy size={15} />}
-                {copiedField === 'bedrock' ? 'Copied' : 'Copy Port'}
-              </button>
-            </div>
-          )}
+            );
+          })()}
         </div>
 
         <div className="modal-footer">

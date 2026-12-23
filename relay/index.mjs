@@ -1,20 +1,24 @@
+import dgram from 'node:dgram';
 import http from 'node:http';
 import net from 'node:net';
 import { WebSocketServer } from 'ws';
 
 const PUBLIC_PORT = Number(process.env.RELAY_PORT ?? '25565');
 const INTERNAL_WS_PORT = Number(process.env.RELAY_WS_PORT ?? '17878');
+const BEDROCK_PORT_START = Number(process.env.RELAY_BEDROCK_START ?? '19132');
+const BEDROCK_PORT_END = Number(process.env.RELAY_BEDROCK_END ?? '19150');
 const BASE_DOMAIN = (process.env.RELAY_DOMAIN ?? 'mcsoa.party').toLowerCase();
 
 // Binary framing protocol between MCSOA Relay <-> MCSOA Client:
 // [1 byte type][4 bytes UInt32BE connId][payload...]
-// 0x01 = OPEN  (Relay -> Client)
-// 0x02 = DATA  (Bidirectional)
-// 0x03 = CLOSE (Bidirectional)
-// 0x04 = PING/PONG keepalive
+// 0x01 = TCP OPEN  (Relay -> Client)
+// 0x02 = TCP DATA  (Bidirectional)
+// 0x03 = TCP CLOSE (Bidirectional)
+// 0x05 = UDP DGRAM (Bidirectional, connId = udpSessionId)
 const FRAME_OPEN = 0x01;
 const FRAME_DATA = 0x02;
 const FRAME_CLOSE = 0x03;
+const FRAME_UDP = 0x05;
 
 function encodeFrame(type, connId, payload) {
   const payloadBuf = payload ? Buffer.from(payload) : Buffer.alloc(0);
@@ -90,7 +94,6 @@ function parseMinecraftHandshake(buf) {
   off += 2;
 
   const nextState = readVarInt(buf, off);
-  // Strip Forge/BungeeCord null-separated suffixes (e.g. "myserver.mcsoa.party\0FML3\0")
   const cleanHost = rawHost.split('\0')[0].replace(/\.+$/, '').toLowerCase();
 
   return {
@@ -104,7 +107,6 @@ function parseMinecraftHandshake(buf) {
 function sendOfflineResponse(socket, host, nextState) {
   try {
     if (nextState === 1) {
-      // Status ping response so Multiplayer list shows a clean MCSOA message
       const statusJson = JSON.stringify({
         version: { name: 'MCSOA Offline', protocol: 0 },
         players: { max: 0, online: 0 },
@@ -115,7 +117,6 @@ function sendOfflineResponse(socket, host, nextState) {
       });
       socket.write(encodeMcPacket(0x00, encodeMcString(statusJson)));
     } else {
-      // Login disconnect packet
       const msgJson = JSON.stringify({
         text: `MCSOA: Server "${host}" is currently offline or tunnel is disconnected.`,
         color: 'red',
@@ -138,9 +139,78 @@ function sanitizeSubdomain(raw) {
   return s;
 }
 
-// Active tunnels: subdomain -> { ws, token, conns: Map<connId, net.Socket>, connectedAt }
 const tunnels = new Map();
+const usedBedrockPorts = new Set();
 let nextConnId = 1;
+let nextUdpSessionId = 1;
+
+function bindBedrockUdp(entry) {
+  return new Promise((resolve) => {
+    const tryPort = (port) => {
+      if (port > BEDROCK_PORT_END) {
+        resolve(null);
+        return;
+      }
+      if (usedBedrockPorts.has(port)) {
+        tryPort(port + 1);
+        return;
+      }
+
+      const sock = dgram.createSocket('udp4');
+      sock.once('error', () => {
+        try {
+          sock.close();
+        } catch {}
+        tryPort(port + 1);
+      });
+
+      sock.bind(port, '0.0.0.0', () => {
+        usedBedrockPorts.add(port);
+        entry.bedrockPort = port;
+        entry.udpSocket = sock;
+        entry.udpPeerToId = new Map(); // "ip:port" -> { id, address, port, lastSeen }
+        entry.udpIdToPeer = new Map(); // id -> { id, address, port, lastSeen }
+
+        sock.on('message', (msg, rinfo) => {
+          if (entry.ws.readyState !== entry.ws.OPEN) return;
+          const peerKey = `${rinfo.address}:${rinfo.port}`;
+          let sess = entry.udpPeerToId.get(peerKey);
+          if (!sess) {
+            const id = nextUdpSessionId++;
+            if (nextUdpSessionId > 0x7fffffff) nextUdpSessionId = 1;
+            sess = { id, address: rinfo.address, port: rinfo.port, lastSeen: Date.now() };
+            entry.udpPeerToId.set(peerKey, sess);
+            entry.udpIdToPeer.set(id, sess);
+          } else {
+            sess.lastSeen = Date.now();
+          }
+          entry.ws.send(encodeFrame(FRAME_UDP, sess.id, msg));
+        });
+
+        console.log(
+          `[relay] Bedrock UDP bound on 0.0.0.0:${port} for ${entry.subdomain}.${BASE_DOMAIN}`
+        );
+        resolve(port);
+      });
+    };
+
+    tryPort(BEDROCK_PORT_START);
+  });
+}
+
+// Clean up idle Bedrock UDP sessions every 30s
+setInterval(() => {
+  const cutoff = Date.now() - 60_000;
+  for (const entry of tunnels.values()) {
+    if (!entry.udpPeerToId) continue;
+    for (const [key, sess] of entry.udpPeerToId.entries()) {
+      if (sess.lastSeen < cutoff) {
+        entry.udpPeerToId.delete(key);
+        entry.udpIdToPeer.delete(sess.id);
+      }
+    }
+  }
+}, 30_000);
 
 // 1. Internal HTTP + WebSocket server for MCSOA tunnel clients
 const httpServer = http.createServer((req, res) => {
@@ -151,6 +221,7 @@ const httpServer = http.createServer((req, res) => {
         ok: true,
         domain: BASE_DOMAIN,
         activeTunnels: tunnels.size,
+        bedrockPorts: Array.from(usedBedrockPorts),
       })
     );
     return;
@@ -161,10 +232,11 @@ const httpServer = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server: httpServer, path: '/tunnel' });
 
-wss.on('connection', (ws, req) => {
+wss.on('connection', async (ws, req) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
   const subdomain = sanitizeSubdomain(url.searchParams.get('subdomain'));
   const token = (url.searchParams.get('token') ?? '').trim();
+  const wantBedrock = url.searchParams.get('bedrock') === '1';
 
   if (!subdomain || token.length < 8) {
     ws.close(4001, 'Invalid subdomain or token');
@@ -177,10 +249,15 @@ wss.on('connection', (ws, req) => {
       ws.close(4009, `Subdomain "${subdomain}.${BASE_DOMAIN}" is already in use`);
       return;
     }
-    // Same owner reconnecting -> close stale socket cleanly
     try {
       existing.ws.close(4000, 'Replaced by new connection');
     } catch {}
+    if (existing.udpSocket) {
+      try {
+        existing.udpSocket.close();
+      } catch {}
+      if (existing.bedrockPort) usedBedrockPorts.delete(existing.bedrockPort);
+    }
   }
 
   const entry = {
@@ -188,19 +265,35 @@ wss.on('connection', (ws, req) => {
     token,
     ws,
     conns: new Map(),
+    bedrockPort: null,
+    udpSocket: null,
+    udpPeerToId: null,
+    udpIdToPeer: null,
     connectedAt: Date.now(),
     alive: true,
   };
   tunnels.set(subdomain, entry);
-  console.log(`[relay] Tunnel connected: ${subdomain}.${BASE_DOMAIN}`);
 
-  ws.send(
-    JSON.stringify({
-      type: 'ready',
-      subdomain,
-      domain: `${subdomain}.${BASE_DOMAIN}`,
-    })
+  if (wantBedrock) {
+    await bindBedrockUdp(entry);
+  }
+
+  console.log(
+    `[relay] Tunnel connected: ${subdomain}.${BASE_DOMAIN}${
+      entry.bedrockPort ? ` (Bedrock UDP ${entry.bedrockPort})` : ''
+    }`
   );
+
+  if (ws.readyState === ws.OPEN) {
+    ws.send(
+      JSON.stringify({
+        type: 'ready',
+        subdomain,
+        domain: `${subdomain}.${BASE_DOMAIN}`,
+        bedrockPort: entry.bedrockPort,
+      })
+    );
+  }
 
   ws.on('pong', () => {
     entry.alive = true;
@@ -212,6 +305,18 @@ wss.on('connection', (ws, req) => {
     if (buf.length < 5) return;
     const type = buf[0];
     const connId = buf.readUInt32BE(1);
+
+    if (type === FRAME_UDP) {
+      if (entry.udpSocket && entry.udpIdToPeer) {
+        const peer = entry.udpIdToPeer.get(connId);
+        if (peer) {
+          peer.lastSeen = Date.now();
+          entry.udpSocket.send(buf.subarray(5), peer.port, peer.address);
+        }
+      }
+      return;
+    }
+
     const sock = entry.conns.get(connId);
     if (!sock) return;
 
@@ -235,6 +340,16 @@ wss.on('connection', (ws, req) => {
       } catch {}
     }
     entry.conns.clear();
+    if (entry.udpSocket) {
+      try {
+        entry.udpSocket.close();
+      } catch {}
+      entry.udpSocket = null;
+    }
+    if (entry.bedrockPort) {
+      usedBedrockPorts.delete(entry.bedrockPort);
+      entry.bedrockPort = null;
+    }
     console.log(`[relay] Tunnel disconnected: ${subdomain}.${BASE_DOMAIN}`);
   };
 
@@ -242,7 +357,6 @@ wss.on('connection', (ws, req) => {
   ws.on('error', cleanup);
 });
 
-// Keepalive ping every 20s
 setInterval(() => {
   for (const entry of tunnels.values()) {
     if (!entry.alive) {
@@ -262,9 +376,7 @@ httpServer.listen(INTERNAL_WS_PORT, '127.0.0.1', () => {
   console.log(`[relay] Internal WS server listening on 127.0.0.1:${INTERNAL_WS_PORT}`);
 });
 
-// 2. Public TCP Multiplexer on Port 25565:
-//    - HTTP ("GET " / "HEAD") -> forwarded to internal WS/HTTP server (so MCSOA clients connect on port 25565!)
-//    - Minecraft Handshake -> routed by subdomain to the matching MCSOA tunnel!
+// 2. Public TCP Multiplexer on Port 25565 (Minecraft Java + WS Tunnel)
 const tcpServer = net.createServer((socket) => {
   socket.setNoDelay(true);
   let headerBuf = Buffer.alloc(0);
@@ -278,7 +390,6 @@ const tcpServer = net.createServer((socket) => {
     if (routed) return;
     headerBuf = Buffer.concat([headerBuf, chunk]);
 
-    // Check if this is an HTTP / WebSocket upgrade request from an MCSOA client
     if (headerBuf.length >= 4) {
       const prefix = headerBuf.subarray(0, 4).toString('ascii');
       if (prefix === 'GET ' || prefix === 'HEAD') {
@@ -297,7 +408,6 @@ const tcpServer = net.createServer((socket) => {
       }
     }
 
-    // Otherwise parse Minecraft Handshake packet
     const handshake = parseMinecraftHandshake(headerBuf);
     if (!handshake) {
       if (headerBuf.length > 2048) {
@@ -355,5 +465,7 @@ const tcpServer = net.createServer((socket) => {
 });
 
 tcpServer.listen(PUBLIC_PORT, '0.0.0.0', () => {
-  console.log(`[relay] MCSOA Relay listening on 0.0.0.0:${PUBLIC_PORT} for *.${BASE_DOMAIN}`);
+  console.log(
+    `[relay] MCSOA Relay listening on 0.0.0.0:${PUBLIC_PORT} (TCP) & ${BEDROCK_PORT_START}-${BEDROCK_PORT_END} (Bedrock UDP) for *.${BASE_DOMAIN}`
+  );
 });

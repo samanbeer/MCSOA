@@ -215,6 +215,7 @@ class ServerManager {
       address,
       lanAddress,
       publicDomain: tunnel.publicDomain,
+      bedrockPort: tunnel.bedrockPort,
       tunnelStatus: tunnel.status,
       tunnelError: tunnel.error,
     };

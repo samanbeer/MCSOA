@@ -68,6 +68,7 @@ export interface ServerView extends ServerConfig, ServerRuntimeState {
   address: string;
   lanAddress: string;
   publicDomain: string | null;
+  bedrockPort: number | null;
   tunnelStatus: 'disconnected' | 'connecting' | 'connected' | 'error';
   tunnelError: string | null;
 }

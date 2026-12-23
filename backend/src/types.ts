@@ -14,6 +14,13 @@ export interface InstallProgress {
   message: string;
 }
 
+export interface TpsSample {
+  ts: number;
+  tps: number;
+  mspt: number | null;
+  players: number;
+}
+
 export interface ServerConfig {
   id: string;
   name: string;
@@ -39,6 +46,8 @@ export interface ServerRuntimeState {
   javaVersion: number | null;
   installProgress: InstallProgress | null;
   lastError: string | null;
+  tps: number | null;
+  mspt: number | null;
 }
 
 export interface ServerView extends ServerConfig, ServerRuntimeState {
@@ -61,6 +70,34 @@ export interface SoftwareVersion {
   build?: number;
 }
 
+export interface DeviceSpecs {
+  hostname: string;
+  osName: string;
+  kernel: string;
+  platform: string;
+  arch: string;
+  runtime: string;
+  lanIp: string;
+  cpuModel: string;
+  cpuCores: number;
+  cpuFreqMhz: number | null;
+  gpuModel: string | null;
+  memTotalMb: number;
+  diskTotalGb: number;
+  systemJavaVersion: number | null;
+}
+
+export interface TelemetryPoint {
+  ts: number;
+  cpuPercent: number;
+  memPercent: number;
+  memUsedMb: number;
+  diskPercent: number;
+  diskUsedGb: number;
+  gpuPercent: number | null;
+  cpuTempC: number | null;
+}
+
 export interface SystemStats {
   hostname: string;
   platform: string;
@@ -75,6 +112,8 @@ export interface SystemStats {
   diskTotalGb: number;
   diskUsedGb: number;
   diskFreeGb: number;
+  gpuPercent: number | null;
+  cpuTempC: number | null;
   uptimeSec: number;
   systemJavaVersion: number | null;
 }
@@ -90,6 +129,7 @@ export type WsEvent =
   | { type: 'server:status'; serverId: string; state: ServerRuntimeState }
   | { type: 'server:console'; serverId: string; line: ConsoleLine }
   | { type: 'server:console_history'; serverId: string; lines: ConsoleLine[] }
+  | { type: 'server:tps'; serverId: string; sample: TpsSample }
   | { type: 'server:updated'; server: ServerView }
   | { type: 'server:deleted'; serverId: string }
-  | { type: 'system:stats'; stats: SystemStats };
+  | { type: 'system:stats'; stats: SystemStats; point: TelemetryPoint };

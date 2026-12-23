@@ -16,10 +16,12 @@ import type {
   ServerRuntimeState,
   ServerView,
   SoftwareId,
+  TpsSample,
   WsEvent,
 } from './types.js';
 
 const MAX_CONSOLE_LINES = 500;
+const MAX_TPS_SAMPLES = 60;
 
 type EventListener = (event: WsEvent) => void;
 
@@ -27,6 +29,9 @@ class ServerManager {
   private states = new Map<string, ServerRuntimeState>();
   private processes = new Map<string, ChildProcessWithoutNullStreams>();
   private consoles = new Map<string, ConsoleLine[]>();
+  private tpsHistories = new Map<string, TpsSample[]>();
+  private tpsTimers = new Map<string, NodeJS.Timeout>();
+  private suppressTpsUntil = new Map<string, number>();
   private lineSeq = 1;
   private listeners = new Set<EventListener>();
 
@@ -63,10 +68,89 @@ class ServerManager {
         javaVersion: null,
         installProgress: null,
         lastError: null,
+        tps: null,
+        mspt: null,
       };
       this.states.set(id, state);
     }
     return state;
+  }
+
+  getTpsHistory(id: string): TpsSample[] {
+    return this.tpsHistories.get(id) ?? [];
+  }
+
+  getAllTpsHistories(): Record<string, TpsSample[]> {
+    const out: Record<string, TpsSample[]> = {};
+    for (const cfg of store.list()) {
+      out[cfg.id] = this.getTpsHistory(cfg.id);
+    }
+    return out;
+  }
+
+  private recordTps(id: string, tps: number, mspt: number | null): void {
+    const clamped = Math.max(0, Math.min(20, Math.round(tps * 10) / 10));
+    const roundedMspt = mspt !== null ? Math.round(mspt * 10) / 10 : null;
+    const state = this.getOrInitState(id);
+    const sample: TpsSample = {
+      ts: Date.now(),
+      tps: clamped,
+      mspt: roundedMspt,
+      players: state.playersOnline,
+    };
+    let hist = this.tpsHistories.get(id);
+    if (!hist) {
+      hist = [];
+      this.tpsHistories.set(id, hist);
+    }
+    hist.push(sample);
+    if (hist.length > MAX_TPS_SAMPLES) {
+      hist.splice(0, hist.length - MAX_TPS_SAMPLES);
+    }
+    this.updateState(id, { tps: clamped, mspt: roundedMspt });
+    this.emit({ type: 'server:tps', serverId: id, sample });
+  }
+
+  private startTpsPoller(id: string): void {
+    this.stopTpsPoller(id);
+    const poll = () => {
+      const child = this.processes.get(id);
+      const cfg = store.get(id);
+      const state = this.getOrInitState(id);
+      if (!child || !cfg || state.status !== 'online') return;
+      this.suppressTpsUntil.set(id, Date.now() + 1800);
+      try {
+        if (cfg.software === 'paper') {
+          child.stdin.write('tps\n');
+        } else {
+          child.stdin.write('tick query\n');
+        }
+      } catch {
+        // ignore write failure
+      }
+    };
+    // Initial sample shortly after coming online, then every 8 seconds
+    const initial = setTimeout(poll, 2500);
+    const interval = setInterval(poll, 8000);
+    this.tpsTimers.set(id, {
+      unref: () => {},
+      [Symbol.toPrimitive]: () => 0,
+      _clear: () => {
+        clearTimeout(initial);
+        clearInterval(interval);
+      },
+    } as unknown as NodeJS.Timeout);
+  }
+
+  private stopTpsPoller(id: string): void {
+    const timer = this.tpsTimers.get(id) as
+      | (NodeJS.Timeout & { _clear?: () => void })
+      | undefined;
+    if (timer) {
+      if (timer._clear) timer._clear();
+      else clearInterval(timer);
+      this.tpsTimers.delete(id);
+    }
   }
 
   private updateState(id: string, patch: Partial<ServerRuntimeState>): void {
@@ -361,8 +445,10 @@ class ServerManager {
         partial = lines.pop() ?? '';
         for (const line of lines) {
           if (!line) continue;
-          this.appendConsole(id, stream, line);
-          this.parseServerLine(id, line);
+          const suppressed = this.parseServerLine(id, line);
+          if (!suppressed) {
+            this.appendConsole(id, stream, line);
+          }
         }
       };
     };
@@ -384,6 +470,7 @@ class ServerManager {
     });
 
     child.on('exit', (code, signal) => {
+      this.stopTpsPoller(id);
       this.processes.delete(id);
       const curr = this.getOrInitState(id);
       const wasStopping = curr.status === 'stopping';
@@ -399,6 +486,8 @@ class ServerManager {
         startedAt: null,
         playersOnline: 0,
         playerNames: [],
+        tps: null,
+        mspt: null,
         lastError: cleanExit
           ? null
           : `Server exited unexpectedly with code ${code ?? signal}`,
@@ -408,19 +497,61 @@ class ServerManager {
     return this.getServerView(freshCfg);
   }
 
-  private parseServerLine(id: string, line: string): void {
+  private parseServerLine(id: string, line: string): boolean {
     const state = this.getOrInitState(id);
+    const inTpsWindow = (this.suppressTpsUntil.get(id) ?? 0) > Date.now();
+
+    // Parse Paper TPS output: "TPS from last 1m, 5m, 15m: *20.0, *20.0, *20.0"
+    const paperTps = line.match(/TPS from last[^:]*:\s*\*?([\d.]+)/i);
+    if (paperTps) {
+      const val = Number(paperTps[1]);
+      if (!Number.isNaN(val)) {
+        this.recordTps(id, val, val > 0 ? Math.min(50, 1000 / Math.max(val, 0.1)) : null);
+      }
+      return inTpsWindow;
+    }
+
+    // Parse Paper/Spigot MSPT or Vanilla /tick query: "Average time per tick: 4.2ms"
+    const msptMatch = line.match(/Average time per tick:\s*([\d.]+)\s*ms/i);
+    if (msptMatch) {
+      const mspt = Number(msptMatch[1]);
+      if (!Number.isNaN(mspt) && mspt > 0) {
+        const tps = mspt <= 50 ? 20.0 : 1000 / mspt;
+        this.recordTps(id, tps, mspt);
+      }
+      return inTpsWindow;
+    }
+
+    // Suppress extra lines from /tick query during our silent probe
+    if (
+      inTpsWindow &&
+      /(?:The game is running normally|Target tick rate|Percentiles: P50|Current Memory Usage)/i.test(
+        line
+      )
+    ) {
+      return true;
+    }
+
+    // Detect overload warning -> estimate TPS drop immediately
+    const behindMatch = line.match(/Running (\d+)ms or (\d+) ticks behind/i);
+    if (behindMatch) {
+      const msBehind = Number(behindMatch[1]);
+      const estTps = Math.max(1, Math.min(19.5, 20 - msBehind / 500));
+      this.recordTps(id, estTps, 50 + msBehind / 20);
+    }
 
     // Detect server ready: "Done (12.345s)! For help, type "help""
     if (state.status === 'starting' && /Done \([\d.]+s\)!/i.test(line)) {
-      this.updateState(id, { status: 'online' });
-      return;
+      this.updateState(id, { status: 'online', tps: 20.0 });
+      this.startTpsPoller(id);
+      return false;
     }
 
     // Detect stopping
     if (state.status === 'online' && /Stopping the server/i.test(line)) {
+      this.stopTpsPoller(id);
       this.updateState(id, { status: 'stopping' });
-      return;
+      return false;
     }
 
     // Player join: ": PlayerName joined the game"
@@ -434,7 +565,7 @@ class ServerManager {
           playersOnline: nextNames.length,
         });
       }
-      return;
+      return false;
     }
 
     // Player leave: ": PlayerName left the game"
@@ -449,6 +580,8 @@ class ServerManager {
         });
       }
     }
+
+    return false;
   }
 
   async stopServer(id: string): Promise<void> {

@@ -3,11 +3,17 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { detectSystemJava } from './javaManager.js';
+import { accessRoutes, authMiddleware } from './routes/access.js';
+import { backupsRoutes } from './routes/backups.js';
+import { contentRoutes } from './routes/content.js';
+import { filesRoutes } from './routes/files.js';
 import { logsRoutes } from './routes/logs.js';
 import { optionsRoutes } from './routes/options.js';
+import { playersRoutes } from './routes/players.js';
 import { serversRoutes } from './routes/servers.js';
 import { softwareRoutes } from './routes/software.js';
 import { systemRoutes } from './routes/system.js';
+import { worldsRoutes } from './routes/worlds.js';
 import { serverManager } from './serverManager.js';
 import { PROJECT_ROOT } from './store.js';
 import {
@@ -25,15 +31,22 @@ const FRONTEND_DIST = path.join(PROJECT_ROOT, 'frontend', 'dist');
 const app = new Hono();
 
 app.use('/api/*', cors());
+app.use('/api/*', authMiddleware);
 
 app.get('/api/health', (c) =>
   c.json({ ok: true, runtime: getRuntimeLabel(), uptime: process.uptime() })
 );
+app.route('/api/auth', accessRoutes);
 app.route('/api/system', systemRoutes);
 app.route('/api/software', softwareRoutes);
 app.route('/api/servers', serversRoutes);
 app.route('/api/servers', optionsRoutes);
 app.route('/api/servers', logsRoutes);
+app.route('/api/servers', playersRoutes);
+app.route('/api/servers', filesRoutes);
+app.route('/api/servers', worldsRoutes);
+app.route('/api/servers', contentRoutes);
+app.route('/api/servers', backupsRoutes);
 
 // Static frontend file serving (works identically on Bun and Node.js)
 const MIME_TYPES: Record<string, string> = {
@@ -131,8 +144,8 @@ function handleClientMessage(client: WsClient, raw: string): void {
 }
 
 serverManager.onEvent(broadcastEvent);
-startSystemSampler((stats) => {
-  broadcastEvent({ type: 'system:stats', stats });
+startSystemSampler((stats, point) => {
+  broadcastEvent({ type: 'system:stats', stats, point });
 });
 
 // Probe system Java on startup (non-blocking)
@@ -176,7 +189,29 @@ async function startServer(): Promise<void> {
       websocket: {
         open(ws) {
           wsClients.add(ws);
-          ws.send(JSON.stringify({ type: 'system:stats', stats: getSystemStats() }));
+          const stats = getSystemStats();
+          ws.send(
+            JSON.stringify({
+              type: 'system:stats',
+              stats,
+              point: {
+                ts: Date.now(),
+                cpuPercent: stats.cpuPercent,
+                memPercent:
+                  stats.memTotalMb > 0
+                    ? Math.round((stats.memUsedMb / stats.memTotalMb) * 100)
+                    : 0,
+                memUsedMb: stats.memUsedMb,
+                diskPercent:
+                  stats.diskTotalGb > 0
+                    ? Math.round((stats.diskUsedGb / stats.diskTotalGb) * 100)
+                    : 0,
+                diskUsedGb: stats.diskUsedGb,
+                gpuPercent: stats.gpuPercent,
+                cpuTempC: stats.cpuTempC,
+              },
+            })
+          );
         },
         close(ws) {
           wsClients.delete(ws);

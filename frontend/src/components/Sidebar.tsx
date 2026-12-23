@@ -1,4 +1,5 @@
 import {
+  Activity,
   Archive,
   ChevronRight,
   ChevronsLeft,
@@ -40,11 +41,10 @@ export function Sidebar({
   onToggleCollapse,
   onSelectTab,
 }: SidebarProps) {
-  const primaryItems: Array<{
+  const serverItems: Array<{
     id: NavTab;
     label: string;
     icon: React.ReactNode;
-    soon?: boolean;
     dividerBefore?: boolean;
   }> = [
     { id: 'server', label: 'Server', icon: <Power size={17} /> },
@@ -57,24 +57,22 @@ export function Sidebar({
       dividerBefore: true,
     },
     { id: 'software', label: 'Software', icon: <Cpu size={17} /> },
-    { id: 'content', label: 'Content', icon: <Layers size={17} />, soon: true },
-    { id: 'worlds', label: 'Worlds', icon: <Globe size={17} />, soon: true },
+    { id: 'content', label: 'Content', icon: <Layers size={17} /> },
+    { id: 'worlds', label: 'Worlds', icon: <Globe size={17} /> },
     {
       id: 'players',
       label: 'Players',
       icon: <Users size={17} />,
-      soon: true,
       dividerBefore: true,
     },
-    { id: 'access', label: 'Access', icon: <Shield size={17} />, soon: true },
+    { id: 'access', label: 'Access', icon: <Shield size={17} /> },
     {
       id: 'files',
       label: 'Files',
       icon: <FolderOpen size={17} />,
-      soon: true,
       dividerBefore: true,
     },
-    { id: 'backups', label: 'Backups', icon: <Archive size={17} />, soon: true },
+    { id: 'backups', label: 'Backups', icon: <Archive size={17} /> },
   ];
 
   return (
@@ -104,6 +102,11 @@ export function Sidebar({
               >
                 <span className={`status-dot ${server.status}`} />
                 <span>{STATUS_LABELS[server.status] ?? server.status}</span>
+                {server.status === 'online' && server.tps !== null && (
+                  <span style={{ marginLeft: 'auto', fontSize: 11, color: '#9ca3af' }}>
+                    {server.tps.toFixed(1)} TPS
+                  </span>
+                )}
               </div>
             </>
           )}
@@ -111,42 +114,38 @@ export function Sidebar({
       )}
 
       <nav className="sidebar-nav">
-        {server ? (
-          primaryItems.map((item) => (
+        {server &&
+          serverItems.map((item) => (
             <div key={item.id}>
               {item.dividerBefore && <div className="sidebar-divider" />}
               <button
-                className={`nav-item ${activeTab === item.id ? 'active' : ''} ${
-                  item.soon ? 'muted' : ''
-                }`}
+                className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
                 onClick={() => onSelectTab(item.id)}
                 title={collapsed ? item.label : undefined}
               >
                 <span className="nav-icon">{item.icon}</span>
                 {!collapsed && <span>{item.label}</span>}
-                {!collapsed && item.soon && (
-                  <span className="nav-badge">Soon</span>
-                )}
-                {!collapsed && activeTab === item.id && !item.soon && (
+                {!collapsed && activeTab === item.id && (
                   <ChevronRight size={15} className="nav-chevron" />
                 )}
               </button>
             </div>
-          ))
-        ) : (
-          !collapsed && (
-            <div
-              style={{
-                padding: '16px 12px',
-                fontSize: 13,
-                color: '#8b929e',
-                lineHeight: 1.5,
-              }}
-            >
-              Select or create a server to manage it.
-            </div>
-          )
-        )}
+          ))}
+
+        <div className="sidebar-divider" />
+        <button
+          className={`nav-item ${activeTab === 'taskmanager' ? 'active' : ''}`}
+          onClick={() => onSelectTab('taskmanager')}
+          title={collapsed ? 'Task Manager' : undefined}
+        >
+          <span className="nav-icon">
+            <Activity size={17} />
+          </span>
+          {!collapsed && <span>Task Manager</span>}
+          {!collapsed && activeTab === 'taskmanager' && (
+            <ChevronRight size={15} className="nav-chevron" />
+          )}
+        </button>
       </nav>
 
       <div className="sidebar-footer">

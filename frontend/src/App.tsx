@@ -1,25 +1,41 @@
+import { Lock } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getWsUrl } from './api';
 import { CreateServerModal } from './components/CreateServerModal';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { ComingSoonPage } from './pages/ComingSoonPage';
+import { AccessPage } from './pages/AccessPage';
+import { BackupsPage } from './pages/BackupsPage';
 import { ConsolePage } from './pages/ConsolePage';
+import { ContentPage } from './pages/ContentPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { FilesPage } from './pages/FilesPage';
 import { LogsPage } from './pages/LogsPage';
 import { OptionsPage } from './pages/OptionsPage';
+import { PlayersPage } from './pages/PlayersPage';
 import { ServersPage } from './pages/ServersPage';
 import { SoftwarePage } from './pages/SoftwarePage';
+import { TaskManagerPage } from './pages/TaskManagerPage';
+import { WorldsPage } from './pages/WorldsPage';
 import type {
   ConsoleLine,
   NavTab,
   ServerView,
   SystemStats,
+  TelemetryPoint,
+  TpsSample,
   WsEvent,
 } from './types';
 
 export default function App() {
+  const [authRequired, setAuthRequired] = useState(false);
+  const [loginUser, setLoginUser] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+
   const [system, setSystem] = useState<SystemStats | null>(null);
+  const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPoint[]>([]);
+  const [tpsHistories, setTpsHistories] = useState<Record<string, TpsSample[]>>({});
   const [servers, setServers] = useState<ServerView[]>([]);
   const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('servers');
@@ -34,23 +50,41 @@ export default function App() {
   const selectedServer =
     servers.find((s) => s.id === selectedServerId) ?? null;
 
-  // Initial HTTP fetch
-  useEffect(() => {
+  const loadInitialData = useCallback(async () => {
+    const auth = await api.getAuthStatus().catch(() => null);
+    if (auth && auth.enabled && !auth.authenticated) {
+      setAuthRequired(true);
+      return;
+    }
+    setAuthRequired(false);
+
     void api.getSystem().then(setSystem).catch(() => {});
+    void api
+      .getTelemetry()
+      .then((res) => {
+        setTelemetryHistory(res.history);
+        setTpsHistories(res.tps);
+      })
+      .catch(() => {});
     void api
       .listServers()
       .then((list) => {
         setServers(list);
         if (list.length > 0) {
-          setSelectedServerId(list[0].id);
-          setActiveTab('server');
+          setSelectedServerId((prev) => prev ?? list[0].id);
+          setActiveTab((prev) => (prev === 'servers' ? 'server' : prev));
         }
       })
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    void loadInitialData();
+  }, [loadInitialData]);
+
   // Persistent WebSocket with auto-reconnect
   useEffect(() => {
+    if (authRequired) return;
     let closed = false;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -64,12 +98,27 @@ export default function App() {
           const msg = JSON.parse(evt.data as string) as WsEvent;
           if (msg.type === 'system:stats') {
             setSystem(msg.stats);
+            if (msg.point) {
+              setTelemetryHistory((prev) => {
+                const next = [...prev, msg.point];
+                return next.length > 60 ? next.slice(next.length - 60) : next;
+              });
+            }
           } else if (msg.type === 'server:status') {
             setServers((prev) =>
               prev.map((s) =>
                 s.id === msg.serverId ? { ...s, ...msg.state } : s
               )
             );
+          } else if (msg.type === 'server:tps') {
+            setTpsHistories((prev) => {
+              const curr = prev[msg.serverId] ?? [];
+              const next = [...curr, msg.sample];
+              return {
+                ...prev,
+                [msg.serverId]: next.length > 60 ? next.slice(next.length - 60) : next,
+              };
+            });
           } else if (msg.type === 'server:updated') {
             setServers((prev) => {
               const exists = prev.some((s) => s.id === msg.server.id);
@@ -116,11 +165,10 @@ export default function App() {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       wsRef.current?.close();
     };
-  }, []);
+  }, [authRequired]);
 
-  // Load console history whenever selected server changes
   useEffect(() => {
-    if (!selectedServerId) return;
+    if (!selectedServerId || authRequired) return;
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(
         JSON.stringify({
@@ -135,7 +183,19 @@ export default function App() {
         setConsoleLines((prev) => ({ ...prev, [selectedServerId]: lines }))
       )
       .catch(() => {});
-  }, [selectedServerId]);
+  }, [selectedServerId, authRequired]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    try {
+      await api.login(loginUser.trim(), loginPass);
+      setLoginPass('');
+      await loadInitialData();
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const handleServerUpdated = useCallback((updated: ServerView) => {
     setServers((prev) => {
@@ -178,7 +238,83 @@ export default function App() {
     }
   };
 
+  const handleInitTelemetry = useCallback(
+    (history: TelemetryPoint[], tps: Record<string, TpsSample[]>) => {
+      setTelemetryHistory(history);
+      setTpsHistories(tps);
+    },
+    []
+  );
+
+  if (authRequired) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          background: '#111214',
+          display: 'grid',
+          placeItems: 'center',
+          padding: 16,
+        }}
+      >
+        <form className="modal-card" style={{ maxWidth: 400 }} onSubmit={handleLogin}>
+          <div className="modal-header">
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Lock size={18} color="#26b832" />
+              Sign in to mc_anything
+            </span>
+          </div>
+          <div className="modal-body">
+            {loginError && <div className="alert-error">{loginError}</div>}
+            <div className="form-field">
+              <label>Username</label>
+              <input
+                className="option-input"
+                value={loginUser}
+                onChange={(e) => setLoginUser(e.target.value)}
+                required
+                autoFocus
+              />
+            </div>
+            <div className="form-field">
+              <label>Password</label>
+              <input
+                type="password"
+                className="option-input"
+                value={loginPass}
+                onChange={(e) => setLoginPass(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <div className="modal-footer">
+            <button type="submit" className="btn-green" style={{ width: '100%', justifyContent: 'center' }}>
+              Sign In
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
   const renderMain = () => {
+    if (activeTab === 'taskmanager') {
+      return (
+        <TaskManagerPage
+          system={system}
+          history={telemetryHistory}
+          servers={servers}
+          selectedServer={selectedServer}
+          tpsHistories={tpsHistories}
+          onInitTelemetry={handleInitTelemetry}
+        />
+      );
+    }
+
+    if (activeTab === 'access') {
+      return <AccessPage />;
+    }
+
     if (activeTab === 'servers' || !selectedServer) {
       return (
         <ServersPage
@@ -227,47 +363,15 @@ export default function App() {
       case 'log':
         return <LogsPage server={selectedServer} />;
       case 'content':
-        return (
-          <ComingSoonPage
-            title="Content"
-            description="One-click plugin & mod browser (Modrinth / Hangar) for Paper and Fabric servers."
-          />
-        );
+        return <ContentPage server={selectedServer} />;
       case 'worlds':
-        return (
-          <ComingSoonPage
-            title="Worlds"
-            description="Upload, download, regenerate, and manage multiple worlds."
-          />
-        );
+        return <WorldsPage server={selectedServer} />;
       case 'players':
-        return (
-          <ComingSoonPage
-            title="Players"
-            description="Manage Whitelist, Operators (OPs), Banned Players, and Banned IPs."
-          />
-        );
-      case 'access':
-        return (
-          <ComingSoonPage
-            title="Access"
-            description="User accounts, password protection, and per-server permissions."
-          />
-        );
+        return <PlayersPage server={selectedServer} />;
       case 'files':
-        return (
-          <ComingSoonPage
-            title="Files"
-            description="Full web file browser and config editor for your server directory."
-          />
-        );
+        return <FilesPage server={selectedServer} />;
       case 'backups':
-        return (
-          <ComingSoonPage
-            title="Backups"
-            description="Automated and one-click world & server backups."
-          />
-        );
+        return <BackupsPage server={selectedServer} />;
     }
   };
 
@@ -290,7 +394,11 @@ export default function App() {
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
           onSelectTab={setActiveTab}
         />
-        <main className="main-content">{renderMain()}</main>
+        <main className="main-content">
+          <div key={`${activeTab}:${selectedServerId ?? 'none'}`}>
+            {renderMain()}
+          </div>
+        </main>
       </div>
 
       {createOpen && (

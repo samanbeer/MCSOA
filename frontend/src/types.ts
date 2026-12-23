@@ -14,6 +14,13 @@ export interface InstallProgress {
   message: string;
 }
 
+export interface TpsSample {
+  ts: number;
+  tps: number;
+  mspt: number | null;
+  players: number;
+}
+
 export interface ServerView {
   id: string;
   name: string;
@@ -36,6 +43,8 @@ export interface ServerView {
   javaVersion: number | null;
   installProgress: InstallProgress | null;
   lastError: string | null;
+  tps: number | null;
+  mspt: number | null;
   address: string;
 }
 
@@ -54,6 +63,34 @@ export interface SoftwareVersion {
   releaseTime?: string;
 }
 
+export interface DeviceSpecs {
+  hostname: string;
+  osName: string;
+  kernel: string;
+  platform: string;
+  arch: string;
+  runtime: string;
+  lanIp: string;
+  cpuModel: string;
+  cpuCores: number;
+  cpuFreqMhz: number | null;
+  gpuModel: string | null;
+  memTotalMb: number;
+  diskTotalGb: number;
+  systemJavaVersion: number | null;
+}
+
+export interface TelemetryPoint {
+  ts: number;
+  cpuPercent: number;
+  memPercent: number;
+  memUsedMb: number;
+  diskPercent: number;
+  diskUsedGb: number;
+  gpuPercent: number | null;
+  cpuTempC: number | null;
+}
+
 export interface SystemStats {
   hostname: string;
   platform: string;
@@ -68,8 +105,17 @@ export interface SystemStats {
   diskTotalGb: number;
   diskUsedGb: number;
   diskFreeGb: number;
+  gpuPercent: number | null;
+  cpuTempC: number | null;
   uptimeSec: number;
   systemJavaVersion: number | null;
+}
+
+export interface TelemetryResponse {
+  specs: DeviceSpecs;
+  stats: SystemStats;
+  history: TelemetryPoint[];
+  tps: Record<string, TpsSample[]>;
 }
 
 export interface ConsoleLine {
@@ -96,6 +142,78 @@ export interface LogFileInfo {
   modifiedAt: string;
 }
 
+export interface PlayerEntry {
+  uuid: string;
+  name: string;
+  level?: number;
+  reason?: string;
+}
+
+export interface BanIpEntry {
+  ip: string;
+  reason?: string;
+}
+
+export interface PlayersData {
+  online: string[];
+  whitelist: PlayerEntry[];
+  ops: PlayerEntry[];
+  bannedPlayers: PlayerEntry[];
+  bannedIps: BanIpEntry[];
+}
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  isDirectory: boolean;
+  size: number;
+  modifiedAt: string;
+}
+
+export interface WorldInfo {
+  name: string;
+  dimension: string;
+  sizeMb: number;
+  modifiedAt: string;
+}
+
+export interface WorldsData {
+  levelName: string;
+  seed: string;
+  levelType: string;
+  worlds: WorldInfo[];
+}
+
+export interface ModrinthHit {
+  projectId: string;
+  slug: string;
+  title: string;
+  description: string;
+  downloads: number;
+  iconUrl: string | null;
+  author: string;
+}
+
+export interface InstalledContentItem {
+  filename: string;
+  sizeKb: number;
+  modifiedAt: string;
+}
+
+export interface BackupInfo {
+  filename: string;
+  sizeMb: number;
+  createdAt: string;
+}
+
+export interface AuthUser {
+  id?: string;
+  sub?: string;
+  username: string;
+  role: 'admin' | 'operator' | 'viewer';
+  createdAt?: string;
+}
+
 export type NavTab =
   | 'servers'
   | 'server'
@@ -108,12 +226,14 @@ export type NavTab =
   | 'players'
   | 'access'
   | 'files'
-  | 'backups';
+  | 'backups'
+  | 'taskmanager';
 
 export type WsEvent =
   | { type: 'server:status'; serverId: string; state: Partial<ServerView> }
   | { type: 'server:console'; serverId: string; line: ConsoleLine }
   | { type: 'server:console_history'; serverId: string; lines: ConsoleLine[] }
+  | { type: 'server:tps'; serverId: string; sample: TpsSample }
   | { type: 'server:updated'; server: ServerView }
   | { type: 'server:deleted'; serverId: string }
-  | { type: 'system:stats'; stats: SystemStats };
+  | { type: 'system:stats'; stats: SystemStats; point: TelemetryPoint };

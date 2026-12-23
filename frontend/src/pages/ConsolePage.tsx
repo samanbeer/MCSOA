@@ -32,7 +32,11 @@ export function ConsolePage({
 
   useEffect(() => {
     if (autoScroll && termRef.current) {
-      termRef.current.scrollTop = termRef.current.scrollHeight;
+      requestAnimationFrame(() => {
+        if (termRef.current) {
+          termRef.current.scrollTop = termRef.current.scrollHeight;
+        }
+      });
     }
   }, [lines, autoScroll]);
 

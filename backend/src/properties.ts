@@ -39,7 +39,7 @@ export function parseProperties(content: string): Record<string, string> {
     const eqIdx = line.indexOf('=');
     if (eqIdx === -1) continue;
     const key = line.slice(0, eqIdx).trim();
-    const val = line.slice(eqIdx + 1).trim();
+    const val = line.slice(eqIdx + 1).trim().replace(/\\([!:=])/g, '$1');
     if (key) {
       result[key] = val;
     }

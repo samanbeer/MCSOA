@@ -1,16 +1,25 @@
 import type {
+  AuthUser,
+  BackupInfo,
   ConsoleLine,
+  FileEntry,
+  InstalledContentItem,
   LogFileInfo,
+  ModrinthHit,
+  PlayersData,
   ServerOptionsResponse,
   ServerView,
   SoftwareId,
   SoftwareInfo,
   SoftwareVersion,
   SystemStats,
+  TelemetryResponse,
+  WorldsData,
 } from './types';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     ...init,
   });
@@ -22,11 +31,44 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  // System & Task Manager
   getSystem: () => request<SystemStats>('/api/system'),
+  getTelemetry: () => request<TelemetryResponse>('/api/system/telemetry'),
 
+  // Auth / Access
+  getAuthStatus: () =>
+    request<{
+      enabled: boolean;
+      hasUsers: boolean;
+      authenticated: boolean;
+      user: AuthUser | null;
+    }>('/api/auth/status'),
+  login: (username: string, password: string) =>
+    request<{ ok: boolean; user: AuthUser }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    }),
+  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  listUsers: () =>
+    request<{ enabled: boolean; users: AuthUser[] }>('/api/auth/users'),
+  createUser: (username: string, password: string, role: AuthUser['role']) =>
+    request<{ user: AuthUser }>('/api/auth/users', {
+      method: 'POST',
+      body: JSON.stringify({ username, password, role }),
+    }),
+  deleteUser: (id: string) =>
+    request<{ ok: boolean; enabled: boolean }>(`/api/auth/users/${id}`, {
+      method: 'DELETE',
+    }),
+  toggleAuth: (enabled: boolean) =>
+    request<{ enabled: boolean }>('/api/auth/toggle', {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled }),
+    }),
+
+  // Servers
   listServers: () =>
     request<{ servers: ServerView[] }>('/api/servers').then((r) => r.servers),
-
   createServer: (payload: {
     name: string;
     software: SoftwareId;
@@ -38,7 +80,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }).then((r) => r.server),
-
   updateServer: (
     id: string,
     patch: { name?: string; autoUpdate?: 'ask' | 'auto' | 'off' }
@@ -47,60 +88,52 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(patch),
     }).then((r) => r.server),
-
   deleteServer: (id: string) =>
     request<{ ok: boolean }>(`/api/servers/${id}`, { method: 'DELETE' }),
-
   startServer: (id: string) =>
     request<{ server: ServerView }>(`/api/servers/${id}/start`, {
       method: 'POST',
     }).then((r) => r.server),
-
   stopServer: (id: string) =>
     request<{ server: ServerView }>(`/api/servers/${id}/stop`, {
       method: 'POST',
     }).then((r) => r.server),
-
   restartServer: (id: string) =>
     request<{ server: ServerView }>(`/api/servers/${id}/restart`, {
       method: 'POST',
     }).then((r) => r.server),
-
   sendCommand: (id: string, command: string) =>
     request<{ ok: boolean }>(`/api/servers/${id}/command`, {
       method: 'POST',
       body: JSON.stringify({ command }),
     }),
-
   getConsole: (id: string) =>
     request<{ lines: ConsoleLine[] }>(`/api/servers/${id}/console`).then(
       (r) => r.lines
     ),
-
   clearConsole: (id: string) =>
     request<{ ok: boolean }>(`/api/servers/${id}/console`, {
       method: 'DELETE',
     }),
 
+  // Software
   listSoftware: () =>
     request<{ software: SoftwareInfo[] }>('/api/software').then(
       (r) => r.software
     ),
-
   listSoftwareVersions: (software: SoftwareId, snapshots = false) =>
     request<{ versions: SoftwareVersion[] }>(
       `/api/software/${software}/versions?snapshots=${snapshots}`
     ).then((r) => r.versions),
-
   installSoftware: (id: string, software: SoftwareId, version: string) =>
     request<{ server: ServerView }>(`/api/servers/${id}/software`, {
       method: 'POST',
       body: JSON.stringify({ software, version }),
     }).then((r) => r.server),
 
+  // Options
   getOptions: (id: string) =>
     request<ServerOptionsResponse>(`/api/servers/${id}/options`),
-
   saveOptions: (
     id: string,
     payload: {
@@ -118,14 +151,151 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  // Logs
   listLogs: (id: string) =>
     request<{ files: LogFileInfo[] }>(`/api/servers/${id}/logs`).then(
       (r) => r.files
     ),
-
   readLog: (id: string, filename: string) =>
     request<{ filename: string; content: string }>(
       `/api/servers/${id}/logs/${encodeURIComponent(filename)}`
+    ),
+
+  // Players
+  getPlayers: (id: string) => request<PlayersData>(`/api/servers/${id}/players`),
+  addPlayer: (
+    id: string,
+    list: 'whitelist' | 'ops' | 'banned-players' | 'banned-ips',
+    target: string,
+    reason?: string
+  ) =>
+    request<{ ok: boolean }>(`/api/servers/${id}/players/${list}`, {
+      method: 'POST',
+      body: JSON.stringify({ target, reason }),
+    }),
+  removePlayer: (
+    id: string,
+    list: 'whitelist' | 'ops' | 'banned-players' | 'banned-ips',
+    target: string
+  ) =>
+    request<{ ok: boolean }>(
+      `/api/servers/${id}/players/${list}/${encodeURIComponent(target)}`,
+      { method: 'DELETE' }
+    ),
+  kickPlayer: (id: string, name: string, reason?: string) =>
+    request<{ ok: boolean }>(`/api/servers/${id}/players/kick`, {
+      method: 'POST',
+      body: JSON.stringify({ name, reason }),
+    }),
+
+  // Files
+  listFiles: (id: string, dirPath = '') =>
+    request<{ path: string; entries: FileEntry[] }>(
+      `/api/servers/${id}/files?path=${encodeURIComponent(dirPath)}`
+    ),
+  readFileContent: (id: string, filePath: string) =>
+    request<{ path: string; content: string; size: number }>(
+      `/api/servers/${id}/files/content?path=${encodeURIComponent(filePath)}`
+    ),
+  saveFileContent: (id: string, filePath: string, content: string) =>
+    request<{ ok: boolean }>(`/api/servers/${id}/files/content`, {
+      method: 'PUT',
+      body: JSON.stringify({ path: filePath, content }),
+    }),
+  mkdir: (id: string, dirPath: string) =>
+    request<{ ok: boolean }>(`/api/servers/${id}/files/mkdir`, {
+      method: 'POST',
+      body: JSON.stringify({ path: dirPath }),
+    }),
+  deleteFile: (id: string, targetPath: string) =>
+    request<{ ok: boolean }>(
+      `/api/servers/${id}/files?path=${encodeURIComponent(targetPath)}`,
+      { method: 'DELETE' }
+    ),
+  uploadFile: async (id: string, dir: string, file: File) => {
+    const fd = new FormData();
+    fd.append('dir', dir);
+    fd.append('file', file);
+    const res = await fetch(`/api/servers/${id}/files/upload`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+    return data as { ok: boolean; path: string };
+  },
+
+  // Worlds
+  getWorlds: (id: string) => request<WorldsData>(`/api/servers/${id}/worlds`),
+  regenerateWorld: (id: string, seed: string, levelType: string) =>
+    request<{ ok: boolean }>(`/api/servers/${id}/worlds/regenerate`, {
+      method: 'POST',
+      body: JSON.stringify({ seed, levelType }),
+    }),
+  deleteWorld: (id: string, worldName: string) =>
+    request<{ ok: boolean }>(
+      `/api/servers/${id}/worlds/${encodeURIComponent(worldName)}`,
+      { method: 'DELETE' }
+    ),
+  uploadWorld: async (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`/api/servers/${id}/worlds/upload`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+    return data as { ok: boolean; world: string };
+  },
+
+  // Content (Modrinth)
+  getInstalledContent: (id: string) =>
+    request<{
+      supported: boolean;
+      folder: string | null;
+      loader: string | null;
+      items: InstalledContentItem[];
+      message?: string;
+    }>(`/api/servers/${id}/content/installed`),
+  searchContent: (id: string, q: string) =>
+    request<{
+      loader: string;
+      versionFallback: boolean;
+      hits: ModrinthHit[];
+    }>(`/api/servers/${id}/content/search?q=${encodeURIComponent(q)}`),
+  installContent: (id: string, projectId: string) =>
+    request<{ ok: boolean; filename: string; version: string }>(
+      `/api/servers/${id}/content/install`,
+      { method: 'POST', body: JSON.stringify({ projectId }) }
+    ),
+  deleteContent: (id: string, filename: string) =>
+    request<{ ok: boolean }>(
+      `/api/servers/${id}/content/${encodeURIComponent(filename)}`,
+      { method: 'DELETE' }
+    ),
+
+  // Backups
+  listBackups: (id: string) =>
+    request<{ backups: BackupInfo[] }>(`/api/servers/${id}/backups`).then(
+      (r) => r.backups
+    ),
+  createBackup: (id: string, label?: string) =>
+    request<{ backup: BackupInfo }>(`/api/servers/${id}/backups`, {
+      method: 'POST',
+      body: JSON.stringify({ label }),
+    }).then((r) => r.backup),
+  restoreBackup: (id: string, filename: string) =>
+    request<{ ok: boolean }>(
+      `/api/servers/${id}/backups/${encodeURIComponent(filename)}/restore`,
+      { method: 'POST' }
+    ),
+  deleteBackup: (id: string, filename: string) =>
+    request<{ ok: boolean }>(
+      `/api/servers/${id}/backups/${encodeURIComponent(filename)}`,
+      { method: 'DELETE' }
     ),
 };
 

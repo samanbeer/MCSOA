@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { DATA_DIR } from './store.js';
-import type { SystemStats } from './types.js';
+import type { DeviceSpecs, SystemStats, TelemetryPoint } from './types.js';
+
+const MAX_HISTORY = 60;
 
 let prevCpuTimes = sampleCpuTimes();
 let cachedCpuPercent = 0;
 let cachedSystemJavaVersion: number | null = null;
+const telemetryHistory: TelemetryPoint[] = [];
 
 function sampleCpuTimes(): { idle: number; total: number } {
   const cpus = os.cpus();
@@ -23,22 +26,122 @@ function sampleCpuTimes(): { idle: number; total: number } {
   return { idle, total };
 }
 
-export function startSystemSampler(onTick?: (stats: SystemStats) => void): NodeJS.Timeout {
-  return setInterval(() => {
-    const curr = sampleCpuTimes();
-    const idleDelta = curr.idle - prevCpuTimes.idle;
-    const totalDelta = curr.total - prevCpuTimes.total;
-    prevCpuTimes = curr;
-    if (totalDelta > 0) {
-      cachedCpuPercent = Math.max(
-        0,
-        Math.min(100, Math.round(((totalDelta - idleDelta) / totalDelta) * 100))
-      );
+function readFirstLine(filePath: string): string | null {
+  try {
+    if (!fs.existsSync(filePath)) return null;
+    return fs.readFileSync(filePath, 'utf-8').split(/\r?\n/)[0]?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function detectOsName(): string {
+  if (process.platform === 'linux') {
+    try {
+      const content = fs.readFileSync('/etc/os-release', 'utf-8');
+      const m = content.match(/^PRETTY_NAME="?([^"\n]+)"?/m);
+      if (m) return m[1];
+    } catch {
+      // ignore
     }
-    if (onTick) {
-      onTick(getSystemStats());
+  }
+  return `${os.type()} ${os.release()}`;
+}
+
+function detectCpuModel(): string {
+  const fromOs = os.cpus()[0]?.model?.trim();
+  if (fromOs && fromOs !== 'unknown') return fromOs;
+
+  if (process.platform === 'linux') {
+    const soc = readFirstLine('/sys/devices/soc0/machine') || readFirstLine('/sys/devices/soc0/soc_id');
+    try {
+      const cpuinfo = fs.readFileSync('/proc/cpuinfo', 'utf-8');
+      const hw =
+        cpuinfo.match(/^Hardware\s*:\s*(.+)$/m)?.[1]?.trim() ||
+        cpuinfo.match(/^Model\s*:\s*(.+)$/m)?.[1]?.trim() ||
+        cpuinfo.match(/^model name\s*:\s*(.+)$/m)?.[1]?.trim();
+      if (hw) return soc && !hw.includes(soc) ? `${hw} (${soc})` : hw;
+    } catch {
+      // ignore
     }
-  }, 2500);
+    if (soc) return `ARM64 SoC (${soc})`;
+  }
+  return `${process.arch} CPU (${os.cpus().length} cores)`;
+}
+
+function detectCpuFreqMhz(): number | null {
+  if (process.platform === 'linux') {
+    const khz =
+      readFirstLine('/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq') ||
+      readFirstLine('/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq');
+    if (khz && /^\d+$/.test(khz)) {
+      return Math.round(Number(khz) / 1000);
+    }
+  }
+  const speed = os.cpus()[0]?.speed;
+  return speed && speed > 0 ? speed : null;
+}
+
+function detectGpuModel(): string | null {
+  if (process.platform === 'linux') {
+    // Qualcomm Adreno on Android / ARM Linux
+    const adreno = readFirstLine('/sys/class/kgsl/kgsl-3d0/gpu_model');
+    if (adreno) return `Qualcomm ${adreno}`;
+
+    // ARM Mali
+    const mali = readFirstLine('/sys/class/misc/mali0/device/gpuinfo');
+    if (mali) return mali;
+
+    // Desktop Linux DRM
+    const drmName = readFirstLine('/sys/class/drm/card0/device/product_name');
+    if (drmName) return drmName;
+  }
+  return null;
+}
+
+function detectGpuBusyPercent(): number | null {
+  if (process.platform !== 'linux') return null;
+
+  // Qualcomm Adreno (Xiaomi/Snapdragon Android)
+  const kgsl = readFirstLine('/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage');
+  if (kgsl) {
+    const m = kgsl.match(/(\d+)/);
+    if (m) return Math.min(100, Math.max(0, Number(m[1])));
+  }
+
+  // Adreno gpubusy ("busy total")
+  const gpubusy = readFirstLine('/sys/class/kgsl/kgsl-3d0/gpubusy');
+  if (gpubusy) {
+    const parts = gpubusy.split(/\s+/).map(Number);
+    if (parts.length === 2 && parts[1] > 0) {
+      return Math.min(100, Math.round((parts[0] / parts[1]) * 100));
+    }
+  }
+
+  // Desktop Linux AMD / Intel DRM
+  const drmBusy = readFirstLine('/sys/class/drm/card0/device/gpu_busy_percent');
+  if (drmBusy && /^\d+$/.test(drmBusy)) {
+    return Math.min(100, Math.max(0, Number(drmBusy)));
+  }
+
+  return null;
+}
+
+function detectCpuTempC(): number | null {
+  if (process.platform !== 'linux') return null;
+  const zones = [
+    '/sys/class/thermal/thermal_zone0/temp',
+    '/sys/class/thermal/thermal_zone1/temp',
+  ];
+  for (const z of zones) {
+    const raw = readFirstLine(z);
+    if (raw && /^-?\d+$/.test(raw)) {
+      const val = Number(raw);
+      const c = val > 1000 ? val / 1000 : val;
+      if (c > 0 && c < 130) return Math.round(c * 10) / 10;
+    }
+  }
+  return null;
 }
 
 export function setSystemJavaVersionCache(ver: number | null): void {
@@ -69,7 +172,6 @@ export function detectLanIp(): string {
     if (match) return match.address;
   }
 
-  // Prefer private RFC1918 LAN addresses over virtual/docker interfaces
   const lan = candidates.find(
     (c) =>
       c.address.startsWith('192.168.') ||
@@ -82,7 +184,6 @@ export function detectLanIp(): string {
 }
 
 function getMemoryInfoMb(): { totalMb: number; freeMb: number; usedMb: number } {
-  // On Linux, /proc/meminfo MemAvailable gives a much more accurate reading than os.freemem()
   if (process.platform === 'linux') {
     try {
       const meminfo = fs.readFileSync('/proc/meminfo', 'utf-8');
@@ -94,7 +195,7 @@ function getMemoryInfoMb(): { totalMb: number; freeMb: number; usedMb: number } 
         return { totalMb, freeMb, usedMb: Math.max(0, totalMb - freeMb) };
       }
     } catch {
-      // Fallback to os module
+      // Fallback
     }
   }
   const totalMb = Math.round(os.totalmem() / (1024 * 1024));
@@ -122,6 +223,27 @@ export function getRuntimeLabel(): string {
   return `Node ${process.version}`;
 }
 
+export function getDeviceSpecs(): DeviceSpecs {
+  const mem = getMemoryInfoMb();
+  const disk = getDiskInfoGb();
+  return {
+    hostname: os.hostname(),
+    osName: detectOsName(),
+    kernel: os.release(),
+    platform: process.platform,
+    arch: process.arch,
+    runtime: getRuntimeLabel(),
+    lanIp: detectLanIp(),
+    cpuModel: detectCpuModel(),
+    cpuCores: os.cpus().length,
+    cpuFreqMhz: detectCpuFreqMhz(),
+    gpuModel: detectGpuModel(),
+    memTotalMb: mem.totalMb,
+    diskTotalGb: disk.totalGb,
+    systemJavaVersion: cachedSystemJavaVersion,
+  };
+}
+
 export function getSystemStats(): SystemStats {
   const mem = getMemoryInfoMb();
   const disk = getDiskInfoGb();
@@ -139,7 +261,58 @@ export function getSystemStats(): SystemStats {
     diskTotalGb: disk.totalGb,
     diskUsedGb: disk.usedGb,
     diskFreeGb: disk.freeGb,
+    gpuPercent: detectGpuBusyPercent(),
+    cpuTempC: detectCpuTempC(),
     uptimeSec: Math.floor(os.uptime()),
     systemJavaVersion: cachedSystemJavaVersion,
   };
+}
+
+export function getTelemetryHistory(): TelemetryPoint[] {
+  return telemetryHistory;
+}
+
+export function startSystemSampler(
+  onTick?: (stats: SystemStats, point: TelemetryPoint) => void
+): NodeJS.Timeout {
+  const record = () => {
+    const curr = sampleCpuTimes();
+    const idleDelta = curr.idle - prevCpuTimes.idle;
+    const totalDelta = curr.total - prevCpuTimes.total;
+    prevCpuTimes = curr;
+    if (totalDelta > 0) {
+      cachedCpuPercent = Math.max(
+        0,
+        Math.min(100, Math.round(((totalDelta - idleDelta) / totalDelta) * 100))
+      );
+    }
+
+    const stats = getSystemStats();
+    const point: TelemetryPoint = {
+      ts: Date.now(),
+      cpuPercent: stats.cpuPercent,
+      memPercent:
+        stats.memTotalMb > 0
+          ? Math.round((stats.memUsedMb / stats.memTotalMb) * 100)
+          : 0,
+      memUsedMb: stats.memUsedMb,
+      diskPercent:
+        stats.diskTotalGb > 0
+          ? Math.round((stats.diskUsedGb / stats.diskTotalGb) * 100)
+          : 0,
+      diskUsedGb: stats.diskUsedGb,
+      gpuPercent: stats.gpuPercent,
+      cpuTempC: stats.cpuTempC,
+    };
+
+    telemetryHistory.push(point);
+    if (telemetryHistory.length > MAX_HISTORY) {
+      telemetryHistory.splice(0, telemetryHistory.length - MAX_HISTORY);
+    }
+
+    onTick?.(stats, point);
+  };
+
+  record();
+  return setInterval(record, 2500);
 }

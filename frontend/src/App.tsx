@@ -373,7 +373,7 @@ export default function App() {
           <div className="modal-header">
             <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Lock size={18} color="#26b832" />
-              Sign in to mc_anything
+              Sign in to MCSOA
             </span>
           </div>
           <div className="modal-body">

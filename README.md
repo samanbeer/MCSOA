@@ -1,4 +1,4 @@
-# mc_anything
+# MCSOA — Minecraft Server On Anything
 
 Cross-Linux & Android (Termux / Debian chroot) self-hosted Minecraft server manager with a web UI inspired by **exaroton.com**.
 

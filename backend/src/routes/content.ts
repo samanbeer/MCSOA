@@ -12,6 +12,8 @@ import type { SoftwareId } from '../types.js';
 
 const CLIENT_ONLY_PATTERNS = [
   /^missingmodschecker/i,
+  /^continuity[-_]/i,
+  /^indium[-_]/i,
   /^oculus[-_]/i,
   /^iris[-_]/i,
   /^embeddium[-_]/i,
@@ -31,6 +33,9 @@ const CLIENT_ONLY_PATTERNS = [
   /^appleskin/i,
   /^drippyloadingscreen/i,
   /^fancymenu/i,
+  /^betterf3/i,
+  /^chat_heads/i,
+  /^lambdynamiclights/i,
 ];
 
 function disableKnownClientOnlyMods(modsDir: string): number {

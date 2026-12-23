@@ -1,7 +1,7 @@
 {
-  "name": "mc_anything — Minecraft Server Manager",
-  "short_name": "mc_anything",
-  "description": "Self-hosted Exaroton-style Minecraft server manager for Linux & Android",
+  "name": "MCSOA — Minecraft Server On Anything",
+  "short_name": "MCSOA",
+  "description": "Minecraft Server On Anything — Self-hosted Exaroton-style Minecraft server manager for Linux & Android",
   "start_url": "/server",
   "scope": "/",
   "display": "standalone",

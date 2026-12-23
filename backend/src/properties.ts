@@ -22,7 +22,7 @@ export const DEFAULT_SERVER_PROPERTIES: Record<string, string> = {
   'level-name': 'world',
   'level-seed': '',
   'level-type': 'minecraft:normal',
-  motd: 'A Minecraft Server powered by mc_anything',
+  motd: 'A Minecraft Server powered by MCSOA',
   'hardcore': 'false',
   'resource-pack': '',
   'enforce-whitelist': 'false',
@@ -56,7 +56,7 @@ export function readServerProperties(
   const defaults: Record<string, string> = {
     ...DEFAULT_SERVER_PROPERTIES,
     'server-port': String(fallbackPort),
-    motd: `Welcome to ${fallbackName} — powered by mc_anything`,
+    motd: `Welcome to ${fallbackName} — powered by MCSOA`,
   };
 
   if (!fs.existsSync(propPath)) {
@@ -87,12 +87,12 @@ export function writeServerProperties(
     const initial = {
       ...DEFAULT_SERVER_PROPERTIES,
       'server-port': String(fallbackPort),
-      motd: `Welcome to ${fallbackName} — powered by mc_anything`,
+      motd: `Welcome to ${fallbackName} — powered by MCSOA`,
       ...updates,
     };
     const body = [
       '# Minecraft server properties',
-      `# Managed by mc_anything`,
+      `# Managed by MCSOA (Minecraft Server On Anything)`,
       ...Object.entries(initial).map(([k, v]) => `${k}=${v}`),
     ].join('\n');
     fs.writeFileSync(propPath, `${body}\n`, 'utf-8');
@@ -135,7 +135,7 @@ export function ensureEulaAccepted(serverDir: string): void {
   const eulaPath = path.join(serverDir, 'eula.txt');
   fs.writeFileSync(
     eulaPath,
-    `# Auto-accepted by mc_anything\n# https://aka.ms/MinecraftEULA\neula=true\n`,
+    `# Auto-accepted by MCSOA\n# https://aka.ms/MinecraftEULA\neula=true\n`,
     'utf-8'
   );
 }

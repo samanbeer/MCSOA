@@ -48,7 +48,11 @@ export function TopBar({
           {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
 
-        <button className="brand" onClick={onGoHome} title="mc_anything">
+        <button
+          className="brand"
+          onClick={onGoHome}
+          title="MCSOA — Minecraft Server On Anything"
+        >
           <span className="brand-mark">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
               <path
@@ -60,7 +64,7 @@ export function TopBar({
               <circle cx="12" cy="12" r="3" fill="currentColor" />
             </svg>
           </span>
-          <span>mc_anything</span>
+          <span>MCSOA</span>
         </button>
       </div>
 
@@ -95,7 +99,7 @@ export function TopBar({
             className="btn-green"
             style={{ padding: '6px 11px', fontSize: 12.5 }}
             onClick={onInstallPwa}
-            title="Install mc_anything as an app"
+            title="Install MCSOA as an app"
           >
             <Download size={14} />
             <span className="hide-xs">Install</span>

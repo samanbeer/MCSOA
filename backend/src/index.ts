@@ -263,7 +263,7 @@ async function startServer(): Promise<void> {
 
   const lanIp = detectLanIp();
   console.log(`\n========================================`);
-  console.log(`  mc_anything running (${getRuntimeLabel()})`);
+  console.log(`  MCSOA — Minecraft Server On Anything (${getRuntimeLabel()})`);
   console.log(`  Local:   http://localhost:${PORT}`);
   console.log(`  Network: http://${lanIp}:${PORT}`);
   console.log(`========================================\n`);
@@ -273,7 +273,7 @@ let shuttingDown = false;
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`\n[mc_anything] Received ${signal}, stopping running Minecraft servers...`);
+  console.log(`\n[MCSOA] Received ${signal}, stopping running Minecraft servers...`);
   await serverManager.stopAll();
   process.exit(0);
 }

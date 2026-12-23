@@ -101,8 +101,11 @@ function findJavaBinInDir(dir: string): string | null {
 
 function isJavaCompatible(installed: number, required: number): boolean {
   if (required <= 8) {
-    // Old Forge/1.16.5 often prefers Java 8-11, Vanilla 1.16.5 runs on 8-17
     return installed >= 8 && installed <= 17;
+  }
+  if (required === 17) {
+    // Forge/Fabric 1.18-1.20.4 mixes & ASM break on Java 22+; require 17-21
+    return installed >= 17 && installed <= 21;
   }
   return installed >= required;
 }

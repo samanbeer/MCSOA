@@ -61,15 +61,7 @@ export function LiveChart({
   const ticks = [max, Math.round((max + min) / 2), min];
 
   return (
-    <div
-      style={{
-        background: '#1c1e21',
-        color: '#fff',
-        borderRadius: 6,
-        padding: '16px 18px',
-        border: '1px solid #2a2d33',
-      }}
-    >
+    <div className="chart-card">
       <div
         style={{
           display: 'flex',

@@ -205,10 +205,24 @@ export default function App() {
     });
   }, []);
 
+  const navigateTab = useCallback((nextTab: NavTab) => {
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => void;
+    };
+    if (
+      typeof doc.startViewTransition === 'function' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      doc.startViewTransition(() => setActiveTab(nextTab));
+    } else {
+      setActiveTab(nextTab);
+    }
+  }, []);
+
   const handleCreated = (server: ServerView) => {
     handleServerUpdated(server);
     setSelectedServerId(server.id);
-    setActiveTab('server');
+    navigateTab('server');
     setCreateOpen(false);
   };
 
@@ -334,7 +348,7 @@ export default function App() {
         return (
           <DashboardPage
             server={selectedServer}
-            onNavigate={setActiveTab}
+            onNavigate={navigateTab}
             onServerUpdated={handleServerUpdated}
           />
         );
@@ -380,9 +394,10 @@ export default function App() {
       <TopBar
         system={system}
         activeTab={activeTab}
-        onSelectServers={() => setActiveTab('servers')}
+        onSelectServers={() => navigateTab('servers')}
+        onSelectTaskManager={() => navigateTab('taskmanager')}
         onGoHome={() =>
-          setActiveTab(selectedServer ? 'server' : 'servers')
+          navigateTab(selectedServer ? 'server' : 'servers')
         }
       />
 
@@ -392,10 +407,14 @@ export default function App() {
           activeTab={activeTab}
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-          onSelectTab={setActiveTab}
+          onSelectTab={navigateTab}
         />
         <main className="main-content">
-          <div key={`${activeTab}:${selectedServerId ?? 'none'}`}>
+          <div
+            key={`${activeTab}:${selectedServerId ?? 'none'}`}
+            className="page-transition-wrap"
+            style={{ viewTransitionName: 'main-page' }}
+          >
             {renderMain()}
           </div>
         </main>

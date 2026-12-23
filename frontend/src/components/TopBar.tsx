@@ -5,6 +5,7 @@ interface TopBarProps {
   system: SystemStats | null;
   activeTab: NavTab;
   onSelectServers: () => void;
+  onSelectTaskManager: () => void;
   onGoHome: () => void;
 }
 
@@ -12,6 +13,7 @@ export function TopBar({
   system,
   activeTab,
   onSelectServers,
+  onSelectTaskManager,
   onGoHome,
 }: TopBarProps) {
   const ramUsedGb = system ? (system.memUsedMb / 1024).toFixed(1) : '—';
@@ -37,24 +39,27 @@ export function TopBar({
       </div>
 
       {system && (
-        <div
+        <button
+          type="button"
           className="sys-pill"
-          title={`Host: ${system.hostname} (${system.platform}/${system.arch}) • Java: ${system.systemJavaVersion ?? 'auto'}`}
+          onClick={onSelectTaskManager}
+          title="Open Task Manager — Click to view live charts & device specs"
         >
+          <span className="status-dot online" />
           <span className="sys-metric">
-            <Cpu size={14} color="#26b832" />
+            <Cpu size={14} color="#34d042" />
             {system.cpuPercent}%
           </span>
           <span className="sys-metric">
-            <MemoryStick size={14} color="#26b832" />
+            <MemoryStick size={14} color="#34d042" />
             {ramUsedGb}/{ramTotalGb} GB
           </span>
           <span className="sys-metric">
-            <HardDrive size={14} color="#26b832" />
+            <HardDrive size={14} color="#34d042" />
             {system.diskFreeGb} GB free
           </span>
           <span className="sys-badge">{system.runtime}</span>
-        </div>
+        </button>
       )}
 
       <div className="topbar-right">

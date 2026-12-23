@@ -130,12 +130,26 @@ export function writeServerProperties(
   return readServerProperties(serverDir, fallbackPort, fallbackName);
 }
 
-export function ensureEulaAccepted(serverDir: string): void {
+export function isEulaAccepted(serverDir: string): boolean {
+  const eulaPath = path.join(serverDir, 'eula.txt');
+  if (!fs.existsSync(eulaPath)) return false;
+  try {
+    return /^\s*eula\s*=\s*true\b/im.test(fs.readFileSync(eulaPath, 'utf-8'));
+  } catch {
+    return false;
+  }
+}
+
+export function writeEulaFile(serverDir: string, accepted: boolean): void {
   fs.mkdirSync(serverDir, { recursive: true });
   const eulaPath = path.join(serverDir, 'eula.txt');
   fs.writeFileSync(
     eulaPath,
-    `# Auto-accepted by MCSOA\n# https://aka.ms/MinecraftEULA\neula=true\n`,
+    `# By changing the setting below to TRUE you are indicating your agreement to Mojang's EULA.\n# https://aka.ms/MinecraftEULA\n# Managed by MCSOA (Minecraft Server On Anything)\neula=${accepted ? 'true' : 'false'}\n`,
     'utf-8'
   );
+}
+
+export function ensureEulaAccepted(serverDir: string): void {
+  writeEulaFile(serverDir, true);
 }

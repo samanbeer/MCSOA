@@ -1,4 +1,4 @@
-import { Loader2, Plus, X } from 'lucide-react';
+import { Info, Loader2, Plus, Smartphone, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { ServerView, SoftwareId, SoftwareVersion } from '../types';
@@ -9,6 +9,16 @@ interface CreateServerModalProps {
   onClose: () => void;
 }
 
+function getRecommendedRamLabel(
+  software: SoftwareId,
+  bedrock: boolean
+): string {
+  if (bedrock) return '2.5 – 4.0 GB (Paper + GeyserMC)';
+  if (software === 'forge') return '4.0 – 6.0 GB (Modpacks)';
+  if (software === 'fabric') return '3.0 – 4.0 GB (Modded)';
+  return '2.0 – 4.0 GB';
+}
+
 export function CreateServerModal({
   maxMemoryMb,
   onCreated,
@@ -16,6 +26,7 @@ export function CreateServerModal({
 }: CreateServerModalProps) {
   const [name, setName] = useState('MyServer');
   const [software, setSoftware] = useState<SoftwareId>('paper');
+  const [bedrockCrossplay, setBedrockCrossplay] = useState(false);
   const [versions, setVersions] = useState<SoftwareVersion[]>([]);
   const [version, setVersion] = useState('');
   const [loadingVersions, setLoadingVersions] = useState(true);
@@ -25,12 +36,14 @@ export function CreateServerModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const effectiveSoftware: SoftwareId = bedrockCrossplay ? 'paper' : software;
+
   useEffect(() => {
     let active = true;
     setLoadingVersions(true);
     setError(null);
     api
-      .listSoftwareVersions(software, false)
+      .listSoftwareVersions(effectiveSoftware, false)
       .then((list) => {
         if (!active) return;
         setVersions(list);
@@ -46,7 +59,14 @@ export function CreateServerModal({
     return () => {
       active = false;
     };
-  }, [software]);
+  }, [effectiveSoftware]);
+
+  const handleToggleBedrock = (checked: boolean) => {
+    setBedrockCrossplay(checked);
+    if (checked) {
+      setSoftware('paper');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,9 +76,10 @@ export function CreateServerModal({
     try {
       const server = await api.createServer({
         name: name.trim(),
-        software,
+        software: effectiveSoftware,
         version,
         memoryMb,
+        bedrockCrossplay,
       });
       onCreated(server);
     } catch (err) {
@@ -66,6 +87,8 @@ export function CreateServerModal({
       setSubmitting(false);
     }
   };
+
+  const recLabel = getRecommendedRamLabel(effectiveSoftware, bedrockCrossplay);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -76,7 +99,7 @@ export function CreateServerModal({
       >
         <div className="modal-header">
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Plus size={18} color="#26b832" />
+            <Plus size={18} color="#34d042" />
             Create a Server
           </span>
           <button
@@ -103,11 +126,42 @@ export function CreateServerModal({
             />
           </div>
 
+          {/* Bedrock Crossplay Toggle */}
+          <label
+            className="option-card"
+            style={{
+              cursor: 'pointer',
+              borderColor: bedrockCrossplay ? '#26b832' : '#e2e7ef',
+              background: bedrockCrossplay ? '#f0fdf4' : '#f8fafc',
+            }}
+          >
+            <div style={{ flex: 1 }}>
+              <div
+                className="option-label"
+                style={{ display: 'flex', alignItems: 'center', gap: 7 }}
+              >
+                <Smartphone size={15} color="#26b832" />
+                Bedrock Edition Crossplay (Phone / Console / Win10)
+              </div>
+              <div className="option-desc">
+                Selects PaperMC and automatically installs{' '}
+                <strong>GeyserMC + Floodgate + ViaVersion</strong>.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={bedrockCrossplay}
+              onChange={(e) => handleToggleBedrock(e.target.checked)}
+              style={{ width: 20, height: 20, accentColor: '#26b832' }}
+            />
+          </label>
+
           <div className="form-field">
             <label>Software</label>
             <select
               className="option-select"
-              value={software}
+              value={effectiveSoftware}
+              disabled={bedrockCrossplay}
               onChange={(e) => setSoftware(e.target.value as SoftwareId)}
             >
               <option value="paper">Paper (Recommended — Fast + Plugins)</option>
@@ -116,6 +170,32 @@ export function CreateServerModal({
               <option value="forge">Forge (Classic Mods &amp; Modpacks)</option>
             </select>
           </div>
+
+          {(effectiveSoftware === 'forge' || effectiveSoftware === 'fabric') && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                background: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                color: '#1e40af',
+                padding: '9px 12px',
+                borderRadius: 7,
+                fontSize: 12.5,
+                lineHeight: 1.45,
+                fontWeight: 500,
+              }}
+            >
+              <Info size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+              <span>
+                <strong>Modpack note:</strong> After creating the server, you
+                can install mods or a complete Modrinth / CurseForge / .zip
+                modpack in <strong>Software → Modpacks</strong> or{' '}
+                <strong>Content</strong>.
+              </span>
+            </div>
+          )}
 
           <div className="form-field">
             <label>Minecraft Version</label>
@@ -149,7 +229,9 @@ export function CreateServerModal({
           </div>
 
           <div className="form-field">
-            <label>Memory (RAM): {memoryMb} MB</label>
+            <label>
+              Memory (RAM): {(memoryMb / 1024).toFixed(2)} GB ({memoryMb} MB)
+            </label>
             <input
               type="range"
               min={512}
@@ -158,9 +240,12 @@ export function CreateServerModal({
               value={memoryMb}
               onChange={(e) => setMemoryMb(Number(e.target.value))}
             />
+            <span style={{ fontSize: 12.5, color: '#166534', fontWeight: 700 }}>
+              Recommended: {recLabel}
+            </span>
             <span style={{ fontSize: 12, color: '#5f6670' }}>
-              Host total RAM: {(maxMemoryMb / 1024).toFixed(1)} GB. Minecraft EULA
-              will be accepted automatically.
+              Host total RAM: {(maxMemoryMb / 1024).toFixed(1)} GB. You will be
+              asked to accept the Minecraft EULA on first start.
             </span>
           </div>
         </div>

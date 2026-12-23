@@ -39,6 +39,8 @@ export interface ServerConfig {
   jvmArgs: string;
   requiredJava: number;
   autoUpdate: 'ask' | 'auto' | 'off';
+  eulaAccepted?: boolean;
+  bedrockCrossplay?: boolean;
   tunnelEnabled?: boolean;
   tunnelSubdomain?: string;
   tunnelToken?: string;

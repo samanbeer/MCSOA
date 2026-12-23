@@ -39,6 +39,8 @@ export interface ServerView {
   jvmArgs: string;
   requiredJava: number;
   autoUpdate: 'ask' | 'auto' | 'off';
+  eulaAccepted?: boolean;
+  bedrockCrossplay?: boolean;
   createdAt: string;
   status: ServerStatus;
   playersOnline: number;

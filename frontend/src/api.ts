@@ -76,10 +76,15 @@ export const api = {
     version: string;
     memoryMb?: number;
     port?: number;
+    bedrockCrossplay?: boolean;
   }) =>
     request<{ server: ServerView }>('/api/servers', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }).then((r) => r.server),
+  acceptEula: (id: string) =>
+    request<{ ok: boolean; server: ServerView }>(`/api/servers/${id}/eula`, {
+      method: 'POST',
     }).then((r) => r.server),
   updateServer: (
     id: string,

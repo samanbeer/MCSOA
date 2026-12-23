@@ -15,6 +15,7 @@ import {
 import { useState } from 'react';
 import { api } from '../api';
 import { ConnectModal } from '../components/ConnectModal';
+import { EulaModal } from '../components/EulaModal';
 import type { NavTab, ServerView } from '../types';
 
 interface DashboardPageProps {
@@ -36,6 +37,7 @@ export function DashboardPage({
   onServerUpdated,
 }: DashboardPageProps) {
   const [connectOpen, setConnectOpen] = useState(false);
+  const [eulaOpen, setEulaOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fixingCrash, setFixingCrash] = useState(false);
@@ -52,9 +54,28 @@ export function DashboardPage({
   };
 
   const handleStart = async () => {
+    if (server.eulaAccepted === false) {
+      setEulaOpen(true);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
+      const updated = await api.startServer(server.id);
+      onServerUpdated(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAcceptEulaAndStart = async () => {
+    setEulaOpen(false);
+    setBusy(true);
+    setError(null);
+    try {
+      await api.acceptEula(server.id);
       const updated = await api.startServer(server.id);
       onServerUpdated(updated);
     } catch (err) {
@@ -391,6 +412,13 @@ export function DashboardPage({
 
       {connectOpen && (
         <ConnectModal server={server} onClose={() => setConnectOpen(false)} />
+      )}
+      {eulaOpen && (
+        <EulaModal
+          server={server}
+          onAccept={() => void handleAcceptEulaAndStart()}
+          onClose={() => setEulaOpen(false)}
+        />
       )}
     </div>
   );

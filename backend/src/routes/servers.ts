@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Hono } from 'hono';
+import { writeEulaFile } from '../properties.js';
 import { serverManager } from '../serverManager.js';
-import { store } from '../store.js';
+import { getServerDir, store } from '../store.js';
 import type { SoftwareId } from '../types.js';
 
 export const serversRoutes = new Hono();
@@ -17,6 +20,7 @@ serversRoutes.post('/', async (c) => {
       version?: string;
       memoryMb?: number;
       port?: number;
+      bedrockCrossplay?: boolean;
       installNow?: boolean;
     };
 
@@ -25,7 +29,9 @@ serversRoutes.post('/', async (c) => {
       return c.json({ error: 'Server name is required' }, 400);
     }
 
-    const software: SoftwareId = body.software ?? 'paper';
+    const software: SoftwareId = body.bedrockCrossplay
+      ? 'paper'
+      : body.software ?? 'paper';
     const version = body.version?.trim();
     if (!version) {
       return c.json({ error: 'Minecraft version is required' }, 400);
@@ -37,6 +43,7 @@ serversRoutes.post('/', async (c) => {
       version,
       memoryMb: body.memoryMb,
       port: body.port,
+      bedrockCrossplay: Boolean(body.bedrockCrossplay),
       installNow: body.installNow,
     });
 
@@ -78,6 +85,27 @@ serversRoutes.delete('/:id', async (c) => {
   const deleted = await serverManager.deleteServer(id);
   if (!deleted) return c.json({ error: 'Server not found' }, 404);
   return c.json({ ok: true });
+});
+
+serversRoutes.get('/:id/eula/raw', (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+  const dir = getServerDir(id);
+  const eulaPath = path.join(dir, 'eula.txt');
+  if (!fs.existsSync(eulaPath)) {
+    writeEulaFile(dir, false);
+  }
+  const text = fs.readFileSync(eulaPath, 'utf-8');
+  return new Response(text, {
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+});
+
+serversRoutes.post('/:id/eula', (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+  const server = serverManager.acceptEula(id);
+  return c.json({ ok: true, server });
 });
 
 serversRoutes.post('/:id/start', async (c) => {

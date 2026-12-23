@@ -1,0 +1,540 @@
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
+import {
+  ensureEulaAccepted,
+  readServerProperties,
+  writeServerProperties,
+} from './properties.js';
+import { downloadServerSoftware } from './software/index.js';
+import { getServerDir, store } from './store.js';
+import { detectLanIp } from './system.js';
+import type {
+  ConsoleLine,
+  ServerConfig,
+  ServerRuntimeState,
+  ServerView,
+  SoftwareId,
+  WsEvent,
+} from './types.js';
+
+const MAX_CONSOLE_LINES = 500;
+
+type EventListener = (event: WsEvent) => void;
+
+class ServerManager {
+  private states = new Map<string, ServerRuntimeState>();
+  private processes = new Map<string, ChildProcessWithoutNullStreams>();
+  private consoles = new Map<string, ConsoleLine[]>();
+  private lineSeq = 1;
+  private listeners = new Set<EventListener>();
+
+  onEvent(listener: EventListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private emit(event: WsEvent): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(event);
+      } catch {
+        // Ignore individual listener errors
+      }
+    }
+  }
+
+  private getOrInitState(id: string): ServerRuntimeState {
+    let state = this.states.get(id);
+    if (!state) {
+      const cfg = store.get(id);
+      const props = cfg
+        ? readServerProperties(getServerDir(id), cfg.port, cfg.name)
+        : undefined;
+      state = {
+        status: 'offline',
+        playersOnline: 0,
+        playersMax: Number(props?.['max-players'] ?? '20') || 20,
+        playerNames: [],
+        startedAt: null,
+        pid: null,
+        javaPath: null,
+        javaVersion: null,
+        installProgress: null,
+        lastError: null,
+      };
+      this.states.set(id, state);
+    }
+    return state;
+  }
+
+  private updateState(id: string, patch: Partial<ServerRuntimeState>): void {
+    const current = this.getOrInitState(id);
+    const next: ServerRuntimeState = { ...current, ...patch };
+    this.states.set(id, next);
+    this.emit({ type: 'server:status', serverId: id, state: next });
+  }
+
+  private appendConsole(
+    id: string,
+    stream: ConsoleLine['stream'],
+    text: string
+  ): void {
+    let buf = this.consoles.get(id);
+    if (!buf) {
+      buf = [];
+      this.consoles.set(id, buf);
+    }
+    const line: ConsoleLine = {
+      id: this.lineSeq++,
+      timestamp: new Date().toISOString(),
+      stream,
+      text,
+    };
+    buf.push(line);
+    if (buf.length > MAX_CONSOLE_LINES) {
+      buf.splice(0, buf.length - MAX_CONSOLE_LINES);
+    }
+    this.emit({ type: 'server:console', serverId: id, line });
+  }
+
+  getConsoleHistory(id: string): ConsoleLine[] {
+    return this.consoles.get(id) ?? [];
+  }
+
+  clearConsole(id: string): void {
+    this.consoles.set(id, []);
+    this.emit({ type: 'server:console_history', serverId: id, lines: [] });
+  }
+
+  getServerView(cfg: ServerConfig): ServerView {
+    const state = this.getOrInitState(cfg.id);
+    const ip = detectLanIp();
+    const address = cfg.port === 25565 ? ip : `${ip}:${cfg.port}`;
+    return {
+      ...cfg,
+      ...state,
+      address,
+    };
+  }
+
+  listServerViews(): ServerView[] {
+    return store.list().map((cfg) => this.getServerView(cfg));
+  }
+
+  getServerViewById(id: string): ServerView | undefined {
+    const cfg = store.get(id);
+    if (!cfg) return undefined;
+    return this.getServerView(cfg);
+  }
+
+  async createServer(input: {
+    name: string;
+    software: SoftwareId;
+    version: string;
+    memoryMb?: number;
+    port?: number;
+    installNow?: boolean;
+  }): Promise<ServerView> {
+    const id = store.generateId(input.name);
+    const port = input.port || store.nextFreePort();
+    const memoryMb = Math.max(512, input.memoryMb || 2048);
+
+    const cfg: ServerConfig = {
+      id,
+      name: input.name.trim(),
+      port,
+      software: input.software,
+      version: input.version,
+      jarFile: null,
+      memoryMb,
+      jvmArgs: '',
+      requiredJava: inferRequiredJavaForMcVersion(input.version),
+      autoUpdate: 'ask',
+      createdAt: new Date().toISOString(),
+    };
+
+    store.create(cfg);
+    const dir = getServerDir(id);
+    ensureEulaAccepted(dir);
+    writeServerProperties(dir, { 'server-port': String(port) }, port, cfg.name);
+
+    const view = this.getServerView(cfg);
+    this.emit({ type: 'server:updated', server: view });
+
+    if (input.installNow !== false) {
+      // Trigger install asynchronously so creation returns immediately with installing state
+      void this.installSoftware(id, cfg.software, cfg.version).catch((err) => {
+        console.error(`[serverManager] Initial install failed for ${id}:`, err);
+      });
+    }
+
+    return this.getServerView(store.get(id)!);
+  }
+
+  async installSoftware(
+    id: string,
+    software: SoftwareId,
+    version: string
+  ): Promise<ServerView> {
+    const cfg = store.get(id);
+    if (!cfg) throw new Error(`Server "${id}" not found`);
+
+    const state = this.getOrInitState(id);
+    if (
+      state.status === 'starting' ||
+      state.status === 'online' ||
+      state.status === 'stopping'
+    ) {
+      throw new Error('Stop the server before changing software or version');
+    }
+
+    const dir = getServerDir(id);
+    this.updateState(id, {
+      status: 'installing',
+      lastError: null,
+      installProgress: {
+        stage: 'software',
+        percent: 2,
+        message: `Preparing ${software} ${version}...`,
+      },
+    });
+    this.appendConsole(id, 'system', `Installing ${software} ${version}...`);
+
+    try {
+      const { jarFile, requiredJava } = await downloadServerSoftware(
+        software,
+        version,
+        dir,
+        (percent, message) => {
+          this.updateState(id, {
+            installProgress: { stage: 'software', percent, message },
+          });
+        }
+      );
+
+      const updated = store.update(id, {
+        software,
+        version,
+        jarFile,
+        requiredJava,
+      })!;
+
+      this.updateState(id, {
+        status: 'offline',
+        installProgress: null,
+        lastError: null,
+      });
+      this.appendConsole(
+        id,
+        'system',
+        `Successfully installed ${software} ${version} (${jarFile}, requires Java ${requiredJava}).`
+      );
+
+      const view = this.getServerView(updated);
+      this.emit({ type: 'server:updated', server: view });
+      return view;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.updateState(id, {
+        status: 'offline',
+        installProgress: null,
+        lastError: msg,
+      });
+      this.appendConsole(id, 'stderr', `Installation failed: ${msg}`);
+      throw err;
+    }
+  }
+
+  async startServer(id: string): Promise<ServerView> {
+    const cfg = store.get(id);
+    if (!cfg) throw new Error(`Server "${id}" not found`);
+
+    const state = this.getOrInitState(id);
+    if (
+      state.status === 'starting' ||
+      state.status === 'online' ||
+      state.status === 'installing'
+    ) {
+      return this.getServerView(cfg);
+    }
+
+    const dir = getServerDir(id);
+
+    // Ensure JAR is downloaded
+    if (!cfg.jarFile || !fs.existsSync(path.join(dir, cfg.jarFile))) {
+      await this.installSoftware(id, cfg.software, cfg.version);
+    }
+
+    const freshCfg = store.get(id)!;
+    if (!freshCfg.jarFile) {
+      throw new Error('Server JAR is missing after installation');
+    }
+
+    ensureEulaAccepted(dir);
+    const props = readServerProperties(dir, freshCfg.port, freshCfg.name);
+    if (!fs.existsSync(path.join(dir, 'server.properties'))) {
+      writeServerProperties(
+        dir,
+        { 'server-port': String(freshCfg.port) },
+        freshCfg.port,
+        freshCfg.name
+      );
+    }
+
+    this.updateState(id, {
+      status: 'starting',
+      lastError: null,
+      playersOnline: 0,
+      playersMax: Number(props['max-players'] ?? '20') || 20,
+      playerNames: [],
+      installProgress: {
+        stage: 'java',
+        percent: 5,
+        message: `Checking Java ${freshCfg.requiredJava} runtime...`,
+      },
+    });
+
+    let javaRes;
+    try {
+      javaRes = await ensureJavaRuntime(freshCfg.requiredJava, (percent, message) => {
+        this.updateState(id, {
+          installProgress: { stage: 'java', percent, message },
+        });
+        if (percent === 5 || percent === 90 || percent === 100) {
+          this.appendConsole(id, 'system', message);
+        }
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.updateState(id, {
+        status: 'crashed',
+        installProgress: null,
+        lastError: msg,
+      });
+      this.appendConsole(id, 'stderr', `Java setup failed: ${msg}`);
+      throw err;
+    }
+
+    const extraArgs = freshCfg.jvmArgs
+      .split(/\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const xms = Math.min(512, Math.max(256, Math.floor(freshCfg.memoryMb / 4)));
+    const args = [
+      `-Xms${xms}M`,
+      `-Xmx${freshCfg.memoryMb}M`,
+      ...extraArgs,
+      '-jar',
+      freshCfg.jarFile,
+      'nogui',
+    ];
+
+    this.appendConsole(
+      id,
+      'system',
+      `Starting ${freshCfg.name} (${freshCfg.software} ${freshCfg.version}) with Java ${javaRes.majorVersion} (${javaRes.source}) — ${freshCfg.memoryMb} MB RAM`
+    );
+
+    const child = spawn(javaRes.javaPath, args, {
+      cwd: dir,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    this.processes.set(id, child);
+    this.updateState(id, {
+      status: 'starting',
+      pid: child.pid ?? null,
+      startedAt: Date.now(),
+      javaPath: javaRes.javaPath,
+      javaVersion: javaRes.majorVersion,
+      installProgress: null,
+    });
+
+    const handleChunk = (stream: 'stdout' | 'stderr') => {
+      let partial = '';
+      return (chunk: Buffer) => {
+        partial += chunk.toString('utf-8');
+        const lines = partial.split(/\r?\n/);
+        partial = lines.pop() ?? '';
+        for (const line of lines) {
+          if (!line) continue;
+          this.appendConsole(id, stream, line);
+          this.parseServerLine(id, line);
+        }
+      };
+    };
+
+    child.stdout.on('data', handleChunk('stdout'));
+    child.stderr.on('data', handleChunk('stderr'));
+
+    child.on('error', (err) => {
+      this.processes.delete(id);
+      this.appendConsole(id, 'stderr', `Process error: ${err.message}`);
+      this.updateState(id, {
+        status: 'crashed',
+        pid: null,
+        startedAt: null,
+        playersOnline: 0,
+        playerNames: [],
+        lastError: err.message,
+      });
+    });
+
+    child.on('exit', (code, signal) => {
+      this.processes.delete(id);
+      const curr = this.getOrInitState(id);
+      const wasStopping = curr.status === 'stopping';
+      const cleanExit = wasStopping || code === 0;
+      this.appendConsole(
+        id,
+        cleanExit ? 'system' : 'stderr',
+        `Server process exited (code=${code ?? 'null'}, signal=${signal ?? 'none'}).`
+      );
+      this.updateState(id, {
+        status: cleanExit ? 'offline' : 'crashed',
+        pid: null,
+        startedAt: null,
+        playersOnline: 0,
+        playerNames: [],
+        lastError: cleanExit
+          ? null
+          : `Server exited unexpectedly with code ${code ?? signal}`,
+      });
+    });
+
+    return this.getServerView(freshCfg);
+  }
+
+  private parseServerLine(id: string, line: string): void {
+    const state = this.getOrInitState(id);
+
+    // Detect server ready: "Done (12.345s)! For help, type "help""
+    if (state.status === 'starting' && /Done \([\d.]+s\)!/i.test(line)) {
+      this.updateState(id, { status: 'online' });
+      return;
+    }
+
+    // Detect stopping
+    if (state.status === 'online' && /Stopping the server/i.test(line)) {
+      this.updateState(id, { status: 'stopping' });
+      return;
+    }
+
+    // Player join: ": PlayerName joined the game"
+    const joinMatch = line.match(/:\s+([A-Za-z0-9_]{1,32}) joined the game/);
+    if (joinMatch) {
+      const name = joinMatch[1];
+      if (!state.playerNames.includes(name)) {
+        const nextNames = [...state.playerNames, name];
+        this.updateState(id, {
+          playerNames: nextNames,
+          playersOnline: nextNames.length,
+        });
+      }
+      return;
+    }
+
+    // Player leave: ": PlayerName left the game"
+    const leaveMatch = line.match(/:\s+([A-Za-z0-9_]{1,32}) left the game/);
+    if (leaveMatch) {
+      const name = leaveMatch[1];
+      if (state.playerNames.includes(name)) {
+        const nextNames = state.playerNames.filter((n) => n !== name);
+        this.updateState(id, {
+          playerNames: nextNames,
+          playersOnline: nextNames.length,
+        });
+      }
+    }
+  }
+
+  async stopServer(id: string): Promise<void> {
+    const child = this.processes.get(id);
+    if (!child) {
+      this.updateState(id, { status: 'offline', pid: null, startedAt: null });
+      return;
+    }
+
+    this.updateState(id, { status: 'stopping' });
+    this.appendConsole(id, 'system', 'Sending stop command...');
+
+    try {
+      child.stdin.write('stop\n');
+    } catch {
+      child.kill('SIGTERM');
+    }
+
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        if (this.processes.has(id)) {
+          this.appendConsole(
+            id,
+            'stderr',
+            'Server did not stop within 30s, sending SIGTERM...'
+          );
+          child.kill('SIGTERM');
+          setTimeout(() => {
+            if (this.processes.has(id)) {
+              child.kill('SIGKILL');
+            }
+          }, 5000);
+        }
+        resolve();
+      }, 30_000);
+
+      child.once('exit', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
+  async restartServer(id: string): Promise<ServerView> {
+    if (this.processes.has(id)) {
+      await this.stopServer(id);
+    }
+    return this.startServer(id);
+  }
+
+  sendCommand(id: string, command: string): boolean {
+    const child = this.processes.get(id);
+    if (!child) return false;
+    const trimmed = command.trim();
+    if (!trimmed) return false;
+    this.appendConsole(id, 'system', `> ${trimmed}`);
+    child.stdin.write(`${trimmed}\n`);
+    return true;
+  }
+
+  async deleteServer(id: string): Promise<boolean> {
+    if (this.processes.has(id)) {
+      await this.stopServer(id);
+    }
+    this.states.delete(id);
+    this.consoles.delete(id);
+    const deleted = store.delete(id);
+    if (deleted) {
+      this.emit({ type: 'server:deleted', serverId: id });
+    }
+    return deleted;
+  }
+
+  refreshServer(id: string): void {
+    const cfg = store.get(id);
+    if (!cfg) return;
+    const props = readServerProperties(getServerDir(id), cfg.port, cfg.name);
+    const state = this.getOrInitState(id);
+    state.playersMax = Number(props['max-players'] ?? '20') || 20;
+    this.emit({ type: 'server:updated', server: this.getServerView(cfg) });
+  }
+
+  async stopAll(): Promise<void> {
+    const ids = Array.from(this.processes.keys());
+    await Promise.all(ids.map((id) => this.stopServer(id)));
+  }
+}
+
+export const serverManager = new ServerManager();

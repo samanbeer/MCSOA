@@ -1,0 +1,96 @@
+import { Check, Copy, Plug, X } from 'lucide-react';
+import { useState } from 'react';
+import type { ServerView } from '../types';
+
+interface ConnectModalProps {
+  server: ServerView;
+  onClose: () => void;
+}
+
+export function ConnectModal({ server, onClose }: ConnectModalProps) {
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const copyText = (field: string, value: string) => {
+    void navigator.clipboard?.writeText(value);
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 1500);
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Plug size={18} color="#26b832" />
+            Connect to {server.name}
+          </span>
+          <button
+            onClick={onClose}
+            style={{ background: 'none', border: 'none', color: '#9ca3af' }}
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="modal-body">
+          <p style={{ fontSize: 13.5, color: '#5f6670', lineHeight: 1.5 }}>
+            Open Minecraft Java Edition (<strong>{server.version}</strong>), go
+            to <strong>Multiplayer → Add Server</strong> and enter this address:
+          </p>
+
+          <div className="option-card">
+            <div>
+              <div className="option-label">LAN Address</div>
+              <div
+                style={{
+                  fontFamily: 'JetBrains Mono, monospace',
+                  fontSize: 15,
+                  fontWeight: 700,
+                  marginTop: 4,
+                }}
+              >
+                {server.address}
+              </div>
+            </div>
+            <button
+              className="btn-green"
+              onClick={() => copyText('lan', server.address)}
+            >
+              {copiedField === 'lan' ? <Check size={15} /> : <Copy size={15} />}
+              {copiedField === 'lan' ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+
+          <div className="option-card">
+            <div>
+              <div className="option-label">Port</div>
+              <div
+                style={{
+                  fontFamily: 'JetBrains Mono, monospace',
+                  fontSize: 15,
+                  fontWeight: 700,
+                  marginTop: 4,
+                }}
+              >
+                {server.port}
+              </div>
+            </div>
+            <button
+              className="btn-outline"
+              onClick={() => copyText('port', String(server.port))}
+            >
+              {copiedField === 'port' ? <Check size={15} /> : <Copy size={15} />}
+              {copiedField === 'port' ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </div>
+
+        <div className="modal-footer">
+          <button className="btn-dark" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

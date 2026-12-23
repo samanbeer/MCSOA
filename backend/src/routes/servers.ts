@@ -1,0 +1,182 @@
+import { Hono } from 'hono';
+import { serverManager } from '../serverManager.js';
+import { store } from '../store.js';
+import type { SoftwareId } from '../types.js';
+
+export const serversRoutes = new Hono();
+
+serversRoutes.get('/', (c) => {
+  return c.json({ servers: serverManager.listServerViews() });
+});
+
+serversRoutes.post('/', async (c) => {
+  try {
+    const body = (await c.req.json()) as {
+      name?: string;
+      software?: SoftwareId;
+      version?: string;
+      memoryMb?: number;
+      port?: number;
+      installNow?: boolean;
+    };
+
+    const name = body.name?.trim();
+    if (!name) {
+      return c.json({ error: 'Server name is required' }, 400);
+    }
+
+    const software: SoftwareId = body.software ?? 'paper';
+    const version = body.version?.trim();
+    if (!version) {
+      return c.json({ error: 'Minecraft version is required' }, 400);
+    }
+
+    const server = await serverManager.createServer({
+      name,
+      software,
+      version,
+      memoryMb: body.memoryMb,
+      port: body.port,
+      installNow: body.installNow,
+    });
+
+    return c.json({ server }, 201);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return c.json({ error: msg }, 400);
+  }
+});
+
+serversRoutes.get('/:id', (c) => {
+  const server = serverManager.getServerViewById(c.req.param('id'));
+  if (!server) return c.json({ error: 'Server not found' }, 404);
+  return c.json({ server });
+});
+
+serversRoutes.patch('/:id', async (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+
+  const body = (await c.req.json()) as {
+    name?: string;
+    autoUpdate?: 'ask' | 'auto' | 'off';
+  };
+
+  const patch: Partial<{ name: string; autoUpdate: 'ask' | 'auto' | 'off' }> = {};
+  if (body.name?.trim()) patch.name = body.name.trim();
+  if (body.autoUpdate && ['ask', 'auto', 'off'].includes(body.autoUpdate)) {
+    patch.autoUpdate = body.autoUpdate;
+  }
+
+  store.update(id, patch);
+  serverManager.refreshServer(id);
+  return c.json({ server: serverManager.getServerViewById(id) });
+});
+
+serversRoutes.delete('/:id', async (c) => {
+  const id = c.req.param('id');
+  const deleted = await serverManager.deleteServer(id);
+  if (!deleted) return c.json({ error: 'Server not found' }, 404);
+  return c.json({ ok: true });
+});
+
+serversRoutes.post('/:id/start', async (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+  try {
+    // Run start asynchronously if it needs to download Java/JAR, or immediately return starting state
+    const startPromise = serverManager.startServer(id);
+    // Wait briefly so synchronous validation errors surface immediately
+    const race = await Promise.race([
+      startPromise.then((server) => ({ done: true as const, server })),
+      new Promise<{ done: false }>((r) => setTimeout(() => r({ done: false }), 300)),
+    ]);
+    if (race.done) {
+      return c.json({ server: race.server });
+    }
+    startPromise.catch((err) => {
+      console.error(`[routes/servers] start error for ${id}:`, err);
+    });
+    return c.json({ server: serverManager.getServerViewById(id) }, 202);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return c.json({ error: msg }, 400);
+  }
+});
+
+serversRoutes.post('/:id/stop', async (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+  void serverManager.stopServer(id);
+  return c.json({ server: serverManager.getServerViewById(id) });
+});
+
+serversRoutes.post('/:id/restart', async (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+  void serverManager.restartServer(id).catch((err) => {
+    console.error(`[routes/servers] restart error for ${id}:`, err);
+  });
+  return c.json({ server: serverManager.getServerViewById(id) });
+});
+
+serversRoutes.post('/:id/command', async (c) => {
+  const id = c.req.param('id');
+  const body = (await c.req.json()) as { command?: string };
+  if (!body.command?.trim()) {
+    return c.json({ error: 'Command is required' }, 400);
+  }
+  const ok = serverManager.sendCommand(id, body.command);
+  if (!ok) {
+    return c.json({ error: 'Server is not running' }, 400);
+  }
+  return c.json({ ok: true });
+});
+
+serversRoutes.post('/:id/software', async (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+
+  const body = (await c.req.json()) as {
+    software?: SoftwareId;
+    version?: string;
+  };
+  if (!body.software || !body.version) {
+    return c.json({ error: 'software and version are required' }, 400);
+  }
+
+  try {
+    const installPromise = serverManager.installSoftware(
+      id,
+      body.software,
+      body.version
+    );
+    const race = await Promise.race([
+      installPromise.then((server) => ({ done: true as const, server })),
+      new Promise<{ done: false }>((r) => setTimeout(() => r({ done: false }), 250)),
+    ]);
+    if (race.done) {
+      return c.json({ server: race.server });
+    }
+    installPromise.catch((err) => {
+      console.error(`[routes/servers] install error for ${id}:`, err);
+    });
+    return c.json({ server: serverManager.getServerViewById(id) }, 202);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return c.json({ error: msg }, 400);
+  }
+});
+
+serversRoutes.get('/:id/console', (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+  return c.json({ lines: serverManager.getConsoleHistory(id) });
+});
+
+serversRoutes.delete('/:id/console', (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+  serverManager.clearConsole(id);
+  return c.json({ ok: true });
+});

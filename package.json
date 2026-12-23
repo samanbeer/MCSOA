@@ -1,0 +1,16 @@
+{
+  "name": "mc_anything",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cross-Linux & Termux self-hosted Minecraft server manager with an Exaroton-inspired web UI",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "build:frontend": "npm --prefix frontend run build",
+    "start": "node backend/dist/index.js",
+    "start:bun": "bun backend/src/index.ts",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev"
+  }
+}

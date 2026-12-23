@@ -1,0 +1,77 @@
+import { Cpu, HardDrive, MemoryStick, Server, Terminal } from 'lucide-react';
+import type { NavTab, SystemStats } from '../types';
+
+interface TopBarProps {
+  system: SystemStats | null;
+  activeTab: NavTab;
+  onSelectServers: () => void;
+  onGoHome: () => void;
+}
+
+export function TopBar({
+  system,
+  activeTab,
+  onSelectServers,
+  onGoHome,
+}: TopBarProps) {
+  const ramUsedGb = system ? (system.memUsedMb / 1024).toFixed(1) : '—';
+  const ramTotalGb = system ? (system.memTotalMb / 1024).toFixed(1) : '—';
+
+  return (
+    <header className="topbar">
+      <div className="topbar-left">
+        <button className="brand" onClick={onGoHome} title="mc_anything">
+          <span className="brand-mark">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2L20.5 7V17L12 22L3.5 17V7L12 2Z"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinejoin="round"
+              />
+              <circle cx="12" cy="12" r="3" fill="currentColor" />
+            </svg>
+          </span>
+          <span>mc_anything</span>
+        </button>
+      </div>
+
+      {system && (
+        <div
+          className="sys-pill"
+          title={`Host: ${system.hostname} (${system.platform}/${system.arch}) • Java: ${system.systemJavaVersion ?? 'auto'}`}
+        >
+          <span className="sys-metric">
+            <Cpu size={14} color="#26b832" />
+            {system.cpuPercent}%
+          </span>
+          <span className="sys-metric">
+            <MemoryStick size={14} color="#26b832" />
+            {ramUsedGb}/{ramTotalGb} GB
+          </span>
+          <span className="sys-metric">
+            <HardDrive size={14} color="#26b832" />
+            {system.diskFreeGb} GB free
+          </span>
+          <span className="sys-badge">{system.runtime}</span>
+        </div>
+      )}
+
+      <div className="topbar-right">
+        <button
+          className={`topbar-btn ${activeTab === 'servers' ? 'active' : ''}`}
+          onClick={onSelectServers}
+        >
+          <Server size={15} />
+          <span>Servers</span>
+        </button>
+        {system && (
+          <div className="topbar-btn" style={{ cursor: 'default' }}>
+            <Terminal size={14} color="#26b832" />
+            <span>{system.lanIp}</span>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}

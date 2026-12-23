@@ -1,4 +1,4 @@
-export type SoftwareId = 'vanilla' | 'paper' | 'fabric';
+export type SoftwareId = 'vanilla' | 'paper' | 'fabric' | 'forge';
 
 export type ServerStatus =
   | 'offline'
@@ -184,8 +184,10 @@ export interface WorldsData {
   worlds: WorldInfo[];
 }
 
-export interface ModrinthHit {
+export interface ContentHit {
   projectId: string;
+  source: 'modrinth' | 'curseforge';
+  kind: 'plugin' | 'mod' | 'modpack';
   slug: string;
   title: string;
   description: string;

@@ -288,18 +288,7 @@ export function FilesPage({ server }: FilesPageProps) {
           </div>
         ) : (
           entries.map((entry) => (
-            <div
-              key={entry.path}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '10px 14px',
-                borderBottom: '1px solid #eef1f4',
-                background: '#fff',
-                gap: 12,
-              }}
-            >
+            <div key={entry.path} className="file-row">
               <button
                 onClick={() => void openEntry(entry)}
                 style={{

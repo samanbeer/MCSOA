@@ -2,10 +2,10 @@ import type {
   AuthUser,
   BackupInfo,
   ConsoleLine,
+  ContentHit,
   FileEntry,
   InstalledContentItem,
   LogFileInfo,
-  ModrinthHit,
   PlayersData,
   ServerOptionsResponse,
   ServerView,
@@ -262,26 +262,74 @@ export const api = {
     return data as { ok: boolean; world: string };
   },
 
-  // Content (Modrinth)
+  // Content (Modrinth + CurseForge + Modpacks)
   getInstalledContent: (id: string) =>
     request<{
       supported: boolean;
       folder: string | null;
       loader: string | null;
+      defaultKind: 'plugin' | 'mod';
+      hasCurseForgeKey: boolean;
       items: InstalledContentItem[];
       message?: string;
     }>(`/api/servers/${id}/content/installed`),
-  searchContent: (id: string, q: string) =>
-    request<{
-      loader: string;
-      versionFallback: boolean;
-      hits: ModrinthHit[];
-    }>(`/api/servers/${id}/content/search?q=${encodeURIComponent(q)}`),
-  installContent: (id: string, projectId: string) =>
-    request<{ ok: boolean; filename: string; version: string }>(
-      `/api/servers/${id}/content/install`,
-      { method: 'POST', body: JSON.stringify({ projectId }) }
+  saveCurseForgeKey: (id: string, curseforgeApiKey: string) =>
+    request<{ ok: boolean; hasCurseForgeKey: boolean }>(
+      `/api/servers/${id}/content/settings`,
+      { method: 'PUT', body: JSON.stringify({ curseforgeApiKey }) }
     ),
+  searchContent: (
+    id: string,
+    q: string,
+    source: 'modrinth' | 'curseforge' = 'modrinth',
+    kind?: 'plugin' | 'mod' | 'modpack'
+  ) => {
+    const params = new URLSearchParams({ q, source });
+    if (kind) params.set('kind', kind);
+    return request<{
+      source: 'modrinth' | 'curseforge';
+      kind: 'plugin' | 'mod' | 'modpack';
+      versionFallback?: boolean;
+      needsApiKey?: boolean;
+      message?: string;
+      hits: ContentHit[];
+    }>(`/api/servers/${id}/content/search?${params.toString()}`);
+  },
+  installContent: (
+    id: string,
+    projectId: string,
+    source: 'modrinth' | 'curseforge' = 'modrinth',
+    kind?: 'plugin' | 'mod' | 'modpack'
+  ) =>
+    request<{
+      ok: boolean;
+      filename: string;
+      version: string;
+      note?: string;
+      installedFiles?: number;
+    }>(`/api/servers/${id}/content/install`, {
+      method: 'POST',
+      body: JSON.stringify({ projectId, source, kind }),
+    }),
+  uploadModpackZip: async (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`/api/servers/${id}/content/upload-modpack`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok)
+      throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+    return data as {
+      ok: boolean;
+      filename: string;
+      format: string;
+      installedFiles: number;
+      note?: string;
+    };
+  },
   deleteContent: (id: string, filename: string) =>
     request<{ ok: boolean }>(
       `/api/servers/${id}/content/${encodeURIComponent(filename)}`,

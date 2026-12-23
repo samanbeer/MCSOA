@@ -27,6 +27,30 @@ import type {
   WsEvent,
 } from './types';
 
+const VALID_TABS: NavTab[] = [
+  'servers',
+  'server',
+  'console',
+  'log',
+  'options',
+  'software',
+  'content',
+  'worlds',
+  'players',
+  'access',
+  'files',
+  'backups',
+  'taskmanager',
+];
+
+function tabFromPath(pathname: string): NavTab | null {
+  const seg = pathname.replace(/^\/+|\/+$/g, '').split('/')[0]?.toLowerCase();
+  if (seg && VALID_TABS.includes(seg as NavTab)) {
+    return seg as NavTab;
+  }
+  return null;
+}
+
 export default function App() {
   const [authRequired, setAuthRequired] = useState(false);
   const [loginUser, setLoginUser] = useState('');
@@ -37,8 +61,16 @@ export default function App() {
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPoint[]>([]);
   const [tpsHistories, setTpsHistories] = useState<Record<string, TpsSample[]>>({});
   const [servers, setServers] = useState<ServerView[]>([]);
-  const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<NavTab>('servers');
+  const [selectedServerId, setSelectedServerId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('mc_selected_server');
+    } catch {
+      return null;
+    }
+  });
+  const [activeTab, setActiveTab] = useState<NavTab>(
+    () => tabFromPath(window.location.pathname) ?? 'server'
+  );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [consoleLines, setConsoleLines] = useState<Record<string, ConsoleLine[]>>(
@@ -71,8 +103,24 @@ export default function App() {
       .then((list) => {
         setServers(list);
         if (list.length > 0) {
-          setSelectedServerId((prev) => prev ?? list[0].id);
-          setActiveTab((prev) => (prev === 'servers' ? 'server' : prev));
+          setSelectedServerId((prev) => {
+            const valid = prev && list.some((s) => s.id === prev) ? prev : list[0].id;
+            try {
+              localStorage.setItem('mc_selected_server', valid);
+            } catch {}
+            return valid;
+          });
+          const urlTab = tabFromPath(window.location.pathname);
+          if (!urlTab) {
+            setActiveTab('server');
+            window.history.replaceState({ tab: 'server' }, '', '/server');
+          }
+        } else {
+          const urlTab = tabFromPath(window.location.pathname);
+          if (!urlTab || (urlTab !== 'taskmanager' && urlTab !== 'access')) {
+            setActiveTab('servers');
+            window.history.replaceState({ tab: 'servers' }, '', '/servers');
+          }
         }
       })
       .catch(() => {});
@@ -205,7 +253,11 @@ export default function App() {
     });
   }, []);
 
-  const navigateTab = useCallback((nextTab: NavTab) => {
+  const navigateTab = useCallback((nextTab: NavTab, pushUrl = true) => {
+    const apply = () => setActiveTab(nextTab);
+    if (pushUrl && window.location.pathname !== `/${nextTab}`) {
+      window.history.pushState({ tab: nextTab }, '', `/${nextTab}`);
+    }
     const doc = document as Document & {
       startViewTransition?: (cb: () => void) => void;
     };
@@ -213,16 +265,35 @@ export default function App() {
       typeof doc.startViewTransition === 'function' &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
-      doc.startViewTransition(() => setActiveTab(nextTab));
+      doc.startViewTransition(apply);
     } else {
-      setActiveTab(nextTab);
+      apply();
     }
   }, []);
 
+  useEffect(() => {
+    const onPop = () => {
+      const next = tabFromPath(window.location.pathname) ?? 'server';
+      navigateTab(next, false);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [navigateTab]);
+
+  const selectServerAndNavigate = useCallback(
+    (id: string, tab: NavTab = 'server') => {
+      setSelectedServerId(id);
+      try {
+        localStorage.setItem('mc_selected_server', id);
+      } catch {}
+      navigateTab(tab);
+    },
+    [navigateTab]
+  );
+
   const handleCreated = (server: ServerView) => {
     handleServerUpdated(server);
-    setSelectedServerId(server.id);
-    navigateTab('server');
+    selectServerAndNavigate(server.id, 'server');
     setCreateOpen(false);
   };
 
@@ -333,10 +404,7 @@ export default function App() {
       return (
         <ServersPage
           servers={servers}
-          onSelectServer={(id) => {
-            setSelectedServerId(id);
-            setActiveTab('server');
-          }}
+          onSelectServer={(id) => selectServerAndNavigate(id, 'server')}
           onOpenCreate={() => setCreateOpen(true)}
           onDeleted={handleDeleted}
         />

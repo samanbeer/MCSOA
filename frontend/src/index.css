@@ -1262,6 +1262,28 @@ input[type='range']::-webkit-slider-thumb:hover {
   animation: spin 1s linear infinite;
 }
 
+/* Interactive list row hover polish (Files, Logs, Tables) */
+.file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid #eef1f4;
+  background: #fff;
+  gap: 12px;
+  transition: background 0.14s ease, transform 0.14s var(--ease-out-expo), padding-left 0.14s ease;
+}
+
+.file-row:hover {
+  background: #f0fdf4;
+  padding-left: 18px;
+}
+
+.sidebar-server-card:hover {
+  background: linear-gradient(135deg, #242932 0%, #1a1e25 100%);
+  transform: translateY(-1px);
+}
+
 /* View Transitions API smooth crossfade */
 ::view-transition-old(main-page) {
   animation: vtFadeOut 0.16s ease forwards;

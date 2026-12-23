@@ -27,6 +27,7 @@ const SOFTWARE_LABELS: Record<string, string> = {
   vanilla: 'Vanilla',
   paper: 'Paper',
   fabric: 'Fabric',
+  forge: 'Forge',
 };
 
 export function DashboardPage({

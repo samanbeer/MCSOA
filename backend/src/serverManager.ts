@@ -346,8 +346,11 @@ class ServerManager {
 
     const dir = getServerDir(id);
 
-    // Ensure JAR is downloaded
-    if (!cfg.jarFile || !fs.existsSync(path.join(dir, cfg.jarFile))) {
+    // Ensure JAR or Forge @args file exists
+    const jarTarget = cfg.jarFile?.startsWith('@')
+      ? cfg.jarFile.slice(1)
+      : cfg.jarFile;
+    if (!jarTarget || !fs.existsSync(path.join(dir, jarTarget))) {
       await this.installSoftware(id, cfg.software, cfg.version);
     }
 
@@ -407,14 +410,22 @@ class ServerManager {
       .filter(Boolean);
 
     const xms = Math.min(512, Math.max(256, Math.floor(freshCfg.memoryMb / 4)));
-    const args = [
-      `-Xms${xms}M`,
-      `-Xmx${freshCfg.memoryMb}M`,
-      ...extraArgs,
-      '-jar',
-      freshCfg.jarFile,
-      'nogui',
-    ];
+    const args = freshCfg.jarFile.startsWith('@')
+      ? [
+          `-Xms${xms}M`,
+          `-Xmx${freshCfg.memoryMb}M`,
+          ...extraArgs,
+          freshCfg.jarFile,
+          'nogui',
+        ]
+      : [
+          `-Xms${xms}M`,
+          `-Xmx${freshCfg.memoryMb}M`,
+          ...extraArgs,
+          '-jar',
+          freshCfg.jarFile,
+          'nogui',
+        ];
 
     this.appendConsole(
       id,

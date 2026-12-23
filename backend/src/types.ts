@@ -1,4 +1,4 @@
-export type SoftwareId = 'vanilla' | 'paper' | 'fabric';
+export type SoftwareId = 'vanilla' | 'paper' | 'fabric' | 'forge';
 
 export type ServerStatus =
   | 'offline'

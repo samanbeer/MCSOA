@@ -113,6 +113,7 @@ export function CreateServerModal({
               <option value="paper">Paper (Recommended — Fast + Plugins)</option>
               <option value="vanilla">Vanilla (Official Mojang)</option>
               <option value="fabric">Fabric (Lightweight Mods)</option>
+              <option value="forge">Forge (Classic Mods &amp; Modpacks)</option>
             </select>
           </div>
 

@@ -1,5 +1,6 @@
 import type { SoftwareId, SoftwareInfo, SoftwareVersion } from '../types.js';
 import { downloadFabricJar, listFabricVersions } from './fabric.js';
+import { downloadForgeServer, listForgeVersions } from './forge.js';
 import { downloadPaperJar, listPaperVersions } from './paper.js';
 import { downloadVanillaJar, listVanillaVersions } from './vanilla.js';
 
@@ -30,6 +31,15 @@ export const SOFTWARE_CATALOG: SoftwareInfo[] = [
     supportsPlugins: false,
     supportsMods: true,
   },
+  {
+    id: 'forge',
+    name: 'Forge',
+    description:
+      'Classic Minecraft modding platform supporting thousands of Forge mods and CurseForge modpacks.',
+    badge: 'Mods',
+    supportsPlugins: false,
+    supportsMods: true,
+  },
 ];
 
 export async function listVersionsForSoftware(
@@ -43,6 +53,8 @@ export async function listVersionsForSoftware(
       return listPaperVersions(includeSnapshots);
     case 'fabric':
       return listFabricVersions(includeSnapshots);
+    case 'forge':
+      return listForgeVersions();
     default:
       throw new Error(`Unsupported software: ${software}`);
   }
@@ -61,6 +73,8 @@ export async function downloadServerSoftware(
       return downloadPaperJar(version, serverDir, onProgress);
     case 'fabric':
       return downloadFabricJar(version, serverDir, onProgress);
+    case 'forge':
+      return downloadForgeServer(version, serverDir, onProgress);
     default:
       throw new Error(`Unsupported software: ${software}`);
   }

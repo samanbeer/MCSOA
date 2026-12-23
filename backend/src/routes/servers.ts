@@ -140,6 +140,7 @@ serversRoutes.post('/:id/software', async (c) => {
   const body = (await c.req.json()) as {
     software?: SoftwareId;
     version?: string;
+    reinstall?: boolean;
   };
   if (!body.software || !body.version) {
     return c.json({ error: 'software and version are required' }, 400);
@@ -149,7 +150,8 @@ serversRoutes.post('/:id/software', async (c) => {
     const installPromise = serverManager.installSoftware(
       id,
       body.software,
-      body.version
+      body.version,
+      { reinstall: Boolean(body.reinstall) }
     );
     const race = await Promise.race([
       installPromise.then((server) => ({ done: true as const, server })),

@@ -272,7 +272,8 @@ class ServerManager {
   async installSoftware(
     id: string,
     software: SoftwareId,
-    version: string
+    version: string,
+    options?: { reinstall?: boolean }
   ): Promise<ServerView> {
     const cfg = store.get(id);
     if (!cfg) throw new Error(`Server "${id}" not found`);
@@ -290,15 +291,42 @@ class ServerManager {
     this.updateState(id, {
       status: 'installing',
       lastError: null,
+      crashDiagnosis: null,
       installProgress: {
         stage: 'software',
         percent: 2,
-        message: `Preparing ${software} ${version}...`,
+        message: options?.reinstall
+          ? `Cleaning old world & files for ${software} ${version}...`
+          : `Preparing ${software} ${version}...`,
       },
     });
-    this.appendConsole(id, 'system', `Installing ${software} ${version}...`);
+    this.appendConsole(
+      id,
+      'system',
+      options?.reinstall
+        ? `Clean reinstalling ${software} ${version} (resetting world & server files)...`
+        : `Installing ${software} ${version}...`
+    );
 
     try {
+      if (options?.reinstall && fs.existsSync(dir)) {
+        // Clean wipe of worlds, mods, plugins, configs, libraries, old jars — keep server.properties & eula.txt
+        for (const entry of fs.readdirSync(dir)) {
+          if (entry === 'server.properties' || entry === 'eula.txt') continue;
+          fs.rmSync(path.join(dir, entry), { recursive: true, force: true });
+        }
+        ensureEulaAccepted(dir);
+      } else if (fs.existsSync(dir)) {
+        // Remove old server JARs in root so stale jars don't pile up
+        for (const entry of fs.readdirSync(dir)) {
+          if (
+            /^(vanilla|paper|fabric|forge)-.+\.jar$/i.test(entry)
+          ) {
+            fs.rmSync(path.join(dir, entry), { force: true });
+          }
+        }
+      }
+
       const { jarFile, requiredJava } = await downloadServerSoftware(
         software,
         version,

@@ -126,10 +126,15 @@ export const api = {
     request<{ versions: SoftwareVersion[] }>(
       `/api/software/${software}/versions?snapshots=${snapshots}`
     ).then((r) => r.versions),
-  installSoftware: (id: string, software: SoftwareId, version: string) =>
+  installSoftware: (
+    id: string,
+    software: SoftwareId,
+    version: string,
+    reinstall = false
+  ) =>
     request<{ server: ServerView }>(`/api/servers/${id}/software`, {
       method: 'POST',
-      body: JSON.stringify({ software, version }),
+      body: JSON.stringify({ software, version, reinstall }),
     }).then((r) => r.server),
 
   // Options

@@ -394,85 +394,86 @@ export function DashboardPage({
       </div>
 
       {/* Bedrock Crossplay Connection Guide */}
-      {server.bedrockCrossplay && (
-        <div className="ex-info-group">
-          <div className="ex-info-tab">
-            <Smartphone size={13} />
-            Bedrock Edition Crossplay (GeyserMC + Floodgate)
-          </div>
-          <div
-            className="ex-info-bar"
-            style={{
-              flexDirection: 'column',
-              alignItems: 'stretch',
-              gap: 12,
-            }}
-          >
+      {server.bedrockCrossplay && (() => {
+        const bedrockHost =
+          server.publicDomain ||
+          (server.lanAddress ?? server.address).split(':')[0];
+        return (
+          <div className="ex-info-group">
+            <div className="ex-info-tab">
+              <Smartphone size={13} />
+              Bedrock Edition Crossplay (GeyserMC + Floodgate)
+            </div>
             <div
+              className="ex-info-bar"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: 10,
+                flexDirection: 'column',
+                alignItems: 'stretch',
+                gap: 12,
               }}
             >
-              <div style={{ fontSize: 15, fontWeight: 700 }}>
-                Address:{' '}
-                <code style={{ color: '#4ade80' }}>
-                  {(server.lanAddress ?? server.address).split(':')[0]}
-                </code>
-                &nbsp;&nbsp;·&nbsp;&nbsp;Bedrock Port (UDP):{' '}
-                <code style={{ color: '#4ade80' }}>19132</code>
-              </div>
-              <button
-                className="btn-green"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(
-                    `${(server.lanAddress ?? server.address).split(':')[0]}:19132`
-                  );
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 10,
                 }}
               >
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-                Copy Bedrock IP
-              </button>
-            </div>
-
-            <div
-              style={{
-                background: 'rgba(255,255,255,0.05)',
-                borderRadius: 6,
-                padding: '10px 13px',
-                fontSize: 13,
-                color: '#d1d5db',
-                lineHeight: 1.6,
-              }}
-            >
-              <div style={{ fontWeight: 700, color: '#fff', marginBottom: 4 }}>
-                How to join from Minecraft Bedrock (Android / iOS / Windows / Consoles):
+                <div style={{ fontSize: 15, fontWeight: 700 }}>
+                  Address:{' '}
+                  <code style={{ color: '#4ade80' }}>{bedrockHost}</code>
+                  &nbsp;&nbsp;·&nbsp;&nbsp;Bedrock Port (UDP):{' '}
+                  <code style={{ color: '#4ade80' }}>19132</code>
+                </div>
+                <button
+                  className="btn-green"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(`${bedrockHost}:19132`);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }}
+                >
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                  Copy Bedrock Address
+                </button>
               </div>
-              <ol style={{ paddingLeft: 18, margin: 0 }}>
-                <li>
-                  Open <strong>Minecraft Bedrock Edition</strong> and tap{' '}
-                  <strong>Play → Servers → Add Server</strong>.
-                </li>
-                <li>
-                  Enter <strong>Server Address</strong>:{' '}
-                  <code>{(server.lanAddress ?? server.address).split(':')[0]}</code>{' '}
-                  and <strong>Port</strong>: <code>19132</code>.
-                </li>
-                <li>
-                  Tap <strong>Save &amp; Join</strong> — no Java account is required
-                  thanks to <strong>Floodgate</strong>! (Players on the same Wi-Fi
-                  also see the server automatically under <strong>Friends / LAN Games</strong>.)
-                </li>
-              </ol>
+
+              <div
+                style={{
+                  background: 'rgba(255,255,255,0.05)',
+                  borderRadius: 6,
+                  padding: '10px 13px',
+                  fontSize: 13,
+                  color: '#d1d5db',
+                  lineHeight: 1.6,
+                }}
+              >
+                <div style={{ fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+                  How to join from Minecraft Bedrock (Android / iOS / Windows / Consoles):
+                </div>
+                <ol style={{ paddingLeft: 18, margin: 0 }}>
+                  <li>
+                    Open <strong>Minecraft Bedrock Edition</strong> and tap{' '}
+                    <strong>Play → Servers → Add Server</strong>.
+                  </li>
+                  <li>
+                    Enter <strong>Server Address</strong>:{' '}
+                    <code>{bedrockHost}</code> and <strong>Port</strong>:{' '}
+                    <code>19132</code>.
+                  </li>
+                  <li>
+                    Tap <strong>Save &amp; Join</strong> — no Java account is required
+                    thanks to <strong>Floodgate</strong>! (Players on the same Wi-Fi
+                    also see the server automatically under <strong>Friends / LAN Games</strong>.)
+                  </li>
+                </ol>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Memory & Java Info Bar */}
       <div className="ex-info-group">

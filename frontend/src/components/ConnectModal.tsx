@@ -125,7 +125,9 @@ export function ConnectModal({ server, onClose }: ConnectModalProps) {
                     marginTop: 4,
                   }}
                 >
-                  {(server.lanAddress ?? server.address).split(':')[0]} : 19132
+                  {server.publicDomain ||
+                    (server.lanAddress ?? server.address).split(':')[0]}{' '}
+                  : 19132
                 </div>
               </div>
               <button

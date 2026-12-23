@@ -38,6 +38,7 @@ export function DashboardPage({
   const [connectOpen, setConnectOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [fixingCrash, setFixingCrash] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isRunning = server.status === 'online' || server.status === 'starting';
@@ -86,6 +87,28 @@ export function DashboardPage({
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleAutoFixCrash = async () => {
+    const diag = server.crashDiagnosis;
+    if (!diag) return;
+    if (diag.action === 'disable_mod' && diag.suspectFile) {
+      setFixingCrash(true);
+      setError(null);
+      try {
+        await api.toggleContent(server.id, diag.suspectFile);
+        const updated = await api.startServer(server.id);
+        onServerUpdated(updated);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setFixingCrash(false);
+      }
+    } else if (diag.action === 'increase_ram' || diag.action === 'change_port') {
+      onNavigate('options');
+    } else {
+      onNavigate('console');
     }
   };
 
@@ -148,8 +171,63 @@ export function DashboardPage({
         <h1 className="page-title">Server</h1>
       </div>
 
-      {(error || server.lastError) && (
-        <div className="alert-error">{error || server.lastError}</div>
+      {error && <div className="alert-error">{error}</div>}
+
+      {server.crashDiagnosis && (
+        <div
+          style={{
+            background: '#fef2f2',
+            border: '1px solid #fca5a5',
+            borderLeft: '5px solid #e5242b',
+            borderRadius: 8,
+            padding: '14px 16px',
+            marginBottom: 18,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <div
+              style={{
+                fontWeight: 800,
+                fontSize: 15,
+                color: '#991b1b',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 7,
+              }}
+            >
+              <AlertTriangle size={17} />
+              Crash Analyzer: {server.crashDiagnosis.title}
+            </div>
+            <div style={{ fontSize: 13, color: '#7f1d1d', marginTop: 4, lineHeight: 1.5 }}>
+              {server.crashDiagnosis.explanation}
+            </div>
+          </div>
+
+          <button
+            className="btn-green"
+            disabled={fixingCrash}
+            onClick={() => void handleAutoFixCrash()}
+          >
+            {fixingCrash && <Loader2 size={14} className="spin" />}
+            {server.crashDiagnosis.action === 'disable_mod' &&
+            server.crashDiagnosis.suspectFile
+              ? `Disable ${server.crashDiagnosis.suspectFile} & Restart`
+              : server.crashDiagnosis.action === 'increase_ram'
+              ? 'Increase RAM in Options'
+              : server.crashDiagnosis.action === 'change_port'
+              ? 'Change Port in Options'
+              : 'Inspect Console'}
+          </button>
+        </div>
+      )}
+
+      {!server.crashDiagnosis && server.lastError && (
+        <div className="alert-error">{server.lastError}</div>
       )}
 
       {/* Hero Address & Status Bar */}

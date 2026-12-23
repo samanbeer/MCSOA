@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { analyzeCrash } from './crashAnalyzer.js';
 import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
 import {
   ensureEulaAccepted,
@@ -68,6 +69,7 @@ class ServerManager {
         javaVersion: null,
         installProgress: null,
         lastError: null,
+        crashDiagnosis: null,
         tps: null,
         mspt: null,
       };
@@ -373,6 +375,7 @@ class ServerManager {
     this.updateState(id, {
       status: 'starting',
       lastError: null,
+      crashDiagnosis: null,
       playersOnline: 0,
       playersMax: Number(props['max-players'] ?? '20') || 20,
       playerNames: [],
@@ -485,7 +488,10 @@ class ServerManager {
       this.processes.delete(id);
       const curr = this.getOrInitState(id);
       const wasStopping = curr.status === 'stopping';
-      const cleanExit = wasStopping || code === 0;
+      const diagnosis = wasStopping
+        ? null
+        : analyzeCrash(this.getConsoleHistory(id), dir);
+      const cleanExit = wasStopping || (code === 0 && !diagnosis);
       this.appendConsole(
         id,
         cleanExit ? 'system' : 'stderr',
@@ -499,9 +505,11 @@ class ServerManager {
         playerNames: [],
         tps: null,
         mspt: null,
+        crashDiagnosis: cleanExit ? null : diagnosis,
         lastError: cleanExit
           ? null
-          : `Server exited unexpectedly with code ${code ?? signal}`,
+          : diagnosis?.title ??
+            `Server exited unexpectedly with code ${code ?? signal}`,
       });
     });
 

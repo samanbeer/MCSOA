@@ -21,6 +21,13 @@ export interface TpsSample {
   players: number;
 }
 
+export interface CrashDiagnosis {
+  title: string;
+  explanation: string;
+  suspectFile: string | null;
+  action: 'disable_mod' | 'increase_ram' | 'change_port' | 'open_console';
+}
+
 export interface ServerView {
   id: string;
   name: string;
@@ -43,6 +50,7 @@ export interface ServerView {
   javaVersion: number | null;
   installProgress: InstallProgress | null;
   lastError: string | null;
+  crashDiagnosis?: CrashDiagnosis | null;
   tps: number | null;
   mspt: number | null;
   address: string;

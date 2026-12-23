@@ -6,49 +6,13 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { Hono } from 'hono';
+import { disableClientOnlyModsInDir } from '../modInspector.js';
 import { serverManager } from '../serverManager.js';
 import { DATA_DIR, ensureDataDirs, getServerDir, store } from '../store.js';
 import type { SoftwareId } from '../types.js';
 
-const CLIENT_ONLY_PATTERNS = [
-  /^missingmodschecker/i,
-  /^continuity[-_]/i,
-  /^indium[-_]/i,
-  /^oculus[-_]/i,
-  /^iris[-_]/i,
-  /^embeddium[-_]/i,
-  /^rubidium[-_]/i,
-  /^sodium[-_]/i,
-  /^sodium-extra/i,
-  /^reeses[-_]sodium/i,
-  /^entity_texture_features/i,
-  /^entity_model_features/i,
-  /^3dskinlayers/i,
-  /^skinlayers3d/i,
-  /^immediatelyfast/i,
-  /^dynamic-fps/i,
-  /^dynamicfps/i,
-  /^blur[-_]/i,
-  /^legendarytooltips/i,
-  /^appleskin/i,
-  /^drippyloadingscreen/i,
-  /^fancymenu/i,
-  /^betterf3/i,
-  /^chat_heads/i,
-  /^lambdynamiclights/i,
-];
-
 function disableKnownClientOnlyMods(modsDir: string): number {
-  if (!fs.existsSync(modsDir)) return 0;
-  let disabled = 0;
-  for (const entry of fs.readdirSync(modsDir)) {
-    if (!entry.endsWith('.jar')) continue;
-    if (CLIENT_ONLY_PATTERNS.some((rx) => rx.test(entry))) {
-      fs.renameSync(path.join(modsDir, entry), path.join(modsDir, `${entry}.disabled`));
-      disabled++;
-    }
-  }
-  return disabled;
+  return disableClientOnlyModsInDir(modsDir).disabledCount;
 }
 
 const execFileAsync = promisify(execFile);

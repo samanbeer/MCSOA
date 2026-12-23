@@ -1,4 +1,12 @@
-import { Check, Cpu, Loader2, Save, SlidersHorizontal } from 'lucide-react';
+import {
+  Check,
+  Cpu,
+  HelpCircle,
+  Loader2,
+  Save,
+  SlidersHorizontal,
+  Zap,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { ServerView } from '../types';
@@ -75,6 +83,9 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
   const [jvmArgs, setJvmArgs] = useState(server.jvmArgs);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [optimizing, setOptimizing] = useState(false);
+  const [showOptHelp, setShowOptHelp] = useState(false);
+  const [optNotice, setOptNotice] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,6 +138,29 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
   const setPropAndSave = (key: string, value: string) => {
     setProps((prev) => ({ ...prev, [key]: value }));
     void persist({ [key]: value });
+  };
+
+  const handleOptimizeChunks = async () => {
+    setOptimizing(true);
+    setError(null);
+    setOptNotice(null);
+    try {
+      const res = await api.optimizeChunks(server.id);
+      setProps(res.properties);
+      setJvmArgs(res.jvm.jvmArgs);
+      setSavedAt(Date.now());
+      setOptNotice(
+        `Applied! (Aikar G1GC flags, async chunk writes, compression=512${
+          res.applied.paperPatched
+            ? `, Paper worker-threads=${res.applied.workerThreads}, io-threads=${res.applied.ioThreads}`
+            : ''
+        }). Restart server to take effect.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setOptimizing(false);
+    }
   };
 
   if (loading) {
@@ -222,6 +256,101 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
               onChange={(e) => setPort(Number(e.target.value))}
               onBlur={() => void persist(undefined, { port })}
             />
+          </div>
+
+          <div className="option-card full-width" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+              <div style={{ flex: 1 }}>
+                <div className="option-label" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <Zap size={16} color="#26b832" />
+                  Fast Chunk Loading Optimization
+                  <button
+                    type="button"
+                    onClick={() => setShowOptHelp((v) => !v)}
+                    title="What does this optimization do?"
+                    aria-label="Explain Fast Chunk Loading Optimization"
+                    style={{
+                      background: showOptHelp ? '#eefbf0' : '#f1f4f8',
+                      border: '1px solid #d0d7e2',
+                      borderRadius: '50%',
+                      width: 22,
+                      height: 22,
+                      display: 'inline-grid',
+                      placeItems: 'center',
+                      color: showOptHelp ? '#198a22' : '#5d6673',
+                      padding: 0,
+                    }}
+                  >
+                    <HelpCircle size={14} />
+                  </button>
+                </div>
+                <div className="option-desc">
+                  Boosts chunk generation & loading speed when flying fast (recommended on both phones & PCs).
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn-green"
+                onClick={() => void handleOptimizeChunks()}
+                disabled={optimizing}
+              >
+                {optimizing ? <Loader2 size={14} className="spin" /> : <Zap size={14} />}
+                {optimizing ? 'Applying...' : 'Apply Optimization'}
+              </button>
+            </div>
+
+            {showOptHelp && (
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: '12px 14px',
+                  background: '#171a20',
+                  color: '#e5e7eb',
+                  borderRadius: 7,
+                  fontSize: 12.5,
+                  lineHeight: 1.6,
+                  border: '1px solid rgba(38, 184, 50, 0.35)',
+                }}
+              >
+                <div style={{ fontWeight: 700, color: '#4ade80', marginBottom: 6 }}>
+                  What this optimization changes:
+                </div>
+                <ul style={{ paddingLeft: 18, margin: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <li>
+                    <strong>Async chunk writes (<code>sync-chunk-writes=false</code>)</strong>: Stops forcing a blocking disk <code>fsync()</code> on every chunk save, greatly speeding up world I/O on SSDs and phone flash storage.
+                  </li>
+                  <li>
+                    <strong>Packet compression (<code>network-compression-threshold=512</code>)</strong>: Cuts CPU overhead when streaming many chunks over LAN/Wi-Fi.
+                  </li>
+                  <li>
+                    <strong>Paper chunk worker &amp; I/O threads (<code>config/paper-global.yml</code>)</strong>: Uses more CPU cores for parallel chunk generation/loading and lifts per-player chunk generation/send throttling during fast flight.
+                  </li>
+                  <li>
+                    <strong>Aikar&apos;s G1GC JVM flags</strong>: Tunes Java garbage collection to prevent micro-stutters during heavy chunk allocation bursts.
+                  </li>
+                </ul>
+                <div style={{ marginTop: 8, color: '#9ca3af', fontSize: 12 }}>
+                  A server restart is required for all changes to take effect. Tip: For zero generation lag in unexplored areas, you can also install the <strong>Chunky</strong> plugin from the Content tab to pre-generate your world.
+                </div>
+              </div>
+            )}
+
+            {optNotice && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: '8px 12px',
+                  background: '#eefbf0',
+                  border: '1px solid #86efac',
+                  color: '#166534',
+                  borderRadius: 6,
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                }}
+              >
+                {optNotice}
+              </div>
+            )}
           </div>
 
           <div className="option-card full-width">

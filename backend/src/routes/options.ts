@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Hono } from 'hono';
 import {
   readServerProperties,
@@ -5,6 +8,29 @@ import {
 } from '../properties.js';
 import { serverManager } from '../serverManager.js';
 import { getServerDir, store } from '../store.js';
+
+const AIKAR_FLAGS =
+  '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:SurvivorRatio=32';
+
+function patchPaperGlobalYml(
+  serverDir: string,
+  workerThreads: number,
+  ioThreads: number
+): boolean {
+  const ymlPath = path.join(serverDir, 'config', 'paper-global.yml');
+  if (!fs.existsSync(ymlPath)) return false;
+
+  let content = fs.readFileSync(ymlPath, 'utf-8');
+  content = content
+    .replace(/^(\s*worker-threads:\s*).*$/m, `$1${workerThreads}`)
+    .replace(/^(\s*io-threads:\s*).*$/m, `$1${ioThreads}`)
+    .replace(/^(\s*player-max-chunk-generate-rate:\s*).*$/m, '$1-1.0')
+    .replace(/^(\s*player-max-chunk-load-rate:\s*).*$/m, '$1100.0')
+    .replace(/^(\s*player-max-chunk-send-rate:\s*).*$/m, '$1100.0');
+
+  fs.writeFileSync(ymlPath, content, 'utf-8');
+  return true;
+}
 
 export const optionsRoutes = new Hono();
 
@@ -93,6 +119,55 @@ optionsRoutes.patch('/:id/options', async (c) => {
   serverManager.refreshServer(id);
 
   return c.json({
+    properties: updatedProps,
+    jvm: {
+      memoryMb: updatedCfg.memoryMb,
+      jvmArgs: updatedCfg.jvmArgs,
+      port: updatedCfg.port,
+      autoUpdate: updatedCfg.autoUpdate,
+      requiredJava: updatedCfg.requiredJava,
+    },
+  });
+});
+
+optionsRoutes.post('/:id/options/optimize-chunks', (c) => {
+  const id = c.req.param('id');
+  const cfg = store.get(id);
+  if (!cfg) return c.json({ error: 'Server not found' }, 404);
+
+  const serverDir = getServerDir(id);
+  const cores = Math.max(2, os.cpus().length);
+  const workerThreads = Math.max(2, Math.min(6, cores - 2));
+  const ioThreads = Math.max(1, Math.min(3, Math.floor(cores / 4)));
+
+  const updatedProps = writeServerProperties(
+    serverDir,
+    {
+      'sync-chunk-writes': 'false',
+      'network-compression-threshold': '512',
+    },
+    cfg.port,
+    cfg.name
+  );
+
+  const updatedCfg = store.update(id, { jvmArgs: AIKAR_FLAGS })!;
+  const paperPatched =
+    cfg.software === 'paper'
+      ? patchPaperGlobalYml(serverDir, workerThreads, ioThreads)
+      : false;
+
+  serverManager.refreshServer(id);
+
+  return c.json({
+    ok: true,
+    applied: {
+      workerThreads,
+      ioThreads,
+      paperPatched,
+      aikarFlags: true,
+      syncChunkWrites: false,
+      networkCompressionThreshold: 512,
+    },
     properties: updatedProps,
     jvm: {
       memoryMb: updatedCfg.memoryMb,

@@ -150,6 +150,17 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  optimizeChunks: (id: string) =>
+    request<
+      ServerOptionsResponse & {
+        ok: boolean;
+        applied: {
+          workerThreads: number;
+          ioThreads: number;
+          paperPatched: boolean;
+        };
+      }
+    >(`/api/servers/${id}/options/optimize-chunks`, { method: 'POST' }),
 
   // Logs
   listLogs: (id: string) =>

@@ -1,42 +1,57 @@
 <div align="center">
 
+<img src="frontend/public/icon.svg" width="92" height="92" alt="MCSOA Logo" />
+
 # MCSOA — Minecraft Server On Anything
 
 **A free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI.**  
 Run on **any Linux PC, VPS, Raspberry Pi, or Android phone (Termux)** — no Docker required.
 
-[![Runtime](https://img.shields.io/badge/Runtime-Bun%20%7C%20Node.js%2022-26b832?style=for-the-badge)](https://bun.sh)
-[![Frontend](https://img.shields.io/badge/UI-React%20%2B%20Vite%20PWA-1c1e21?style=for-the-badge)](https://vitejs.dev)
-[![Platforms](https://img.shields.io/badge/Platforms-Linux%20x64%20%7C%20ARM64%20%7C%20Android-26b832?style=for-the-badge)](#installation)
+[![Runtime](https://img.shields.io/badge/Runtime-Bun%20%7C%20Node.js%2022-26b832?style=for-the-badge&logo=bun&logoColor=white)](https://bun.sh)
+[![Frontend](https://img.shields.io/badge/UI-React%20%2B%20Vite%20PWA-1c1e21?style=for-the-badge&logo=react&logoColor=61dafb)](https://vitejs.dev)
+[![Platforms](https://img.shields.io/badge/Platforms-Linux%20x64%20%7C%20ARM64%20%7C%20Android-26b832?style=for-the-badge&logo=linux&logoColor=white)](#installation)
+[![Minecraft](https://img.shields.io/badge/Minecraft-Vanilla%20%7C%20Paper%20%7C%20Fabric%20%7C%20Forge-198a22?style=for-the-badge)](https://www.minecraft.net)
 
 </div>
 
 ---
 
-## Overview
+## ✨ Overview
 
-**MCSOA** (*Minecraft Server On Anything*) gives you the clean, intuitive workflow of **exaroton.com** running 100% locally on your own hardware — whether that's a Linux desktop, a home server, a Raspberry Pi, or an old Android phone sitting on your desk.
+**MCSOA** (*Minecraft Server On Anything*) brings the clean, intuitive workflow of **exaroton.com** to your own hardware — whether that's a Linux desktop, a home server, a Raspberry Pi, or an Android phone sitting on your desk.
 
 It runs as a **single lightweight Bun / Node.js process** with built-in WebSockets, automatic Java version management, 1-click Modpack auto-setup, real-time hardware & TPS telemetry, and a mobile-first **PWA** you can install directly onto your phone's home screen.
 
 ---
 
-## Key Features
+## 📸 Screenshots
 
-- **Exaroton-Inspired Web UI & Installable PWA**
-  - Clean dark sidebar + crisp white canvas, per-tab URL routing (`/server`, `/console`, `/options`, `/software`, `/content`, `/taskmanager`…), smooth View Transitions, and a dedicated **portrait mobile layout** with slide-out drawer and bottom navigation bar.
-- **Multi-Software & Auto-Setup Modpacks**
-  - **Vanilla** (Mojang), **Paper** (PaperMC Fill v3), **Fabric**, and **Forge** (with full modern `@unix_args.txt` & legacy JAR support).
+| 🖥️ Server Dashboard | 📊 Task Manager (Live CPU/RAM/GPU/TPS) |
+| :---: | :---: |
+| ![MCSOA Server Dashboard](docs/screenshots/dashboard.png) | ![MCSOA Task Manager](docs/screenshots/taskmanager.png) |
+
+| 🧩 Software & Auto-Setup Modpacks | 📦 Content Manager (Plugins, Mods & Modpacks) |
+| :---: | :---: |
+| ![MCSOA Software & Modpacks](docs/screenshots/software.png) | ![MCSOA Content Manager](docs/screenshots/content.png) |
+
+---
+
+## 🚀 Key Features
+
+- 🎨 **Exaroton-Inspired Web UI & Installable PWA**
+  - Clean dark sidebar + elevated light canvas, per-tab URL routing (`/server`, `/console`, `/options`, `/software`, `/content`, `/taskmanager`…), smooth View Transitions, and a dedicated **portrait mobile layout** with slide-out drawer and bottom navigation bar.
+- ⚙️ **Multi-Software & Auto-Setup Modpacks**
+  - **Vanilla** (Mojang), **Paper** (PaperMC Fill v3), **Fabric**, and **Forge** (full modern `@unix_args.txt` & legacy JAR support).
   - **Modpacks Tab in Software**: search & install modpacks from **Modrinth** or **CurseForge**, or upload any **`.zip` / `.mrpack`** — MCSOA automatically installs the matching Forge/Fabric loader + Minecraft version.
-- **Smart Production Crash Protection**
-  - **Automatic Java Management**: detects system Java and automatically downloads the exact compatible **Adoptium Temurin JRE** (`Java 8 / 17 / 21 / 25`) for `x64` and `arm64`.
-  - **JAR Client-Mod Inspector**: inspects `fabric.mod.json` and `META-INF/mods.toml` inside every installed `.jar` to automatically disable client-only GUI/rendering mods before they crash the server.
-  - **Crash Analyzer + 1-Click Fix**: automatically parses crashes (`HeadlessException`, missing dependencies, `OutOfMemoryError`, port conflicts) and shows a 1-click **Disable Mod & Restart** card on the Dashboard.
-- **Organized Content Manager (Plugins & Mods)**
+- 🛡️ **Production-Grade Crash Protection**
+  - ☕ **Automatic Java Management**: detects system Java and automatically downloads the exact compatible **Adoptium Temurin JRE** (`Java 8 / 17 / 21 / 25`) for `x64` and `arm64`.
+  - 🔍 **JAR Client-Mod Inspector**: inspects `fabric.mod.json` and `META-INF/mods.toml` inside every installed `.jar` to automatically disable client-only GUI/rendering mods before they crash the server.
+  - 🩺 **Crash Analyzer + 1-Click Fix**: automatically parses crashes (`HeadlessException`, missing dependencies, `OutOfMemoryError`, port conflicts) and shows a 1-click **Disable Mod & Restart** card on the Dashboard.
+- 📦 **Organized Content Manager (Plugins & Mods)**
   - Separate **Installed** view (search, **Active / Disabled** `.jar` toggle switches, `.jar` & modpack `.zip` upload) and **Browse & Install** catalog for **Modrinth** & **CurseForge** with category filters.
-- **Task Manager & Live TPS Graphs**
+- 📊 **Task Manager & Live TPS Graphs**
   - Full host device specifications (CPU model/clock, GPU model, RAM, Storage, OS/Kernel, CPU temperature) + live real-time SVG charts for **CPU, RAM, Disk, GPU, and Minecraft Server TPS / MSPT**.
-- **Full Server Operations**
+- ⚡ **Full Server Operations**
   - **Options**: Exaroton-style `server.properties` editor, RAM slider, custom JVM flags, and **1-Click Fast Chunk Loading Optimization** (Aikar's G1GC + Paper chunk threads + async writes).
   - **Live Console & Log Viewer**: real-time WebSocket console with command history + `latest.log` and `.log.gz` reader.
   - **Players**: Online players with Minecraft heads (`Kick / OP / Ban`), Whitelist, OPs, Banned Players, and Banned IPs.
@@ -45,13 +60,13 @@ It runs as a **single lightweight Bun / Node.js process** with built-in WebSocke
 
 ---
 
-## Installation
+## 📥 Installation
 
 Every command below is **interactive** and works both for a **fresh installation** and for **updating an existing MCSOA installation** (your `data/` folder, worlds, and servers are always preserved).
 
 ---
 
-### 1. Linux PC / Server / Raspberry Pi (x64 & ARM64)
+### 🐧 1. Linux PC / Server / Raspberry Pi (x64 & ARM64)
 
 Run this single command in your terminal:
 
@@ -67,7 +82,7 @@ What it does:
 
 ---
 
-### 2. Android Phone (via Termux)
+### 📱 2. Android Phone (via Termux)
 
 #### Step 1: Install Termux (Required for both Non-Rooted & Rooted)
 
@@ -83,7 +98,7 @@ What it does:
 
 ---
 
-#### Option A: Standard Android Phone (Non-Rooted)
+#### 🟢 Option A: Standard Android Phone (Non-Rooted)
 
 Works on **any** Android phone without root using `proot-distro` (Debian container inside Termux).
 
@@ -93,13 +108,13 @@ Run this single command inside Termux:
 curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux
 ```
 
-- **Start MCSOA anytime:** `~/start-mcsoa.sh`
-- **Access from any device on your Wi-Fi:** `http://<phone-ip>:3000/server`
-- **Tip:** Disable Android battery optimization for Termux (*Settings → Apps → Termux → Battery → Unrestricted*) so Android doesn't put your server to sleep.
+- ▶️ **Start MCSOA anytime:** `~/start-mcsoa.sh`
+- 🌐 **Access from any device on your Wi-Fi:** `http://<phone-ip>:3000/server`
+- 🔋 **Tip:** Disable Android battery optimization for Termux (*Settings → Apps → Termux → Battery → Unrestricted*) so Android doesn't put your server to sleep.
 
 ---
 
-#### Option B: Rooted Android Phone (Magisk / KernelSU — Best Performance)
+#### ⚡ Option B: Rooted Android Phone (Magisk / KernelSU — Best Performance)
 
 Runs natively inside a **Debian ARM64 chroot** with full hardware speed (no `proot` overhead), kernel wake-locks, and Wi-Fi low-latency mode — ideal for heavy Paper, Fabric, and Forge modpack servers!
 
@@ -109,32 +124,32 @@ Run this single command inside Termux:
 curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux-root
 ```
 
-- **Start MCSOA anytime:** `~/start-mcsoa.sh`
-- **Access from any device on your Wi-Fi:** `http://<phone-ip>:3000/server`
-- Includes automatic **Qualcomm Adreno / Mali GPU** and **CPU temperature** telemetry in the Task Manager!
+- ▶️ **Start MCSOA anytime:** `~/start-mcsoa.sh`
+- 🌐 **Access from any device on your Wi-Fi:** `http://<phone-ip>:3000/server`
+- 📊 Includes automatic **Qualcomm Adreno / Mali GPU** and **CPU temperature** telemetry in the Task Manager!
 
 ---
 
-## Updating MCSOA
+## 🔄 Updating MCSOA
 
 Simply re-run the same installation command you used originally — `install.sh` automatically detects your existing installation, pulls the latest release from GitHub, rebuilds the app, and keeps all your worlds, configs, and backups intact.
 
 ---
 
-## Installing as a Mobile / Desktop App (PWA)
+## 📲 Installing as a Mobile / Desktop App (PWA)
 
 1. Open `http://<host-ip>:3000/server` in Chrome / Edge / Brave.
 2. Tap the **Install** button in the top bar, or open the browser menu (**⋮ → Add to Home screen / Install app**).
-3. MCSOA will launch full-screen like a native app with a mobile bottom navigation bar and slide-out drawer.
+3. MCSOA launches full-screen like a native app with a mobile bottom navigation bar and slide-out drawer.
 
 ---
 
-## Architecture & Tech Stack
+## 🏗️ Architecture & Tech Stack
 
 - **Backend**: TypeScript + [Hono](https://hono.dev) + native WebSockets (runs on **Bun** with zero-config **Node.js 22** fallback)
 - **Frontend**: React 19 + TypeScript + Vite + Lucide Icons + custom SVG live charts
 - **Storage**: Zero external database — clean file-based metadata in `data/servers.json`, managed Java runtimes in `data/runtimes/`, and isolated server directories in `data/servers/<id>/`.
 
-## Security Note
+## 🔒 Security Note
 
 By default, MCSOA binds to `0.0.0.0:3000` with login disabled for frictionless home LAN usage. If you share your network or expose the panel over a VPN/reverse proxy, open the **Access** tab in MCSOA, create an **Admin** account, and toggle **Require Login for Web Panel** ON.

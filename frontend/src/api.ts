@@ -282,10 +282,12 @@ export const api = {
     id: string,
     q: string,
     source: 'modrinth' | 'curseforge' = 'modrinth',
-    kind?: 'plugin' | 'mod' | 'modpack'
+    kind?: 'plugin' | 'mod' | 'modpack',
+    category?: string
   ) => {
     const params = new URLSearchParams({ q, source });
     if (kind) params.set('kind', kind);
+    if (category && category !== 'all') params.set('category', category);
     return request<{
       source: 'modrinth' | 'curseforge';
       kind: 'plugin' | 'mod' | 'modpack';
@@ -330,6 +332,24 @@ export const api = {
       note?: string;
     };
   },
+  uploadJar: async (id: string, file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch(`/api/servers/${id}/content/upload-jar`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok)
+      throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+    return data as { ok: boolean; filename: string };
+  },
+  toggleContent: (id: string, filename: string) =>
+    request<{ ok: boolean; filename: string; enabled: boolean }>(
+      `/api/servers/${id}/content/${encodeURIComponent(filename)}/toggle`,
+      { method: 'POST' }
+    ),
   deleteContent: (id: string, filename: string) =>
     request<{ ok: boolean }>(
       `/api/servers/${id}/content/${encodeURIComponent(filename)}`,

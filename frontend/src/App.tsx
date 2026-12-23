@@ -2,6 +2,7 @@ import { Lock } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getWsUrl } from './api';
 import { CreateServerModal } from './components/CreateServerModal';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { AccessPage } from './pages/AccessPage';
@@ -72,6 +73,10 @@ export default function App() {
     () => tabFromPath(window.location.pathname) ?? 'server'
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [deferredPwaPrompt, setDeferredPwaPrompt] = useState<
+    (Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }) | null
+  >(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [consoleLines, setConsoleLines] = useState<Record<string, ConsoleLine[]>>(
     {}
@@ -272,6 +277,28 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPwaPrompt(
+        e as Event & {
+          prompt: () => Promise<void>;
+          userChoice: Promise<{ outcome: string }>;
+        }
+      );
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () =>
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (!deferredPwaPrompt) return;
+    await deferredPwaPrompt.prompt();
+    await deferredPwaPrompt.userChoice;
+    setDeferredPwaPrompt(null);
+  };
+
+  useEffect(() => {
     const onPop = () => {
       const next = tabFromPath(window.location.pathname) ?? 'server';
       navigateTab(next, false);
@@ -462,11 +489,22 @@ export default function App() {
       <TopBar
         system={system}
         activeTab={activeTab}
-        onSelectServers={() => navigateTab('servers')}
-        onSelectTaskManager={() => navigateTab('taskmanager')}
-        onGoHome={() =>
-          navigateTab(selectedServer ? 'server' : 'servers')
-        }
+        mobileMenuOpen={mobileMenuOpen}
+        canInstallPwa={Boolean(deferredPwaPrompt)}
+        onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
+        onInstallPwa={() => void handleInstallPwa()}
+        onSelectServers={() => {
+          setMobileMenuOpen(false);
+          navigateTab('servers');
+        }}
+        onSelectTaskManager={() => {
+          setMobileMenuOpen(false);
+          navigateTab('taskmanager');
+        }}
+        onGoHome={() => {
+          setMobileMenuOpen(false);
+          navigateTab(selectedServer ? 'server' : 'servers');
+        }}
       />
 
       <div className="app-body">
@@ -474,7 +512,9 @@ export default function App() {
           server={selectedServer}
           activeTab={activeTab}
           collapsed={sidebarCollapsed}
+          mobileOpen={mobileMenuOpen}
           onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          onCloseMobile={() => setMobileMenuOpen(false)}
           onSelectTab={navigateTab}
         />
         <main className="main-content">
@@ -487,6 +527,12 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      <MobileBottomNav
+        activeTab={activeTab}
+        hasServer={Boolean(selectedServer)}
+        onSelectTab={navigateTab}
+      />
 
       {createOpen && (
         <CreateServerModal

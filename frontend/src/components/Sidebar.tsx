@@ -21,7 +21,9 @@ interface SidebarProps {
   server: ServerView | null;
   activeTab: NavTab;
   collapsed: boolean;
+  mobileOpen: boolean;
   onToggleCollapse: () => void;
+  onCloseMobile: () => void;
   onSelectTab: (tab: NavTab) => void;
 }
 
@@ -38,7 +40,9 @@ export function Sidebar({
   server,
   activeTab,
   collapsed,
+  mobileOpen,
   onToggleCollapse,
+  onCloseMobile,
   onSelectTab,
 }: SidebarProps) {
   const serverItems: Array<{
@@ -75,8 +79,25 @@ export function Sidebar({
     { id: 'backups', label: 'Backups', icon: <Archive size={17} /> },
   ];
 
+  const handlePick = (tab: NavTab) => {
+    onSelectTab(tab);
+    onCloseMobile();
+  };
+
   return (
-    <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
+    <>
+      {mobileOpen && (
+        <div
+          className="mobile-drawer-backdrop"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`sidebar ${collapsed ? 'collapsed' : ''} ${
+          mobileOpen ? 'mobile-open' : ''
+        }`}
+      >
       {server && (
         <div
           className={`sidebar-server-card ${server.status}`}
@@ -120,7 +141,7 @@ export function Sidebar({
               {item.dividerBefore && <div className="sidebar-divider" />}
               <button
                 className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-                onClick={() => onSelectTab(item.id)}
+                onClick={() => handlePick(item.id)}
                 title={collapsed ? item.label : undefined}
               >
                 <span className="nav-icon">{item.icon}</span>
@@ -135,7 +156,7 @@ export function Sidebar({
         <div className="sidebar-divider" />
         <button
           className={`nav-item ${activeTab === 'taskmanager' ? 'active' : ''}`}
-          onClick={() => onSelectTab('taskmanager')}
+          onClick={() => handlePick('taskmanager')}
           title={collapsed ? 'Task Manager' : undefined}
         >
           <span className="nav-icon">
@@ -158,5 +179,6 @@ export function Sidebar({
         </button>
       </div>
     </aside>
+    </>
   );
 }

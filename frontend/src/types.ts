@@ -198,6 +198,8 @@ export interface ContentHit {
 
 export interface InstalledContentItem {
   filename: string;
+  displayName?: string;
+  enabled: boolean;
   sizeKb: number;
   modifiedAt: string;
 }

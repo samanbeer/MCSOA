@@ -301,16 +301,29 @@ contentRoutes.get('/:id/content/installed', (c) => {
 
   const items = fs
     .readdirSync(targetDir, { withFileTypes: true })
-    .filter((d) => d.isFile() && d.name.endsWith('.jar'))
+    .filter(
+      (d) =>
+        d.isFile() &&
+        (d.name.endsWith('.jar') || d.name.endsWith('.jar.disabled'))
+    )
     .map((d) => {
       const stat = fs.statSync(path.join(targetDir, d.name));
+      const enabled = d.name.endsWith('.jar');
+      const displayName = d.name
+        .replace(/\.jar(\.disabled)?$/i, '')
+        .replace(/[-_]+/g, ' ');
       return {
         filename: d.name,
+        displayName,
+        enabled,
         sizeKb: Math.max(1, Math.round(stat.size / 1024)),
         modifiedAt: stat.mtime.toISOString(),
       };
     })
-    .sort((a, b) => a.filename.localeCompare(b.filename));
+    .sort((a, b) => {
+      if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
+      return a.filename.localeCompare(b.filename);
+    });
 
   return c.json({
     supported: true,
@@ -415,11 +428,15 @@ contentRoutes.get('/:id/content/search', async (c) => {
   }
 
   // Modrinth Search
+  const category = (c.req.query('category') ?? '').trim().toLowerCase();
   const facets: string[][] = [[`project_type:${kind}`]];
   if (kind !== 'modpack' && meta) {
     facets.push([`categories:${meta.loader}`]);
   } else if (kind === 'modpack' && meta && (meta.loader === 'fabric' || meta.loader === 'forge')) {
     facets.push([`categories:${meta.loader}`]);
+  }
+  if (category && category !== 'all') {
+    facets.push([`categories:${category}`]);
   }
   if (cfg.version) {
     facets.push([`versions:${cfg.version}`]);
@@ -674,6 +691,58 @@ contentRoutes.post('/:id/content/upload-modpack', async (c) => {
     fs.rmSync(tmpZip, { force: true });
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+contentRoutes.post('/:id/content/upload-jar', async (c) => {
+  const id = c.req.param('id');
+  const cfg = store.get(id);
+  if (!cfg) return c.json({ error: 'Server not found' }, 404);
+
+  const meta = getContentFolder(cfg.software);
+  if (!meta) {
+    return c.json({ error: 'Switch to Paper, Fabric, or Forge to upload plugins/mods' }, 400);
+  }
+
+  const formData = await c.req.formData();
+  const file = formData.get('file');
+  if (!file || typeof file === 'string') {
+    return c.json({ error: 'No .jar file uploaded' }, 400);
+  }
+  const safeName = path.basename(file.name);
+  if (!safeName.toLowerCase().endsWith('.jar')) {
+    return c.json({ error: 'Only .jar files are supported here' }, 400);
+  }
+
+  const targetDir = path.join(getServerDir(id), meta.folder);
+  fs.mkdirSync(targetDir, { recursive: true });
+  fs.writeFileSync(path.join(targetDir, safeName), Buffer.from(await file.arrayBuffer()));
+  return c.json({ ok: true, filename: safeName, folder: meta.folder });
+});
+
+contentRoutes.post('/:id/content/:filename/toggle', (c) => {
+  const id = c.req.param('id');
+  const cfg = store.get(id);
+  if (!cfg) return c.json({ error: 'Server not found' }, 404);
+
+  const meta = getContentFolder(cfg.software);
+  if (!meta) return c.json({ error: 'Not supported' }, 400);
+
+  const filename = path.basename(decodeURIComponent(c.req.param('filename')));
+  const dir = path.join(getServerDir(id), meta.folder);
+  const src = path.join(dir, filename);
+  if (!fs.existsSync(src)) return c.json({ error: 'File not found' }, 404);
+
+  let nextName: string;
+  if (filename.endsWith('.jar.disabled')) {
+    nextName = filename.slice(0, -'.disabled'.length);
+  } else if (filename.endsWith('.jar')) {
+    nextName = `${filename}.disabled`;
+  } else {
+    return c.json({ error: 'Not a toggleable .jar file' }, 400);
+  }
+
+  fs.renameSync(src, path.join(dir, nextName));
+  return c.json({ ok: true, filename: nextName, enabled: nextName.endsWith('.jar') });
 });
 
 contentRoutes.delete('/:id/content/:filename', (c) => {

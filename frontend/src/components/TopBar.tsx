@@ -1,9 +1,22 @@
-import { Cpu, HardDrive, MemoryStick, Server, Terminal } from 'lucide-react';
+import {
+  Cpu,
+  Download,
+  HardDrive,
+  MemoryStick,
+  Menu,
+  Server,
+  Terminal,
+  X,
+} from 'lucide-react';
 import type { NavTab, SystemStats } from '../types';
 
 interface TopBarProps {
   system: SystemStats | null;
   activeTab: NavTab;
+  mobileMenuOpen: boolean;
+  canInstallPwa: boolean;
+  onToggleMobileMenu: () => void;
+  onInstallPwa: () => void;
   onSelectServers: () => void;
   onSelectTaskManager: () => void;
   onGoHome: () => void;
@@ -12,6 +25,10 @@ interface TopBarProps {
 export function TopBar({
   system,
   activeTab,
+  mobileMenuOpen,
+  canInstallPwa,
+  onToggleMobileMenu,
+  onInstallPwa,
   onSelectServers,
   onSelectTaskManager,
   onGoHome,
@@ -22,6 +39,15 @@ export function TopBar({
   return (
     <header className="topbar">
       <div className="topbar-left">
+        <button
+          type="button"
+          className="mobile-menu-btn"
+          onClick={onToggleMobileMenu}
+          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+        >
+          {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+
         <button className="brand" onClick={onGoHome} title="mc_anything">
           <span className="brand-mark">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -63,15 +89,29 @@ export function TopBar({
       )}
 
       <div className="topbar-right">
+        {canInstallPwa && (
+          <button
+            type="button"
+            className="btn-green"
+            style={{ padding: '6px 11px', fontSize: 12.5 }}
+            onClick={onInstallPwa}
+            title="Install mc_anything as an app"
+          >
+            <Download size={14} />
+            <span className="hide-xs">Install</span>
+          </button>
+        )}
+
         <button
           className={`topbar-btn ${activeTab === 'servers' ? 'active' : ''}`}
           onClick={onSelectServers}
         >
           <Server size={15} />
-          <span>Servers</span>
+          <span className="hide-xs">Servers</span>
         </button>
+
         {system && (
-          <div className="topbar-btn" style={{ cursor: 'default' }}>
+          <div className="topbar-btn hide-mobile" style={{ cursor: 'default' }}>
             <Terminal size={14} color="#26b832" />
             <span>{system.lanIp}</span>
           </div>

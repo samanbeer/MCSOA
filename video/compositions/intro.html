@@ -1,0 +1,233 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #0b0d11;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+    }
+    #intro-canvas {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+    }
+    #intro-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 108px 192px;
+      z-index: 2;
+    }
+    #intro-logo-wrap {
+      width: 132px;
+      height: 132px;
+      border-radius: 32px;
+      background: rgba(17, 19, 23, 0.85);
+      border: 2px solid rgba(52, 208, 66, 0.55);
+      box-shadow: 0 20px 60px rgba(38, 184, 50, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+    #intro-logo-wrap img {
+      width: 96px;
+      height: 96px;
+    }
+    #intro-title {
+      font-size: 112px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      color: #ffffff;
+      line-height: 1;
+      margin-bottom: 18px;
+      text-shadow: 0 8px 36px rgba(0, 0, 0, 0.65);
+    }
+    #intro-sub {
+      font-size: 40px;
+      font-weight: 700;
+      color: #86efac;
+      letter-spacing: -0.015em;
+      margin-bottom: 34px;
+      background: rgba(11, 13, 17, 0.72);
+      padding: 8px 26px;
+      border-radius: 999px;
+    }
+    #intro-pills {
+      display: flex;
+      gap: 18px;
+      justify-content: center;
+    }
+    .intro-pill {
+      background: rgba(20, 23, 29, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e5e7eb;
+      font-size: 24px;
+      font-weight: 700;
+      padding: 12px 26px;
+      border-radius: 999px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-intro" data-width="1920" data-height="1080">
+    <canvas id="intro-canvas" width="1920" height="1080" data-layout-ignore></canvas>
+
+    <div id="intro-center">
+      <div id="intro-logo-wrap">
+        <img src="assets/icon.svg" alt="MCSOA" />
+      </div>
+      <h1 id="intro-title" data-var-text="brandName">MCSOA</h1>
+      <div id="intro-sub" data-var-text="tagline">Minecraft Server On Anything</div>
+      <div id="intro-pills">
+        <div class="intro-pill" id="intro-p1">Linux PC &amp; VPS</div>
+        <div class="intro-pill" id="intro-p2">Raspberry Pi</div>
+        <div class="intro-pill" id="intro-p3">Android Termux</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('intro-canvas');
+      const ctx = canvas.getContext('2d');
+
+      // Deterministic 3D Voxel Server Cluster (seeded, zero Math.random)
+      function seeded(i) {
+        const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+        return x - Math.floor(x);
+      }
+
+      const cubes = [];
+      for (let i = 0; i < 44; i++) {
+        const angle = (i / 44) * Math.PI * 6 + seeded(i) * 0.5;
+        const radius = 3.2 + seeded(i + 100) * 6.5;
+        const y = (seeded(i + 200) - 0.5) * 9.0;
+        const z = (seeded(i + 300) - 0.5) * 14.0;
+        const size = 0.42 + seeded(i + 400) * 0.65;
+        const isEmerald = i % 3 === 0;
+        cubes.push({ angle, radius, y, z, size, isEmerald, spin: (seeded(i + 500) - 0.5) * 1.4 });
+      }
+
+      const VERTS = [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
+      ];
+      const FACES = [
+        { idx: [0, 1, 2, 3], shade: 0.72 },
+        { idx: [4, 5, 6, 7], shade: 1.0 },
+        { idx: [0, 1, 5, 4], shade: 0.58 },
+        { idx: [2, 3, 7, 6], shade: 1.15 },
+        { idx: [1, 2, 6, 5], shade: 0.88 },
+        { idx: [0, 3, 7, 4], shade: 0.65 },
+      ];
+
+      function draw3D(t) {
+        const W = 1920, H = 1080;
+        const grad = ctx.createRadialGradient(W * 0.5, H * 0.46, 80, W * 0.5, H * 0.5, 1100);
+        grad.addColorStop(0, '#132418');
+        grad.addColorStop(0.5, '#0d1117');
+        grad.addColorStop(1, '#07090c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Camera flies smoothly forward into the 3D voxel tunnel
+        const camZ = 10.5 - t * 2.1;
+        const camRotY = t * 0.28;
+        const camRotX = Math.sin(t * 0.6) * 0.12;
+        const cosY = Math.cos(camRotY), sinY = Math.sin(camRotY);
+        const cosX = Math.cos(camRotX), sinX = Math.sin(camRotX);
+        const fov = 920;
+
+        const drawList = [];
+        for (let ci = 0; ci < cubes.length; ci++) {
+          const c = cubes[ci];
+          const cx = Math.cos(c.angle + t * 0.16) * c.radius;
+          const cy = c.y + Math.sin(t * 0.9 + ci) * 0.25;
+          const cz = c.z;
+          const localRot = t * c.spin;
+          const lCos = Math.cos(localRot), lSin = Math.sin(localRot);
+
+          const proj = [];
+          for (let vi = 0; vi < 8; vi++) {
+            const vx = VERTS[vi][0] * c.size;
+            const vy = VERTS[vi][1] * c.size;
+            const vz = VERTS[vi][2] * c.size;
+            // Local spin around Y
+            const lx = vx * lCos - vz * lSin + cx;
+            const ly = vy + cy;
+            const lz = vx * lSin + vz * lCos + cz;
+            // Camera rotation
+            const rx = lx * cosY - lz * sinY;
+            const rz1 = lx * sinY + lz * cosY;
+            const ry = ly * cosX - rz1 * sinX;
+            const rz = ly * sinX + rz1 * cosX + camZ;
+            if (rz <= 0.6) {
+              proj.push(null);
+            } else {
+              const scale = fov / rz;
+              proj.push({ x: W * 0.5 + rx * scale, y: H * 0.5 - ry * scale, z: rz });
+            }
+          }
+
+          for (let fi = 0; fi < FACES.length; fi++) {
+            const f = FACES[fi];
+            const pts = f.idx.map((id) => proj[id]);
+            if (pts.some((p) => !p)) continue;
+            const avgZ = (pts[0].z + pts[1].z + pts[2].z + pts[3].z) * 0.25;
+            drawList.push({ pts, avgZ, shade: f.shade, isEmerald: c.isEmerald });
+          }
+        }
+
+        drawList.sort((a, b) => b.avgZ - a.avgZ);
+
+        for (let i = 0; i < drawList.length; i++) {
+          const item = drawList[i];
+          const depthAlpha = Math.max(0.08, Math.min(0.92, 1.25 - item.avgZ / 20));
+          ctx.beginPath();
+          ctx.moveTo(item.pts[0].x, item.pts[0].y);
+          ctx.lineTo(item.pts[1].x, item.pts[1].y);
+          ctx.lineTo(item.pts[2].x, item.pts[2].y);
+          ctx.lineTo(item.pts[3].x, item.pts[3].y);
+          ctx.closePath();
+
+          if (item.isEmerald) {
+            const g = Math.min(255, Math.round(184 * item.shade));
+            const r = Math.min(255, Math.round(38 * item.shade));
+            const b = Math.min(255, Math.round(58 * item.shade));
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${depthAlpha * 0.78})`;
+            ctx.strokeStyle = `rgba(110, 255, 130, ${depthAlpha * 0.45})`;
+          } else {
+            const v = Math.min(255, Math.round(34 * item.shade));
+            ctx.fillStyle = `rgba(${v}, ${v + 4}, ${v + 10}, ${depthAlpha * 0.88})`;
+            ctx.strokeStyle = `rgba(120, 140, 170, ${depthAlpha * 0.22})`;
+          }
+          ctx.lineWidth = 1.4;
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo('#intro-logo-wrap', { opacity: 0, scale: 0.55, y: 40 }, { opacity: 1, scale: 1, y: 0, duration: 0.55, ease: 'back.out(1.6)' }, 0.15)
+        .fromTo('#intro-title', { opacity: 0, y: 36 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power4.out' }, 0.45)
+        .fromTo('#intro-sub', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0.75)
+        .fromTo('#intro-p1', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 1.1)
+        .fromTo('#intro-p2', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 1.28)
+        .fromTo('#intro-p3', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 1.46)
+        .to('#intro-center', { opacity: 0, scale: 1.08, duration: 0.4, ease: 'power2.in' }, 4.05);
+
+      window.addEventListener('hf-seek', (e) => {
+        draw3D(e.detail.time);
+      });
+      draw3D(0);
+      window.__timelines['scene-intro'] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</template>

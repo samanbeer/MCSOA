@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MCSOA — Minecraft Server On Anything</title>
+    <meta
+      name="description"
+      content="Free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI. Runs on any Linux PC, VPS, Raspberry Pi, or Android phone (Termux) with zero Docker."
+    />
+    <meta name="theme-color" content="#0c0f13" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="MCSOA Home">
+          <img src="icon.svg" width="32" height="32" alt="" />
+          <span>MCSOA</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a href="#demo">Demo</a>
+          <a href="#tour">Interface</a>
+          <a href="#features">Features</a>
+          <a href="#install">Install</a>
+          <a
+            href="https://github.com/samanbeer/mc_anything"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </nav>
+
+        <a class="btn btn-primary header-cta" href="#install">Install now</a>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- HERO + 3D VIDEO STAGE -->
+      <section class="hero-stage">
+        <div class="container">
+          <div class="hero-grid">
+            <div class="hero-copy">
+              <h1>Run Minecraft servers on anything you own.</h1>
+              <p class="hero-lead">
+                MCSOA brings the clean Exaroton-style web panel to your own Linux PC,
+                VPS, Raspberry Pi, or Android phone. One lightweight Bun process,
+                automatic Java and modpack setup, zero Docker, zero monthly fees.
+              </p>
+
+              <div class="hero-actions">
+                <a class="btn btn-primary" href="#install">Get started in 1 command</a>
+                <a
+                  class="btn btn-ghost"
+                  href="https://github.com/samanbeer/mc_anything"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  View source on GitHub
+                </a>
+              </div>
+
+              <div class="platform-strip" aria-label="Supported platforms">
+                <span>Linux x64 &amp; ARM64</span>
+                <span>Raspberry Pi</span>
+                <span>Android Termux</span>
+                <span>Installable PWA</span>
+              </div>
+            </div>
+
+            <!-- Interactive Quick Install Box -->
+            <div class="quick-install" aria-label="Quick installation command">
+              <div class="qi-tabs" role="tablist">
+                <button
+                  type="button"
+                  class="qi-tab active"
+                  role="tab"
+                  aria-selected="true"
+                  data-target="linux"
+                >
+                  Linux / Pi
+                </button>
+                <button
+                  type="button"
+                  class="qi-tab"
+                  role="tab"
+                  aria-selected="false"
+                  data-target="termux"
+                >
+                  Android (Termux)
+                </button>
+                <button
+                  type="button"
+                  class="qi-tab"
+                  role="tab"
+                  aria-selected="false"
+                  data-target="termux-root"
+                >
+                  Android (Root)
+                </button>
+              </div>
+
+              <div class="qi-body">
+                <code id="hero-cmd" class="qi-code">
+                  curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --linux
+                </code>
+                <button type="button" class="btn btn-copy" id="hero-copy-btn">
+                  Copy command
+                </button>
+              </div>
+              <p class="qi-note" id="hero-cmd-note">
+                Installs Bun, builds backend + React PWA, and optionally registers a systemd service.
+              </p>
+            </div>
+          </div>
+
+          <!-- 3D SHOWCASE VIDEO -->
+          <div id="demo" class="video-stage">
+            <div class="video-frame">
+              <video
+                id="demo-video"
+                src="media/mcsoa-demo.mp4"
+                poster="screenshots/dashboard.png"
+                controls
+                playsinline
+                preload="metadata"
+              ></video>
+            </div>
+
+            <div class="chapter-bar" aria-label="Video chapters">
+              <button type="button" class="chapter-btn active" data-seek="0">
+                <span class="chapter-time">0:00</span>
+                <span>3D Overview</span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="4.5">
+                <span class="chapter-time">0:05</span>
+                <span>1-Command Install</span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="9.5">
+                <span class="chapter-time">0:10</span>
+                <span>Server Dashboard</span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="14.0">
+                <span class="chapter-time">0:14</span>
+                <span>Auto-Setup Modpacks</span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="18.5">
+                <span class="chapter-time">0:19</span>
+                <span>Content &amp; Task Manager</span>
+              </button>
+              <button type="button" class="chapter-btn" data-seek="23.5">
+                <span class="chapter-time">0:24</span>
+                <span>Installable PWA</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE REAL PRODUCT TOUR -->
+      <section id="tour" class="section section-light">
+        <div class="container">
+          <div class="section-head">
+            <h2>Every tool you need in one clear workspace</h2>
+            <p>
+              Real screenshots captured directly from MCSOA running on an ARM64 Android
+              phone inside Debian 13 with Bun 1.5.0 and Java 25.
+            </p>
+          </div>
+
+          <div class="tour-shell">
+            <div class="tour-tabs" role="tablist" aria-label="Interface screens">
+              <button
+                type="button"
+                class="tour-tab active"
+                role="tab"
+                aria-selected="true"
+                data-screen="dashboard"
+              >
+                <strong>Server Dashboard</strong>
+                <span>Start, stop, copy LAN address, check live status and Java runtime.</span>
+              </button>
+              <button
+                type="button"
+                class="tour-tab"
+                role="tab"
+                aria-selected="false"
+                data-screen="software"
+              >
+                <strong>Software &amp; Modpacks</strong>
+                <span>Vanilla, Paper, Fabric, Forge, plus 1-click Auto-Setup Modpacks.</span>
+              </button>
+              <button
+                type="button"
+                class="tour-tab"
+                role="tab"
+                aria-selected="false"
+                data-screen="content"
+              >
+                <strong>Content Manager</strong>
+                <span>Enable or disable JARs without deleting, browse Modrinth &amp; CurseForge.</span>
+              </button>
+              <button
+                type="button"
+                class="tour-tab"
+                role="tab"
+                aria-selected="false"
+                data-screen="taskmanager"
+              >
+                <strong>Task Manager &amp; TPS</strong>
+                <span>Live CPU, RAM, Disk, GPU, temperature, and 20.0 TPS server charts.</span>
+              </button>
+            </div>
+
+            <div class="tour-stage">
+              <img
+                id="tour-img"
+                src="screenshots/dashboard.png"
+                alt="MCSOA Server Dashboard"
+              />
+              <div class="tour-caption">
+                <strong id="tour-title">Server Dashboard</strong>
+                <p id="tour-desc">
+                  Control server power, copy the LAN address in one click, inspect the
+                  allocated RAM and active Java version, and see automatic crash diagnostics
+                  when a mod misbehaves.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FEATURES & ADVANTAGES -->
+      <section id="features" class="section section-alt">
+        <div class="container">
+          <div class="section-head">
+            <h2>Built for effortless self-hosting</h2>
+            <p>
+              No heavy containers, no manual Java juggling, and no hunting through crash logs
+              to find which client-only mod broke your server.
+            </p>
+          </div>
+
+          <div class="feature-matrix">
+            <article class="feature-block">
+              <h3>Automatic Java runtime management</h3>
+              <p>
+                Detects your installed system Java first. Whenever a Minecraft version
+                needs Java 8, 17, 21, or 25, MCSOA downloads and caches the matching
+                Adoptium Temurin JRE for x64 or ARM64 automatically.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>Auto-Setup Modpacks &amp; Crash Protection</h3>
+              <p>
+                Install modpacks from Modrinth, CurseForge, or a local <code>.zip</code> /
+                <code>.mrpack</code>. MCSOA detects the required Forge or Fabric version,
+                inspects <code>fabric.mod.json</code> and <code>mods.toml</code> to disable
+                client-only GUI mods, and offers 1-click crash fixes on the Dashboard.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>Live Hardware &amp; TPS Task Manager</h3>
+              <p>
+                Monitor full host specs alongside real-time SVG graphs for CPU, RAM, Disk,
+                Qualcomm Adreno / Mali / DRM GPU load, CPU temperature, and live Minecraft
+                server TPS and MSPT without spamming your console.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>1-Click Fast Chunk Loading Optimization</h3>
+              <p>
+                Apply Aikar's G1GC JVM flags, async chunk writes, LAN-friendly packet
+                compression, and CPU-scaled Paper worker/I/O threads from Options so fast
+                Elytra flight stays smooth on both PCs and phones.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>Complete Server Operations</h3>
+              <p>
+                Real-time WebSocket console with command history, searchable log viewer
+                (including <code>.log.gz</code>), Players management (Whitelist, OPs, Bans),
+                built-in web file manager and text editor, World upload/reset, 1-click
+                <code>.tar.gz</code> backups, and optional role-based Access Control.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>Mobile-First Installable PWA</h3>
+              <p>
+                Add MCSOA directly to your phone or desktop home screen. On portrait screens
+                it switches to a native-feeling bottom navigation bar and slide-out drawer
+                so you can restart a server or check TPS in two taps.
+              </p>
+            </article>
+          </div>
+
+          <div class="compare-strip">
+            <div>
+              <strong>Single process, tiny footprint</strong>
+              <p>
+                Runs on Bun with automatic Node.js 22 fallback. Zero external database —
+                clean file-based storage in <code>data/</code> makes backups and migrations trivial.
+              </p>
+            </div>
+            <div class="compare-metrics">
+              <div>
+                <span class="metric-num">0</span>
+                <span class="metric-lbl">Docker containers</span>
+              </div>
+              <div>
+                <span class="metric-num">1</span>
+                <span class="metric-lbl">Install command</span>
+              </div>
+              <div>
+                <span class="metric-num">4</span>
+                <span class="metric-lbl">Server loaders</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INSTALLATION GUIDE -->
+      <section id="install" class="section section-light">
+        <div class="container">
+          <div class="section-head">
+            <h2>Install on Linux or Android in under a minute</h2>
+            <p>
+              Every installer command works for both fresh installs and updates — your
+              <code>data/</code> directory, worlds, configs, and backups are always preserved.
+            </p>
+          </div>
+
+          <div class="install-cards">
+            <div class="install-card">
+              <div class="install-card-head">
+                <h3>1. Linux PC, VPS, or Raspberry Pi</h3>
+                <span class="pill">x64 &amp; ARM64</span>
+              </div>
+              <p>
+                Installs base tools and Bun, builds MCSOA, and optionally sets up a
+                <code>systemd</code> service so the panel starts on boot.
+              </p>
+              <div class="cmd-row">
+                <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --linux</code>
+                <button
+                  type="button"
+                  class="btn-copy-sm"
+                  data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --linux"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+
+            <div class="install-card">
+              <div class="install-card-head">
+                <h3>2. Standard Android Phone (No Root)</h3>
+                <span class="pill">Termux + proot-distro</span>
+              </div>
+              <p>
+                Install Termux from
+                <a href="https://f-droid.org/en/packages/com.termux/" target="_blank" rel="noopener noreferrer">F-Droid</a>
+                (not Google Play), run <code>pkg update -y &amp;&amp; pkg install -y curl</code>,
+                then run:
+              </p>
+              <div class="cmd-row">
+                <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux</code>
+                <button
+                  type="button"
+                  class="btn-copy-sm"
+                  data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+
+            <div class="install-card">
+              <div class="install-card-head">
+                <h3>3. Rooted Android Phone (Best Speed)</h3>
+                <span class="pill">Native Debian Chroot</span>
+              </div>
+              <p>
+                Runs natively with zero proot overhead, kernel wake-locks, Wi-Fi low-latency
+                mode, and Adreno / Mali GPU + CPU temperature sensors.
+              </p>
+              <div class="cmd-row">
+                <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux-root</code>
+                <button
+                  type="button"
+                  class="btn-copy-sm"
+                  data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux-root"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <img src="icon.svg" width="26" height="26" alt="" />
+          <span>MCSOA — Minecraft Server On Anything</span>
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/samanbeer/mc_anything" target="_blank" rel="noopener noreferrer">
+            GitHub Repository
+          </a>
+          <a href="https://github.com/samanbeer/mc_anything/issues" target="_blank" rel="noopener noreferrer">
+            Report an Issue
+          </a>
+          <a href="#top">Back to top</a>
+        </div>
+      </div>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>

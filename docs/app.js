@@ -1,0 +1,135 @@
+const INSTALL_COMMANDS = {
+  linux: {
+    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --linux',
+    note: 'Installs Bun, builds backend + React PWA, and optionally registers a systemd service.',
+  },
+  termux: {
+    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux',
+    note: 'Runs on any non-rooted Android phone inside Termux using proot-distro Debian.',
+  },
+  'termux-root': {
+    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux-root',
+    note: 'Native Debian ARM64 chroot with zero proot overhead, wake-locks, and GPU/temp telemetry.',
+  },
+};
+
+const TOUR_SCREENS = {
+  dashboard: {
+    src: 'screenshots/dashboard.png',
+    title: 'Server Dashboard',
+    desc: 'Control server power, copy the LAN address in one click, inspect allocated RAM and active Java version, and see automatic crash diagnostics when a mod misbehaves.',
+  },
+  software: {
+    src: 'screenshots/software.png',
+    title: 'Software & Auto-Setup Modpacks',
+    desc: 'Switch between Vanilla, Paper, Fabric, and Forge, or install any Modrinth, CurseForge, or uploaded .zip / .mrpack modpack with automatic loader and version matching.',
+  },
+  content: {
+    src: 'screenshots/content.png',
+    title: 'Content Manager (Plugins & Mods)',
+    desc: 'Toggle individual .jar files Active or Disabled without deleting them, upload .jar or modpack files, and install compatible builds directly from Modrinth and CurseForge.',
+  },
+  taskmanager: {
+    src: 'screenshots/taskmanager.png',
+    title: 'Task Manager & Live TPS Graphs',
+    desc: 'Inspect full host specifications and live SVG telemetry charts for CPU, RAM, Disk, Qualcomm Adreno / Mali / DRM GPU load, CPU temperature, and Minecraft TPS / MSPT.',
+  },
+};
+
+// Hero install switcher
+const qiTabs = document.querySelectorAll('.qi-tab');
+const heroCmd = document.getElementById('hero-cmd');
+const heroNote = document.getElementById('hero-cmd-note');
+const heroCopyBtn = document.getElementById('hero-copy-btn');
+
+qiTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const key = tab.dataset.target;
+    const item = INSTALL_COMMANDS[key];
+    if (!item) return;
+
+    qiTabs.forEach((t) => {
+      const isSelected = t === tab;
+      t.classList.toggle('active', isSelected);
+      t.setAttribute('aria-selected', String(isSelected));
+    });
+
+    heroCmd.textContent = item.cmd;
+    heroNote.textContent = item.note;
+  });
+});
+
+async function copyText(text, btn, defaultLabel) {
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Copied';
+    setTimeout(() => {
+      btn.textContent = defaultLabel;
+    }, 1600);
+  } catch {
+    btn.textContent = 'Copy failed';
+    setTimeout(() => {
+      btn.textContent = defaultLabel;
+    }, 1600);
+  }
+}
+
+heroCopyBtn?.addEventListener('click', () => {
+  copyText(heroCmd.textContent.trim(), heroCopyBtn, 'Copy command');
+});
+
+document.querySelectorAll('.btn-copy-sm').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    copyText(btn.dataset.copy || '', btn, 'Copy');
+  });
+});
+
+// Video chapters
+const video = document.getElementById('demo-video');
+const chapterBtns = document.querySelectorAll('.chapter-btn');
+
+chapterBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const sec = Number(btn.dataset.seek || '0');
+    if (video) {
+      video.currentTime = sec;
+      video.play().catch(() => {});
+    }
+    chapterBtns.forEach((b) => b.classList.toggle('active', b === btn));
+  });
+});
+
+video?.addEventListener('timeupdate', () => {
+  const t = video.currentTime;
+  let activeBtn = chapterBtns[0];
+  chapterBtns.forEach((btn) => {
+    if (t >= Number(btn.dataset.seek || '0') - 0.1) {
+      activeBtn = btn;
+    }
+  });
+  chapterBtns.forEach((b) => b.classList.toggle('active', b === activeBtn));
+});
+
+// Interactive screenshot tour
+const tourTabs = document.querySelectorAll('.tour-tab');
+const tourImg = document.getElementById('tour-img');
+const tourTitle = document.getElementById('tour-title');
+const tourDesc = document.getElementById('tour-desc');
+
+tourTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const data = TOUR_SCREENS[tab.dataset.screen];
+    if (!data) return;
+
+    tourTabs.forEach((t) => {
+      const active = t === tab;
+      t.classList.toggle('active', active);
+      t.setAttribute('aria-selected', String(active));
+    });
+
+    tourImg.src = data.src;
+    tourImg.alt = data.title;
+    tourTitle.textContent = data.title;
+    tourDesc.textContent = data.desc;
+  });
+});

@@ -1,0 +1,150 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #0b0d11;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+    }
+    #out-canvas {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+    }
+    #out-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 108px 192px;
+      z-index: 2;
+    }
+    #out-lockup {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      margin-bottom: 24px;
+    }
+    #out-logo {
+      width: 112px;
+      height: 112px;
+      border-radius: 28px;
+      background: rgba(17, 19, 23, 0.92);
+      border: 2px solid #26b832;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 18px 50px rgba(38, 184, 50, 0.35);
+    }
+    #out-logo img {
+      width: 80px;
+      height: 80px;
+    }
+    #out-wordmark {
+      font-size: 98px;
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: -0.04em;
+    }
+    #out-sub {
+      font-size: 36px;
+      font-weight: 700;
+      color: #d1d5db;
+      margin-bottom: 36px;
+    }
+    #out-cta {
+      background: #34d042;
+      color: #061208;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 30px;
+      font-weight: 800;
+      padding: 18px 42px;
+      border-radius: 999px;
+      box-shadow: 0 14px 40px rgba(38, 184, 50, 0.42);
+      margin-bottom: 24px;
+    }
+    #out-meta {
+      font-size: 28px;
+      font-weight: 600;
+      color: #d1d5db;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-outro" data-width="1920" data-height="1080">
+    <canvas id="out-canvas" width="1920" height="1080" data-layout-ignore></canvas>
+
+    <div id="out-center">
+      <div id="out-lockup">
+        <div id="out-logo">
+          <img src="assets/icon.svg" alt="MCSOA" />
+        </div>
+        <div id="out-wordmark" data-var-text="brandName">MCSOA</div>
+      </div>
+      <div id="out-sub">Free. Open-Source. Installable PWA.</div>
+      <div id="out-cta" data-var-text="repoUrl">github.com/samanbeer/mc_anything</div>
+      <div id="out-meta">Linux x64 &amp; ARM64 · Raspberry Pi · Android Termux</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('out-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function drawOrbit(t) {
+        const W = 1920, H = 1080;
+        const grad = ctx.createRadialGradient(W * 0.5, H * 0.48, 40, W * 0.5, H * 0.5, 980);
+        grad.addColorStop(0, '#132819');
+        grad.addColorStop(0.55, '#0c1016');
+        grad.addColorStop(1, '#07090c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 3D ring of glowing emerald voxel blocks orbiting gently behind end card
+        const count = 24;
+        const items = [];
+        for (let i = 0; i < count; i++) {
+          const a = (i / count) * Math.PI * 2 + t * 0.45;
+          const x = Math.cos(a) * 6.8;
+          const z = Math.sin(a) * 6.8 + 11.0;
+          const y = Math.sin(a * 2 + t) * 1.4;
+          const scale = 880 / z;
+          const sx = W * 0.5 + x * scale;
+          const sy = H * 0.5 + y * scale;
+          const sz = 0.55 * scale;
+          items.push({ sx, sy, sz, z, isGreen: i % 2 === 0 });
+        }
+        items.sort((a, b) => b.z - a.z);
+        for (const it of items) {
+          const alpha = Math.max(0.12, Math.min(0.85, 1.3 - it.z / 20));
+          ctx.fillStyle = it.isGreen
+            ? `rgba(38, 184, 50, ${alpha * 0.45})`
+            : `rgba(30, 36, 46, ${alpha * 0.7})`;
+          ctx.strokeStyle = it.isGreen
+            ? `rgba(74, 222, 128, ${alpha * 0.55})`
+            : `rgba(148, 163, 184, ${alpha * 0.2})`;
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(it.sx - it.sz * 0.5, it.sy - it.sz * 0.5, it.sz, it.sz);
+          ctx.strokeRect(it.sx - it.sz * 0.5, it.sy - it.sz * 0.5, it.sz, it.sz);
+        }
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo('#out-logo', { opacity: 0, scale: 0.6, rotation: -18 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.5, ease: 'back.out(1.7)' }, 0.15)
+        .fromTo('#out-wordmark', { opacity: 0, x: -24 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power3.out' }, 0.35)
+        .fromTo('#out-sub', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.38, ease: 'power3.out' }, 0.7)
+        .fromTo('#out-cta', { opacity: 0, y: 20, scale: 0.92 }, { opacity: 1, y: 0, scale: 1, duration: 0.4, ease: 'back.out(1.5)' }, 1.0)
+        .fromTo('#out-meta', { opacity: 0 }, { opacity: 1, duration: 0.35 }, 1.35);
+
+      window.addEventListener('hf-seek', (e) => drawOrbit(e.detail.time));
+      drawOrbit(0);
+      window.__timelines['scene-outro'] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</template>

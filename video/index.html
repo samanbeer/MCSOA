@@ -1,0 +1,145 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"brandName","type":"string","label":"Brand Name","default":"MCSOA"},
+    {"id":"tagline","type":"string","label":"Tagline","default":"Minecraft Server On Anything"},
+    {"id":"repoUrl","type":"string","label":"Repository URL","default":"github.com/samanbeer/mc_anything"},
+    {"id":"accent","type":"color","label":"Accent Color","default":"#26b832"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #0b0d11;
+        font-family: 'Inter', sans-serif;
+        color: #f3f4f6;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #0b0d11;
+      }
+      .scene-host {
+        position: absolute;
+        inset: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="28"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div
+        id="scene-intro"
+        class="clip scene-host"
+        data-composition-id="scene-intro"
+        data-composition-src="compositions/intro.html"
+        data-start="0"
+        data-duration="4.5"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 1"
+      ></div>
+
+      <div
+        id="scene-install"
+        class="clip scene-host"
+        data-composition-id="scene-install"
+        data-composition-src="compositions/install.html"
+        data-start="4.5"
+        data-duration="5.0"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 2"
+      ></div>
+
+      <div
+        id="scene-dashboard"
+        class="clip scene-host"
+        data-composition-id="scene-dashboard"
+        data-composition-src="compositions/dashboard.html"
+        data-start="9.5"
+        data-duration="4.5"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 3"
+      ></div>
+
+      <div
+        id="scene-software"
+        class="clip scene-host"
+        data-composition-id="scene-software"
+        data-composition-src="compositions/software.html"
+        data-start="14.0"
+        data-duration="4.5"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 4"
+      ></div>
+
+      <div
+        id="scene-manage"
+        class="clip scene-host"
+        data-composition-id="scene-manage"
+        data-composition-src="compositions/manage.html"
+        data-start="18.5"
+        data-duration="5.0"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 5"
+      ></div>
+
+      <div
+        id="scene-outro"
+        class="clip scene-host"
+        data-composition-id="scene-outro"
+        data-composition-src="compositions/outro.html"
+        data-start="23.5"
+        data-duration="4.5"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 6"
+      ></div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const rootTl = gsap.timeline({ paused: true });
+      rootTl.to({}, { duration: 28 }, 0);
+      window.__timelines['main'] = rootTl;
+      rootTl.seek(0);
+    </script>
+  </body>
+</html>

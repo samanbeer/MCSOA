@@ -1,0 +1,196 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #0b0d11;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+    }
+    #inst-canvas {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+    }
+    #inst-wrap {
+      position: absolute;
+      inset: 0;
+      padding: 108px 180px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      z-index: 2;
+    }
+    #inst-header {
+      margin-bottom: 30px;
+    }
+    #inst-h2 {
+      font-size: 62px;
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: -0.03em;
+      margin-bottom: 10px;
+    }
+    #inst-desc {
+      font-size: 28px;
+      font-weight: 500;
+      color: #9ca3af;
+    }
+    #inst-term {
+      background: #12151b;
+      border: 1px solid rgba(52, 208, 66, 0.35);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+    }
+    #inst-term-bar {
+      background: #1a1f28;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .inst-dots {
+      display: flex;
+      gap: 10px;
+    }
+    .inst-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+    }
+    #inst-term-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px;
+      color: #9ca3af;
+    }
+    #inst-term-body {
+      padding: 30px 34px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 26px;
+      line-height: 1.65;
+      color: #e5e7eb;
+    }
+    .inst-cmd-line {
+      color: #4ade80;
+      font-weight: 700;
+      margin-bottom: 18px;
+      word-break: break-all;
+    }
+    .inst-out {
+      color: #d1d5db;
+      margin-bottom: 8px;
+    }
+    .inst-ok {
+      color: #34d042;
+      font-weight: 700;
+    }
+    #inst-flags {
+      display: flex;
+      gap: 16px;
+      margin-top: 26px;
+    }
+    .inst-flag {
+      background: rgba(25, 29, 36, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e5e7eb;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 22px;
+      font-weight: 700;
+      padding: 12px 22px;
+      border-radius: 10px;
+    }
+    .inst-flag strong {
+      color: #4ade80;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-install" data-width="1920" data-height="1080">
+    <canvas id="inst-canvas" width="1920" height="1080" data-layout-ignore></canvas>
+
+    <div id="inst-wrap">
+      <div id="inst-header">
+        <h2 id="inst-h2">One Command. Zero Docker.</h2>
+        <div id="inst-desc">Installs Bun, builds the panel, and starts your server host in seconds.</div>
+      </div>
+
+      <div id="inst-term">
+        <div id="inst-term-bar">
+          <div class="inst-dots">
+            <span class="inst-dot" style="background: #ef4444"></span>
+            <span class="inst-dot" style="background: #f59e0b"></span>
+            <span class="inst-dot" style="background: #22c55e"></span>
+          </div>
+          <div id="inst-term-title">bash — Linux / Termux</div>
+        </div>
+        <div id="inst-term-body">
+          <div class="inst-cmd-line" id="inst-cmd">$ curl -fsSL raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --linux</div>
+          <div class="inst-out" id="inst-l1"><span class="inst-ok">[1/4]</span> Installed Bun 1.5.0 &amp; base tools</div>
+          <div class="inst-out" id="inst-l2"><span class="inst-ok">[2/4]</span> Cloned MCSOA &amp; built backend + React PWA</div>
+          <div class="inst-out" id="inst-l3"><span class="inst-ok">[3/4]</span> Auto-Java runtime manager ready (Temurin 8/17/21/25)</div>
+          <div class="inst-out" id="inst-l4"><span class="inst-ok">[4/4]</span> Web panel live at <strong style="color:#ffffff">http://192.168.0.30:3000/server</strong></div>
+        </div>
+      </div>
+
+      <div id="inst-flags">
+        <div class="inst-flag" id="inst-f1"><strong>--linux</strong> PC / VPS / Pi</div>
+        <div class="inst-flag" id="inst-f2"><strong>--termux</strong> Any Android</div>
+        <div class="inst-flag" id="inst-f3"><strong>--termux-root</strong> Native Chroot Speed</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('inst-canvas');
+      const ctx = canvas.getContext('2d');
+
+      function drawGrid(t) {
+        const W = 1920, H = 1080;
+        ctx.fillStyle = '#0b0d11';
+        ctx.fillRect(0, 0, W, H);
+
+        // 3D perspective floor grid gliding forward
+        ctx.strokeStyle = 'rgba(38, 184, 50, 0.16)';
+        ctx.lineWidth = 1.5;
+        const horizonY = 420;
+        const speed = (t * 1.4) % 1;
+
+        for (let i = -10; i <= 10; i++) {
+          ctx.beginPath();
+          ctx.moveTo(W * 0.5 + i * 70, horizonY);
+          ctx.lineTo(W * 0.5 + i * 340, H);
+          ctx.stroke();
+        }
+        for (let j = 0; j < 14; j++) {
+          const p = (j + speed) / 14;
+          const y = horizonY + Math.pow(p, 2.2) * (H - horizonY);
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo('#inst-header', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0.1)
+        .fromTo('#inst-term', { opacity: 0, y: 40, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: 'power3.out' }, 0.3)
+        .fromTo('#inst-cmd', { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power2.out' }, 0.65)
+        .fromTo('#inst-l1', { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 1.2)
+        .fromTo('#inst-l2', { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 1.65)
+        .fromTo('#inst-l3', { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 2.1)
+        .fromTo('#inst-l4', { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.32, ease: 'power3.out' }, 2.55)
+        .fromTo('#inst-f1', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out' }, 3.0)
+        .fromTo('#inst-f2', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out' }, 3.2)
+        .fromTo('#inst-f3', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out' }, 3.4)
+        .to('#inst-wrap', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, 4.6);
+
+      window.addEventListener('hf-seek', (e) => drawGrid(e.detail.time));
+      drawGrid(0);
+      window.__timelines['scene-install'] = tl;
+      tl.seek(0);
+    })();
+  </script>
+</template>

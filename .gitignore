@@ -3,6 +3,7 @@ dist/
 backend/dist/
 frontend/dist/
 data/
+video/.hyperframes/
 *.log
 .DS_Store
 Thumbs.db

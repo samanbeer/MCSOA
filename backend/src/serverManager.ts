@@ -522,6 +522,33 @@ class ServerManager {
     }
 
     ensureEulaAccepted(dir);
+    if (freshCfg.bedrockCrossplay) {
+      const geyserCfg = path.join(dir, 'plugins', 'Geyser-Spigot', 'config.yml');
+      if (fs.existsSync(geyserCfg)) {
+        try {
+          let raw = fs.readFileSync(geyserCfg, 'utf-8');
+          let changed = false;
+          if (/^\s*transport:\s*(?:nethernet|raknet)\b/m.test(raw)) {
+            raw = raw.replace(/^(\s*transport:\s*)(?:nethernet|raknet)\b/m, '$1both');
+            changed = true;
+          }
+          if (/^\s*webrtc-port:\s*0\b/m.test(raw)) {
+            raw = raw.replace(/^(\s*webrtc-port:\s*)0\b/m, '$119133');
+            changed = true;
+          }
+          if (changed) {
+            fs.writeFileSync(geyserCfg, raw, 'utf-8');
+            this.appendConsole(
+              id,
+              'system',
+              'Patched GeyserMC config.yml: transport=both (RakNet UDP 19132 + WebRTC 19133).'
+            );
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
     const props = readServerProperties(dir, freshCfg.port, freshCfg.name);
     if (!fs.existsSync(path.join(dir, 'server.properties'))) {
       writeServerProperties(

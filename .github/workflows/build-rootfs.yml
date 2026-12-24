@@ -54,6 +54,7 @@ jobs:
           else
             gh release create rootfs-v1 out/debian-rootfs-arm64.tar.gz out/debian-rootfs-x86_64.tar.gz \
               --repo "$REPO" \
+              --latest=false \
               --title "MCSOA Debian Rootfs v1" \
               --notes "Minimal Debian Bookworm rootfs archives (arm64 & x86_64) for MCSOA Universal Android APK."
           fi

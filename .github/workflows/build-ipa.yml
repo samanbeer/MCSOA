@@ -167,6 +167,17 @@ jobs:
               --notes "${NOTES}"
           fi
 
+          # Also mirror latest iOS packages into the unified all-platforms "latest" release
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest mcsoa-ios.ipa mcsoa-trollstore.tipa --clobber
+            gh release edit latest --latest
+          else
+            gh release create latest mcsoa-ios.ipa mcsoa-trollstore.tipa \
+              --latest \
+              --title "MCSOA — Latest Release (All Platforms • Beta)" \
+              --notes "Latest MCSOA installers for Android, iPhone/iPad, and Linux."
+          fi
+
           # Update iOS fields inside core-latest/update-manifest.json
           if gh release download core-latest -p update-manifest.json -O manifest.json 2>/dev/null; then
             jq \

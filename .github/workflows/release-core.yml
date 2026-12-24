@@ -166,6 +166,7 @@ jobs:
             gh release upload core-latest mcsoa-core.tar.gz update-manifest.json --clobber
           else
             gh release create core-latest mcsoa-core.tar.gz update-manifest.json \
+              --latest=false \
               --title "MCSOA Core (Latest OTA)" \
-              --notes "Rolling OTA bundle for MCSOA Android App (no APK reinstall required)."
+              --notes "Rolling OTA bundle for MCSOA Android & iOS Apps (no app reinstall required)."
           fi

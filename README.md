@@ -146,3 +146,11 @@ Once finished, open `http://<your-ip>:3000/server` in your browser.
 - **Linux and Termux:** Re-run the same installation command. Your worlds, settings, and backups are always preserved.
 
 Note: If you share your Wi-Fi network or expose the panel externally, enable login protection in the **Access** tab.
+
+---
+
+## License
+
+MCSOA is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see the [LICENSE](LICENSE) file for details.
+
+Copyright © 2026 **Tomáš Pachomov** (`samanbeer`).

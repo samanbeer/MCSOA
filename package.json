@@ -1,6 +1,7 @@
 {
   "name": "mcsoa",
   "version": "0.1.0",
+  "license": "GPL-3.0",
   "private": true,
   "description": "Cross-Linux & Termux self-hosted Minecraft server manager with an Exaroton-inspired web UI",
   "scripts": {

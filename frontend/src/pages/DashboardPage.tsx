@@ -3,6 +3,7 @@ import {
   Check,
   Cog,
   Copy,
+  Globe,
   Loader2,
   Plug,
   Power,
@@ -313,12 +314,24 @@ export function DashboardPage({
           <Plug size={13} />
           Address
         </div>
-        <div className="ex-info-bar">
+        <div className="ex-info-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
           <span className="ex-info-value">{server.address}</span>
-          <button className="btn-green" onClick={handleCopy}>
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-            {copied ? 'Copied' : 'Copy'}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            {!server.publicDomain && (
+              <button
+                className="btn-green"
+                style={{ background: '#0ea5e9' }}
+                onClick={() => onNavigate('tunnels')}
+              >
+                <Globe size={14} />
+                Get free worldwide tunnel
+              </button>
+            )}
+            <button className="btn-green" onClick={handleCopy}>
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
         </div>
       </div>
 

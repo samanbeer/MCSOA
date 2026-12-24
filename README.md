@@ -22,9 +22,12 @@
 
 ## Overview
 
-MCSOA (Minecraft Server On Anything) is a free, open-source, self-hosted Minecraft server manager with a clean web interface. It lets you host Vanilla, Paper, Fabric, Forge, and modded servers directly on an Android phone, iPhone or iPad, Linux PC, VPS, or Raspberry Pi.
+MCSOA (Minecraft Server On Anything) is a free, open-source, self-hosted Minecraft server manager with a clean web interface. It lets you host Vanilla, Paper, Fabric, Forge, and modded servers directly on an Android phone, iPhone or iPad (Beta), Linux PC, VPS, or Raspberry Pi.
 
-It includes a free built-in global tunnel so friends can join from anywhere without port forwarding, and 1-click Java + Bedrock crossplay. Think of it as a free, self-hosted exaroton running on your own hardware.
+> [!TIP]
+> **Play From Anywhere — Free Built-In Global Tunnel:** MCSOA includes a 100% free universal tunnel out of the box. Your friends can join your server from anywhere in the world with **no router port forwarding, no VPN, and no paid hosting** — works for both **Java Edition** and **Bedrock Crossplay**.
+
+Think of it as a free, self-hosted exaroton running on your own hardware.
 
 <br />
 
@@ -33,7 +36,7 @@ It includes a free built-in global tunnel so friends can join from anywhere with
 | Platform | Install Method | Status | Notes |
 | --- | --- | --- | --- |
 | Android (Non-Root & Root) | Universal APK (`mcsoa-universal.apk`) | Supported (Primary) | Recommended. Automatic setup, background daemon, and OTA updates. |
-| iPhone & iPad (iOS 15+) | AltStore / SideStore (`.ipa`) & TrollStore (`.tipa`) | Beta | Bundled OpenJDK, background keep-alive, JIT support, and OTA updates. |
+| iPhone & iPad (iOS 15+) | AltStore / SideStore (`.ipa`) & TrollStore (`.tipa`) | Beta (Untested) | iPhone variants were not tested properly — please report any issues. |
 | Linux PC / VPS (x64 & ARM64) | Single install command | Supported | Optional auto-start service on boot. |
 | Raspberry Pi (ARM64) | Single install command | Supported | Lightweight footprint, zero Docker required. |
 | Android (CLI) | Termux (`--termux` / `--termux-root`) | Supported (Optional) | Alternative command-line setup for non-rooted and rooted devices. |
@@ -89,7 +92,10 @@ It includes a free built-in global tunnel so friends can join from anywhere with
 
 <br />
 
-### iPhone and iPad (iOS)
+### iPhone and iPad (iOS — Beta)
+
+> [!WARNING]
+> **iPhone variants were not tested properly. If you find any issue or bug, please let me know by opening an issue on [GitHub Issues](https://github.com/samanbeer/MCSOA/issues).**
 
 - **AltStore / SideStore (iOS 15+):** Tap **Add to AltStore** or **Add to SideStore** on the website (or add `/altstore-source.json` in *Sources -> +*) and install MCSOA. Enable JIT via StikDebug (1-tap button inside MCSOA) for full speed.
 - **TrollStore (iOS 14–17.0, Best Performance):** Download `mcsoa-trollstore.tipa` from [GitHub Releases](https://github.com/samanbeer/MCSOA/releases) and open it in TrollStore for native JIT, higher memory limits, and 1-tap in-app updates.

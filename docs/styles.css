@@ -217,7 +217,23 @@ a.btn-copy:hover {
   line-height: 1.62;
   color: var(--ink-muted-dark);
   max-width: 58ch;
-  margin-bottom: 28px;
+  margin-bottom: 18px;
+}
+
+.tunnel-callout {
+  background: rgba(43, 209, 59, 0.14);
+  border: 1px solid rgba(59, 224, 76, 0.45);
+  border-left: 4px solid #3be04c;
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  margin-bottom: 24px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #e6f9e8;
+}
+
+.tunnel-callout strong {
+  color: #5ef06d;
 }
 
 .hero-actions {

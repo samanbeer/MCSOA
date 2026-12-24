@@ -67,6 +67,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusPanel: LinearLayout
     private lateinit var progressBar: ProgressBar
     private lateinit var tvStatus: TextView
+    private lateinit var tvErrorLog: TextView
     private lateinit var tvRootStatus: TextView
     private lateinit var tvPpkHint: TextView
     private lateinit var rgMode: RadioGroup
@@ -122,8 +123,8 @@ class MainActivity : AppCompatActivity() {
             showFirstRunSetup()
         } else {
             ensureBatteryOptimizationExempt()
-            showLoadingOverlay("Connecting to MCSOA daemon...", indeterminate = true)
-            startDaemonService()
+            // Open directly into main menu if already running; otherwise start quietly in background
+            openMainMenuOrStart(config)
         }
     }
 
@@ -139,7 +140,7 @@ class MainActivity : AppCompatActivity() {
 
         val config = AppConfig.load(this)
         if (config.bootstrapped) {
-            queryDaemonStatus()
+            openMainMenuOrStart(config)
             checkForUpdatesIfNeeded()
         }
     }
@@ -167,6 +168,7 @@ class MainActivity : AppCompatActivity() {
         statusPanel = findViewById(R.id.statusPanel)
         progressBar = findViewById(R.id.progressBar)
         tvStatus = findViewById(R.id.tvStatus)
+        tvErrorLog = findViewById(R.id.tvErrorLog)
         tvRootStatus = findViewById(R.id.tvRootStatus)
         tvPpkHint = findViewById(R.id.tvPpkHint)
         rgMode = findViewById(R.id.rgMode)
@@ -181,7 +183,7 @@ class MainActivity : AppCompatActivity() {
         updateBannerAction = findViewById(R.id.updateBannerAction)
 
         btnRetryStart.setOnClickListener {
-            showLoadingOverlay("Starting MCSOA daemon...", indeterminate = true)
+            showLoadingOverlay("Starting MCSOA...", indeterminate = true)
             startDaemonService()
         }
         btnViewLogs.setOnClickListener { showLogsDialog() }
@@ -264,7 +266,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 ensureBatteryOptimizationExempt()
-                showLoadingOverlay("Launching MCSOA daemon...", indeterminate = true)
+                showLoadingOverlay("Starting MCSOA...", indeterminate = true)
                 startDaemonService()
             } catch (e: Exception) {
                 progressBar.isIndeterminate = false
@@ -323,6 +325,35 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun openMainMenuOrStart(config: McsoaConfig) {
+        val localUrl = lastLoadedUrl ?: "http://127.0.0.1:${config.port}/server"
+        scope.launch {
+            val alreadyUp = withContext(Dispatchers.IO) {
+                runCatching {
+                    val conn = java.net.URL("http://127.0.0.1:${config.port}/api/health")
+                        .openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 500
+                    conn.readTimeout = 500
+                    conn.responseCode == 200
+                }.getOrDefault(false)
+            }
+            if (alreadyUp) {
+                // Immediately show main menu and attach background service silently (adopts running instance)
+                overlayContainer.visibility = View.GONE
+                webViewContainer.visibility = View.VISIBLE
+                btnNativeSettings.visibility = View.VISIBLE
+                attachWebViewIfNeeded(localUrl)
+                val intent = Intent(this@MainActivity, McsoaDaemonService::class.java).apply {
+                    action = DaemonContract.ACTION_START
+                }
+                ContextCompat.startForegroundService(this@MainActivity, intent)
+            } else {
+                showLoadingOverlay("Starting MCSOA...", indeterminate = true)
+                startDaemonService()
+            }
+        }
+    }
+
     private fun onDaemonStateChanged(state: DaemonState, message: String, localUrl: String) {
         currentDaemonState = state
         when (state) {
@@ -333,17 +364,18 @@ class MainActivity : AppCompatActivity() {
                 attachWebViewIfNeeded(lastLoadedUrl ?: localUrl)
             }
             DaemonState.STARTING, DaemonState.STOPPING -> {
-                showLoadingOverlay(message.ifBlank { "Starting MCSOA..." }, indeterminate = true)
+                if (webView == null) {
+                    showLoadingOverlay(message.ifBlank { "Starting MCSOA..." }, indeterminate = true)
+                }
             }
             DaemonState.STOPPED -> {
                 destroyWebViewToFreeRam()
-                showLoadingOverlay("MCSOA daemon is stopped.", indeterminate = false)
+                showLoadingOverlay("MCSOA is stopped.", indeterminate = false)
                 btnRetryStart.visibility = View.VISIBLE
             }
             DaemonState.ERROR -> {
                 destroyWebViewToFreeRam()
-                showLoadingOverlay(message.ifBlank { "Daemon error — check logs." }, indeterminate = false)
-                btnRetryStart.visibility = View.VISIBLE
+                showErrorOverlay(message.ifBlank { "Could not start MCSOA." })
             }
         }
     }
@@ -352,9 +384,30 @@ class MainActivity : AppCompatActivity() {
         overlayContainer.visibility = View.VISIBLE
         webViewContainer.visibility = View.GONE
         statusPanel.visibility = View.VISIBLE
+        progressBar.visibility = View.VISIBLE
         progressBar.isIndeterminate = indeterminate
         tvStatus.text = message
+        tvErrorLog.visibility = View.GONE
         btnRetryStart.visibility = View.GONE
+        btnViewLogs.visibility = View.GONE
+    }
+
+    private fun showErrorOverlay(message: String) {
+        overlayContainer.visibility = View.VISIBLE
+        webViewContainer.visibility = View.GONE
+        statusPanel.visibility = View.VISIBLE
+        progressBar.visibility = View.GONE
+        tvStatus.text = "Error: $message"
+        val logFile = AppConfig.daemonLogFile(this)
+        val tail = if (logFile.exists()) {
+            logFile.readLines().takeLast(20).joinToString("\n").ifBlank { "(No log output)" }
+        } else {
+            "(No log output)"
+        }
+        tvErrorLog.text = tail
+        tvErrorLog.visibility = View.VISIBLE
+        btnRetryStart.visibility = View.VISIBLE
+        btnViewLogs.visibility = View.VISIBLE
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -525,7 +578,7 @@ class MainActivity : AppCompatActivity() {
     private fun performCoreOtaUpdate(result: UpdateCheckResult) {
         updateBanner.visibility = View.GONE
         destroyWebViewToFreeRam()
-        showLoadingOverlay("Stopping MCSOA daemon for update...", indeterminate = false)
+        showLoadingOverlay("Preparing MCSOA update...", indeterminate = false)
 
         scope.launch {
             try {
@@ -576,14 +629,14 @@ class MainActivity : AppCompatActivity() {
         val coreVer = AppConfig.readInstalledCoreVersion(this)
         val items = arrayOf(
             "Mode: ${config.mode.label} (Switch)",
-            "Check for Updates (Core: $coreVer • APK: ${BuildConfig.VERSION_NAME})",
+            "Check for Updates (Core: $coreVer • App: ${BuildConfig.VERSION_NAME})",
             "Battery Optimization Exemption",
-            "View Daemon Logs",
-            "Restart Daemon",
-            "Stop Daemon & Exit"
+            "View App Logs",
+            "Restart MCSOA",
+            "Stop & Exit"
         )
         AlertDialog.Builder(this)
-            .setTitle("MCSOA App Settings")
+            .setTitle("MCSOA Settings")
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> toggleExecutionMode()
@@ -615,7 +668,7 @@ class MainActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Switch Execution Mode")
-            .setMessage("Switch to ${nextMode.label}? The daemon will restart.$extraNote")
+            .setMessage("Switch to ${nextMode.label}? MCSOA will restart.$extraNote")
             .setPositiveButton("Switch & Restart") { _, _ ->
                 if (nextMode == ExecutionMode.ROOT_CHROOT) {
                     verifyRootBeforeAction(
@@ -645,7 +698,7 @@ class MainActivity : AppCompatActivity() {
             "(No daemon logs yet)"
         }
         AlertDialog.Builder(this)
-            .setTitle("MCSOA Daemon Logs")
+            .setTitle("MCSOA Logs")
             .setMessage(text)
             .setPositiveButton("Close", null)
             .show()
@@ -689,7 +742,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchDaemonIntent(actionName: String) {
-        showLoadingOverlay("Starting MCSOA daemon...", indeterminate = true)
+        if (webView == null) {
+            showLoadingOverlay("Starting MCSOA...", indeterminate = true)
+        }
         val intent = Intent(this, McsoaDaemonService::class.java).apply {
             action = actionName
         }

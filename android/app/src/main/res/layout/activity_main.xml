@@ -197,9 +197,23 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:gravity="center"
-                    android:text="Initializing..."
+                    android:text="Starting MCSOA..."
                     android:textColor="#E5E7EB"
                     android:textSize="14sp" />
+
+                <!-- Inline error log preview shown only when startup fails -->
+                <TextView
+                    android:id="@+id/tvErrorLog"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="#141619"
+                    android:fontFamily="monospace"
+                    android:maxLines="14"
+                    android:padding="12dp"
+                    android:textColor="#FCA5A5"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -213,7 +227,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:backgroundTint="#1DB954"
-                        android:text="Start Daemon"
+                        android:text="Try Again"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
                         android:visibility="gone" />
@@ -223,9 +237,10 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:backgroundTint="#32363E"
-                        android:text="Daemon Logs"
+                        android:text="Full Log"
                         android:textAllCaps="false"
-                        android:textColor="#FFFFFF" />
+                        android:textColor="#FFFFFF"
+                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
 

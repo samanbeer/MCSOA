@@ -84,7 +84,7 @@ class McsoaDaemonService : Service() {
             }
             DaemonContract.ACTION_START, null -> {
                 if (currentState == DaemonState.STOPPED || currentState == DaemonState.ERROR) {
-                    startForegroundNow("Starting MCSOA daemon...")
+                    startForegroundNow("Starting MCSOA...")
                     scope.launch { startEngine() }
                 } else {
                     broadcastState()
@@ -106,23 +106,34 @@ class McsoaDaemonService : Service() {
         activeMode = config.mode
         activePort = config.port
 
-        updateState(DaemonState.STARTING, "Starting ${activeMode.label}...")
-        appendLog("=== Starting MCSOA (${activeMode.label}) on port $activePort ===")
-        acquireLocks()
-
         val selectedEngine: RuntimeEngine = when (activeMode) {
             ExecutionMode.ROOT_CHROOT -> RootChrootEngine(this, activePort)
             ExecutionMode.PROOT -> ProotEngine(this, activePort)
         }
         engine = selectedEngine
+        acquireLocks()
+
+        // If MCSOA is already running and healthy on this port (e.g. survived an APK update or service restart),
+        // adopt it immediately instead of spawning a duplicate process and hitting EADDRINUSE.
+        val healthUrl = "http://127.0.0.1:$activePort/api/health"
+        if (probeHealth(healthUrl)) {
+            val lanIp = detectLanIp() ?: "127.0.0.1"
+            appendLog("=== Attached to running MCSOA instance on port $activePort ===")
+            updateState(DaemonState.RUNNING, "Online at http://$lanIp:$activePort")
+            updateNotification("${activeMode.label} • http://$lanIp:$activePort")
+            return
+        }
+
+        updateState(DaemonState.STARTING, "Starting MCSOA...")
+        appendLog("=== Starting MCSOA (${activeMode.label}) on port $activePort ===")
 
         selectedEngine.start(
             onLog = { line -> appendLog(line) },
             onExit = { code ->
                 if (currentState != DaemonState.STOPPING && currentState != DaemonState.STOPPED) {
-                    appendLog("[DAEMON] Process exited unexpectedly with code $code")
-                    updateState(DaemonState.ERROR, "Daemon exited (code $code)")
-                    updateNotification("Error: Daemon exited (code $code)")
+                    appendLog("[MCSOA] Process exited unexpectedly with code $code")
+                    updateState(DaemonState.ERROR, "MCSOA stopped unexpectedly (code $code)")
+                    updateNotification("Stopped unexpectedly — tap to view log")
                 }
             }
         )
@@ -130,7 +141,6 @@ class McsoaDaemonService : Service() {
         // Poll /api/health until MCSOA web server responds
         healthJob?.cancel()
         healthJob = scope.launch {
-            val healthUrl = "http://127.0.0.1:$activePort/api/health"
             repeat(60) {
                 if (currentState == DaemonState.STOPPING || currentState == DaemonState.STOPPED) return@launch
                 if (probeHealth(healthUrl)) {
@@ -142,8 +152,8 @@ class McsoaDaemonService : Service() {
                 delay(1000)
             }
             if (currentState == DaemonState.STARTING) {
-                updateState(DaemonState.ERROR, "Timed out waiting for MCSOA on port $activePort")
-                updateNotification("Startup timed out — check logs")
+                updateState(DaemonState.ERROR, "MCSOA took too long to start on port $activePort")
+                updateNotification("Startup timed out — tap to view log")
             }
         }
     }
@@ -315,12 +325,12 @@ class McsoaDaemonService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("MCSOA Server Daemon")
+            .setContentTitle("MCSOA is running")
             .setContentText(contentText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openPending)
-            .addAction(0, "Open Panel", openPending)
+            .addAction(0, "Open", openPending)
             .addAction(0, "Stop", stopPending)
             .build()
     }

@@ -114,7 +114,7 @@ jobs:
           elif [[ "${GITHUB_REF}" == refs/tags/apk-v* ]]; then
             VN="${GITHUB_REF#refs/tags/apk-v}"
           else
-            VN="1.0.${GITHUB_RUN_NUMBER}"
+            VN="0.1.${GITHUB_RUN_NUMBER}-beta"
           fi
 
           echo "version_code=${VC}" >> "$GITHUB_OUTPUT"
@@ -182,11 +182,19 @@ jobs:
           APK_URL="https://github.com/${REPO}/releases/download/${TAG}/mcsoa-universal.apk"
           NOTES="${APK_CHANGELOG:-Universal Android APK release v${VN}.}"
 
+          PRERELEASE_FLAG=""
+          TITLE="MCSOA Android App v${VN}"
+          if [[ "$VN" == 0.* ]] || [[ "$VN" == *-beta* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+            TITLE="MCSOA Android App v${VN} (Beta)"
+          fi
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" mcsoa-universal.apk --clobber
           else
             gh release create "$TAG" mcsoa-universal.apk \
-              --title "MCSOA Android App v${VN}" \
+              $PRERELEASE_FLAG \
+              --title "${TITLE}" \
               --notes "${NOTES}"
           fi
 

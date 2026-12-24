@@ -83,7 +83,7 @@ jobs:
 
           # Preserve existing APK metadata if core-latest already has an update-manifest.json
           APK_VERSION_CODE=1
-          APK_VERSION_NAME="1.0.0"
+          APK_VERSION_NAME="0.1.0-beta"
           APK_URL=""
           APK_SHA256=""
           APK_CHANGELOG="Initial Universal Android APK release."

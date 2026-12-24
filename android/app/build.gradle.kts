@@ -7,7 +7,7 @@ plugins {
 }
 
 val appVersionCode = (System.getenv("APK_VERSION_CODE") ?: "1").toInt()
-val appVersionName = System.getenv("APK_VERSION_NAME") ?: "1.0.0"
+val appVersionName = System.getenv("APK_VERSION_NAME") ?: "0.1.0-beta"
 
 android {
     namespace = "com.mcsoa.app"

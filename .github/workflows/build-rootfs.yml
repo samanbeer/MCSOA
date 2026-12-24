@@ -47,11 +47,13 @@ jobs:
       - name: Publish rootfs-v1 GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          if gh release view rootfs-v1 >/dev/null 2>&1; then
-            gh release upload rootfs-v1 out/debian-rootfs-arm64.tar.gz out/debian-rootfs-x86_64.tar.gz --clobber
+          if gh release view rootfs-v1 --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload rootfs-v1 out/debian-rootfs-arm64.tar.gz out/debian-rootfs-x86_64.tar.gz --repo "$REPO" --clobber
           else
             gh release create rootfs-v1 out/debian-rootfs-arm64.tar.gz out/debian-rootfs-x86_64.tar.gz \
+              --repo "$REPO" \
               --title "MCSOA Debian Rootfs v1" \
               --notes "Minimal Debian Bookworm rootfs archives (arm64 & x86_64) for MCSOA Universal Android APK."
           fi

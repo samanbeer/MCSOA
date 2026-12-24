@@ -1,15 +1,17 @@
 const INSTALL_COMMANDS = {
+  apk: {
+    mode: 'apk',
+    note: 'Primary Android install: one tap sets up Debian, Bun, and MCSOA with an isolated background server daemon.',
+  },
   linux: {
+    mode: 'cmd',
     cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux',
-    note: 'Installs Bun, builds backend + React PWA, and optionally registers a systemd service.',
+    note: 'Installs Bun, builds backend + React web panel, and optionally registers a systemd service.',
   },
   termux: {
+    mode: 'cmd',
     cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux',
-    note: 'Runs on any non-rooted Android phone inside Termux using proot-distro Debian.',
-  },
-  'termux-root': {
-    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root',
-    note: 'Native Debian ARM64 chroot with zero proot overhead, wake-locks, and GPU/temp telemetry.',
+    note: 'Optional CLI install inside Termux (use --termux-root on rooted devices for native chroot speed).',
   },
 };
 
@@ -38,6 +40,8 @@ const TOUR_SCREENS = {
 
 // Hero install switcher
 const qiTabs = document.querySelectorAll('.qi-tab');
+const heroApkPanel = document.getElementById('hero-apk-panel');
+const heroCmdPanel = document.getElementById('hero-cmd-panel');
 const heroCmd = document.getElementById('hero-cmd');
 const heroNote = document.getElementById('hero-cmd-note');
 const heroCopyBtn = document.getElementById('hero-copy-btn');
@@ -54,7 +58,14 @@ qiTabs.forEach((tab) => {
       t.setAttribute('aria-selected', String(isSelected));
     });
 
-    heroCmd.textContent = item.cmd;
+    if (item.mode === 'apk') {
+      if (heroApkPanel) heroApkPanel.hidden = false;
+      if (heroCmdPanel) heroCmdPanel.hidden = true;
+    } else {
+      if (heroApkPanel) heroApkPanel.hidden = true;
+      if (heroCmdPanel) heroCmdPanel.hidden = false;
+      heroCmd.textContent = item.cmd;
+    }
     heroNote.textContent = item.note;
   });
 });

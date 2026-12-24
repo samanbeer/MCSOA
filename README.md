@@ -5,12 +5,12 @@
 # MCSOA — Minecraft Server On Anything
 
 **A free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI.**  
-Run on **any Linux PC, VPS, Raspberry Pi, or Android phone (Termux)** — no Docker required.
+Run on **Android (Universal APK or optional Termux), any Linux PC, VPS, or Raspberry Pi** — no Docker required.
 
 [![Runtime](https://img.shields.io/badge/Runtime-Bun%20%7C%20Node.js%2022-26b832?style=for-the-badge&logo=bun&logoColor=white)](https://bun.sh)
-[![Frontend](https://img.shields.io/badge/UI-React%20%2B%20Vite%20PWA-1c1e21?style=for-the-badge&logo=react&logoColor=61dafb)](https://vitejs.dev)
-[![Platforms](https://img.shields.io/badge/Platforms-Linux%20x64%20%7C%20ARM64%20%7C%20Android-26b832?style=for-the-badge&logo=linux&logoColor=white)](#installation)
-[![Minecraft](https://img.shields.io/badge/Minecraft-Vanilla%20%7C%20Paper%20%7C%20Fabric%20%7C%20Forge-198a22?style=for-the-badge)](https://www.minecraft.net)
+[![Frontend](https://img.shields.io/badge/UI-React%20%2B%20Vite-1c1e21?style=for-the-badge&logo=react&logoColor=61dafb)](https://vitejs.dev)
+[![Platforms](https://img.shields.io/badge/Platforms-Android%20APK%20%7C%20Linux%20x64%20%7C%20ARM64-26b832?style=for-the-badge&logo=android&logoColor=white)](#installation)
+[![Minecraft](https://img.shields.io/badge/Minecraft-Java%20%2B%20Bedrock%20Crossplay-198a22?style=for-the-badge)](https://www.minecraft.net)
 
 </div>
 
@@ -20,7 +20,7 @@ Run on **any Linux PC, VPS, Raspberry Pi, or Android phone (Termux)** — no Doc
 
 **MCSOA** (*Minecraft Server On Anything*) brings the clean, intuitive workflow of **exaroton.com** to your own hardware — whether that's a Linux desktop, a home server, a Raspberry Pi, or an Android phone sitting on your desk.
 
-It runs as a **single lightweight Bun / Node.js process** with built-in WebSockets, automatic Java version management, 1-click Modpack auto-setup, real-time hardware & TPS telemetry, and a mobile-first **PWA** you can install directly onto your phone's home screen.
+It runs as a **single lightweight Bun / Node.js process** with built-in WebSockets, a **free universal tunnel** so friends can join from anywhere in the world without port forwarding, **1-click Java + Bedrock Crossplay**, automatic Java version management, 1-click Modpack auto-setup, real-time hardware & TPS telemetry, and a dedicated **Universal Android APK** (plus optional Termux and Linux installers).
 
 ---
 
@@ -38,7 +38,11 @@ It runs as a **single lightweight Bun / Node.js process** with built-in WebSocke
 
 ## 🚀 Key Features
 
-- 🎨 **Exaroton-Inspired Web UI & Installable PWA**
+- 🌍 **Play From Anywhere — Free Universal Tunnel**
+  - Built-in free relay tunnel gives your server a public address with **zero router port forwarding**, no VPNs, and no paid third-party services. Supports both **Java Edition (TCP)** and **Bedrock Edition (UDP 19132)** so friends anywhere in the world can connect in seconds.
+- 🎮 **1-Click Java & Bedrock Crossplay**
+  - Enable crossplay when creating a server and MCSOA automatically installs and configures **GeyserMC + Floodgate + ViaVersion** — letting Java (PC) and Bedrock (Android, iOS, Xbox, PlayStation, Switch, Windows) players play together seamlessly, both on LAN and over the public tunnel.
+- 🎨 **Exaroton-Inspired Web UI & Mobile-Ready Layout**
   - Clean dark sidebar + elevated light canvas, per-tab URL routing (`/server`, `/console`, `/options`, `/software`, `/content`, `/taskmanager`…), smooth View Transitions, and a dedicated **portrait mobile layout** with slide-out drawer and bottom navigation bar.
 - ⚙️ **Multi-Software & Auto-Setup Modpacks**
   - **Vanilla** (Mojang), **Paper** (PaperMC Fill v3), **Fabric**, and **Forge** (full modern `@unix_args.txt` & legacy JAR support).
@@ -62,11 +66,24 @@ It runs as a **single lightweight Bun / Node.js process** with built-in WebSocke
 
 ## 📥 Installation
 
-Every command below is **interactive** and works both for a **fresh installation** and for **updating an existing MCSOA installation** (your `data/` folder, worlds, and servers are always preserved).
+On Android, the **Universal APK** is the primary, recommended way to install and run MCSOA. Linux / Raspberry Pi and optional Termux CLI installs use a single interactive command that works for both **fresh installs** and **updates** (your `data/` folder, worlds, and servers are always preserved).
 
 ---
 
-### 🐧 1. Linux PC / Server / Raspberry Pi (x64 & ARM64)
+### 📱 1. Android Phone — Universal APK (Primary & Recommended)
+
+The easiest way to run MCSOA on Android is our **single Universal APK** (`arm64-v8a` & `x86_64`), built automatically via GitHub Actions:
+
+1. Download the latest **`mcsoa-universal.apk`** from **[GitHub Releases](https://github.com/samanbeer/MCSOA/releases)**.
+2. Install and open **MCSOA**:
+   - Works out of the box on **Non-Rooted phones** (Debian `proot` by default) and also supports **Rooted phones** (native Debian `chroot` via `libsu` for advanced users).
+   - Downloads and sets up Debian Linux, Bun, and MCSOA automatically in one tap.
+   - Splits UI (`WebView`) and server (`:daemon` ForegroundService) into two isolated processes — closing the app frees all WebView RAM while keeping your Minecraft server alive with `PARTIAL_WAKE_LOCK` and `WIFI_MODE_FULL_LOW_LATENCY`.
+   - Checks for **OTA updates** on every open (updates MCSOA Core without reinstalling the APK, shows *What's New*, and never kicks players mid-game).
+
+---
+
+### 🐧 2. Linux PC / Server / Raspberry Pi (x64 & ARM64)
 
 Run this single command in your terminal:
 
@@ -82,20 +99,9 @@ What it does:
 
 ---
 
-### 📱 2. Android Phone — Universal APK (Recommended — Root & Non-Root)
+### 💻 3. Android Phone via Termux (Optional CLI Method)
 
-The easiest way to run MCSOA on Android is our **single Universal APK** (`arm64-v8a` & `x86_64`), built automatically via GitHub Actions:
-
-1. Download the latest **`mcsoa-universal.apk`** from **[GitHub Releases](https://github.com/samanbeer/MCSOA/releases)**.
-2. Install and open **MCSOA**:
-   - Automatically detects whether your phone is **Rooted** (native Debian `chroot` via `libsu`) or **Non-Rooted** (Debian `proot` — works on any phone).
-   - Downloads and sets up Debian Linux, Bun, and MCSOA automatically in one tap.
-   - Splits UI (`WebView`) and server (`:daemon` ForegroundService) into two isolated processes — closing the app frees all WebView RAM while keeping your Minecraft server alive with `PARTIAL_WAKE_LOCK` and `WIFI_MODE_FULL_LOW_LATENCY`.
-   - Checks for **OTA updates** on every open (updates MCSOA Core without reinstalling the APK, shows *What's New*, and never kicks players mid-game).
-
----
-
-### 💻 3. Android Phone (via Termux — Alternative CLI Method)
+Prefer running from the command line instead of the APK? You can optionally install MCSOA inside **Termux**.
 
 #### Step 1: Install Termux (Required for both Non-Rooted & Rooted)
 
@@ -145,15 +151,8 @@ curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | b
 
 ## 🔄 Updating MCSOA
 
-Simply re-run the same installation command you used originally — `install.sh` automatically detects your existing installation, pulls the latest release from GitHub, rebuilds the app, and keeps all your worlds, configs, and backups intact.
-
----
-
-## 📲 Installing as a Mobile / Desktop App (PWA)
-
-1. Open `http://<host-ip>:3000/server` in Chrome / Edge / Brave.
-2. Tap the **Install** button in the top bar, or open the browser menu (**⋮ → Add to Home screen / Install app**).
-3. MCSOA launches full-screen like a native app with a mobile bottom navigation bar and slide-out drawer.
+- **Android APK:** MCSOA automatically checks for **OTA updates** when you open the app and updates the core without reinstalling the APK.
+- **Linux & Termux:** Simply re-run the same installation command you used originally — `install.sh` automatically detects your existing installation, pulls the latest release from GitHub, rebuilds the app, and keeps all your worlds, configs, and backups intact.
 
 ---
 

@@ -16,14 +16,14 @@
     #inst-wrap {
       position: absolute;
       inset: 0;
-      padding: 108px 180px;
+      padding: 90px 140px;
       display: flex;
       flex-direction: column;
       justify-content: center;
       z-index: 2;
     }
     #inst-header {
-      margin-bottom: 30px;
+      margin-bottom: 34px;
     }
     #inst-h2 {
       font-size: 62px;
@@ -33,16 +33,73 @@
       margin-bottom: 10px;
     }
     #inst-desc {
-      font-size: 28px;
+      font-size: 30px;
       font-weight: 500;
       color: #9ca3af;
     }
+    #inst-cards {
+      display: flex;
+      gap: 32px;
+      align-items: stretch;
+    }
+    #inst-apk {
+      width: 680px;
+      flex-shrink: 0;
+      background: #12171d;
+      border: 2px solid #26b832;
+      border-radius: 20px;
+      padding: 34px 36px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    #inst-apk-badge {
+      display: inline-block;
+      align-self: flex-start;
+      background: #26b832;
+      color: #061208;
+      font-size: 24px;
+      font-weight: 800;
+      padding: 8px 20px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    #inst-apk-title {
+      font-size: 40px;
+      font-weight: 900;
+      color: #ffffff;
+      margin-bottom: 10px;
+      letter-spacing: -0.02em;
+    }
+    #inst-apk-file {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: #4ade80;
+      margin-bottom: 22px;
+    }
+    .inst-apk-item {
+      font-size: 26px;
+      color: #e5e7eb;
+      font-weight: 600;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+    .inst-apk-item span {
+      color: #4ade80;
+      font-weight: 800;
+      margin-right: 10px;
+    }
     #inst-term {
+      flex: 1;
       background: #12151b;
-      border: 1px solid rgba(52, 208, 66, 0.35);
-      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 20px;
       overflow: hidden;
       box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
     }
     #inst-term-bar {
       background: #1a1f28;
@@ -63,14 +120,14 @@
     }
     #inst-term-title {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 20px;
+      font-size: 24px;
       color: #9ca3af;
     }
     #inst-term-body {
-      padding: 30px 34px;
+      padding: 28px 30px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 26px;
-      line-height: 1.65;
+      font-size: 24px;
+      line-height: 1.6;
       color: #e5e7eb;
     }
     .inst-cmd-line {
@@ -81,7 +138,7 @@
     }
     .inst-out {
       color: #d1d5db;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
     .inst-ok {
       color: #34d042;
@@ -90,17 +147,17 @@
     #inst-flags {
       display: flex;
       gap: 16px;
-      margin-top: 26px;
+      margin-top: 28px;
     }
     .inst-flag {
-      background: rgba(25, 29, 36, 0.92);
+      background: rgba(25, 29, 36, 0.94);
       border: 1px solid rgba(255, 255, 255, 0.14);
       color: #e5e7eb;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 22px;
+      font-size: 26px;
       font-weight: 700;
-      padding: 12px 22px;
-      border-radius: 10px;
+      padding: 12px 24px;
+      border-radius: 12px;
     }
     .inst-flag strong {
       color: #4ade80;
@@ -112,32 +169,44 @@
 
     <div id="inst-wrap">
       <div id="inst-header">
-        <h2 id="inst-h2">One Command. Zero Docker.</h2>
-        <div id="inst-desc">Installs Bun, builds the panel, and starts your server host in seconds.</div>
+        <h2 id="inst-h2">One APK on Android. One Command on Linux.</h2>
+        <div id="inst-desc">Zero Docker. Preserves your worlds and updates automatically.</div>
       </div>
 
-      <div id="inst-term">
-        <div id="inst-term-bar">
-          <div class="inst-dots">
-            <span class="inst-dot" style="background: #ef4444"></span>
-            <span class="inst-dot" style="background: #f59e0b"></span>
-            <span class="inst-dot" style="background: #22c55e"></span>
+      <div id="inst-cards">
+        <div id="inst-apk">
+          <div>
+            <div id="inst-apk-badge">PRIMARY ANDROID INSTALL</div>
+            <div id="inst-apk-title">Universal APK</div>
+            <div id="inst-apk-file">mcsoa-universal.apk</div>
+            <div class="inst-apk-item" id="inst-a1"><span>✓</span>Non-Root PRoot &amp; Root Chroot</div>
+            <div class="inst-apk-item" id="inst-a2"><span>✓</span>Isolated background server daemon</div>
+            <div class="inst-apk-item" id="inst-a3"><span>✓</span>Built-in OTA core updates</div>
           </div>
-          <div id="inst-term-title">bash — Linux / Termux</div>
         </div>
-        <div id="inst-term-body">
-          <div class="inst-cmd-line" id="inst-cmd">$ curl -fsSL raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --linux</div>
-          <div class="inst-out" id="inst-l1"><span class="inst-ok">[1/4]</span> Installed Bun 1.5.0 &amp; base tools</div>
-          <div class="inst-out" id="inst-l2"><span class="inst-ok">[2/4]</span> Cloned MCSOA &amp; built backend + React PWA</div>
-          <div class="inst-out" id="inst-l3"><span class="inst-ok">[3/4]</span> Auto-Java runtime manager ready (Temurin 8/17/21/25)</div>
-          <div class="inst-out" id="inst-l4"><span class="inst-ok">[4/4]</span> Web panel live at <strong style="color:#ffffff">http://192.168.0.30:3000/server</strong></div>
+
+        <div id="inst-term">
+          <div id="inst-term-bar">
+            <div class="inst-dots">
+              <span class="inst-dot" style="background: #ef4444"></span>
+              <span class="inst-dot" style="background: #f59e0b"></span>
+              <span class="inst-dot" style="background: #22c55e"></span>
+            </div>
+            <div id="inst-term-title">Linux / Pi · Optional Termux</div>
+          </div>
+          <div id="inst-term-body">
+            <div class="inst-cmd-line" id="inst-cmd">$ curl -fsSL raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux</div>
+            <div class="inst-out" id="inst-l1"><span class="inst-ok">[1/3]</span> Installed Bun &amp; built web panel</div>
+            <div class="inst-out" id="inst-l2"><span class="inst-ok">[2/3]</span> Auto-Java ready (Temurin 8/17/21/25)</div>
+            <div class="inst-out" id="inst-l3"><span class="inst-ok">[3/3]</span> Live at <strong style="color:#ffffff">http://192.168.0.30:3000/server</strong></div>
+          </div>
         </div>
       </div>
 
       <div id="inst-flags">
-        <div class="inst-flag" id="inst-f1"><strong>--linux</strong> PC / VPS / Pi</div>
-        <div class="inst-flag" id="inst-f2"><strong>--termux</strong> Any Android</div>
-        <div class="inst-flag" id="inst-f3"><strong>--termux-root</strong> Native Chroot Speed</div>
+        <div class="inst-flag" id="inst-f1"><strong>APK</strong> Primary Android</div>
+        <div class="inst-flag" id="inst-f2"><strong>--linux</strong> PC / VPS / Pi</div>
+        <div class="inst-flag" id="inst-f3"><strong>--termux</strong> Optional CLI</div>
       </div>
     </div>
   </div>
@@ -175,16 +244,19 @@
       }
 
       const tl = gsap.timeline({ paused: true });
-      tl.fromTo('#inst-header', { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, 0.1)
-        .fromTo('#inst-term', { opacity: 0, y: 40, scale: 0.96 }, { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: 'power3.out' }, 0.3)
-        .fromTo('#inst-cmd', { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power2.out' }, 0.65)
-        .fromTo('#inst-l1', { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 1.2)
-        .fromTo('#inst-l2', { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 1.65)
-        .fromTo('#inst-l3', { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 2.1)
-        .fromTo('#inst-l4', { opacity: 0, x: -18 }, { opacity: 1, x: 0, duration: 0.32, ease: 'power3.out' }, 2.55)
-        .fromTo('#inst-f1', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out' }, 3.0)
-        .fromTo('#inst-f2', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out' }, 3.2)
-        .fromTo('#inst-f3', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out' }, 3.4)
+      tl.fromTo('#inst-header', { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.38, ease: 'power3.out' }, 0.1)
+        .fromTo('#inst-apk', { opacity: 0, x: -34, scale: 0.97 }, { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: 'power3.out' }, 0.3)
+        .fromTo('#inst-term', { opacity: 0, x: 34, scale: 0.97 }, { opacity: 1, x: 0, scale: 1, duration: 0.45, ease: 'power3.out' }, 0.45)
+        .fromTo('#inst-a1', { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 0.85)
+        .fromTo('#inst-a2', { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 1.1)
+        .fromTo('#inst-a3', { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 1.35)
+        .fromTo('#inst-cmd', { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 1.0)
+        .fromTo('#inst-l1', { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.26, ease: 'power3.out' }, 1.45)
+        .fromTo('#inst-l2', { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.26, ease: 'power3.out' }, 1.8)
+        .fromTo('#inst-l3', { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.28, ease: 'power3.out' }, 2.15)
+        .fromTo('#inst-f1', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out' }, 2.7)
+        .fromTo('#inst-f2', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out' }, 2.9)
+        .fromTo('#inst-f3', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power3.out' }, 3.1)
         .to('#inst-wrap', { opacity: 0, y: -24, duration: 0.35, ease: 'power2.in' }, 4.6);
 
       window.addEventListener('hf-seek', (e) => drawGrid(e.detail.time));

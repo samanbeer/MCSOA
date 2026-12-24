@@ -6,7 +6,7 @@
     <title>MCSOA — Minecraft Server On Anything</title>
     <meta
       name="description"
-      content="Free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI. Runs on any Linux PC, VPS, Raspberry Pi, or Android phone (Termux) with zero Docker."
+      content="Free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI, free universal global tunnel, and 1-click Java + Bedrock Crossplay. Install on Android via Universal APK (or optional Termux), Linux PC, VPS, or Raspberry Pi."
     />
     <meta name="theme-color" content="#0c0f13" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
@@ -53,13 +53,15 @@
             <div class="hero-copy">
               <h1>Run Minecraft servers on anything you own.</h1>
               <p class="hero-lead">
-                MCSOA brings the clean Exaroton-style web panel to your own Linux PC,
-                VPS, Raspberry Pi, or Android phone. One lightweight Bun process,
-                automatic Java and modpack setup, zero Docker, zero monthly fees.
+                MCSOA brings the clean Exaroton-style web panel to your Android phone
+                (via Universal APK or optional Termux), Linux PC, VPS, or Raspberry Pi.
+                Includes a free built-in universal tunnel to play from anywhere in the world,
+                1-click Java &amp; Bedrock crossplay, automatic Java and modpack setup — zero
+                Docker, zero monthly fees.
               </p>
 
               <div class="hero-actions">
-                <a class="btn btn-primary" href="#install">Get started in 1 command</a>
+                <a class="btn btn-primary" href="#install">Download APK / Install</a>
                 <a
                   class="btn btn-ghost"
                   href="https://github.com/samanbeer/MCSOA"
@@ -70,22 +72,31 @@
                 </a>
               </div>
 
-              <div class="platform-strip" aria-label="Supported platforms">
-                <span>Linux x64 &amp; ARM64</span>
-                <span>Raspberry Pi</span>
-                <span>Android Termux</span>
-                <span>Installable PWA</span>
+              <div class="platform-strip" aria-label="Supported platforms and highlights">
+                <span>Android Universal APK</span>
+                <span>Free Global Tunnel</span>
+                <span>Java + Bedrock Crossplay</span>
+                <span>Linux, Pi &amp; Termux</span>
               </div>
             </div>
 
             <!-- Interactive Quick Install Box -->
-            <div class="quick-install" aria-label="Quick installation command">
+            <div class="quick-install" aria-label="Quick installation options">
               <div class="qi-tabs" role="tablist">
                 <button
                   type="button"
                   class="qi-tab active"
                   role="tab"
                   aria-selected="true"
+                  data-target="apk"
+                >
+                  Android APK
+                </button>
+                <button
+                  type="button"
+                  class="qi-tab"
+                  role="tab"
+                  aria-selected="false"
                   data-target="linux"
                 >
                   Linux / Pi
@@ -97,20 +108,28 @@
                   aria-selected="false"
                   data-target="termux"
                 >
-                  Android (Termux)
-                </button>
-                <button
-                  type="button"
-                  class="qi-tab"
-                  role="tab"
-                  aria-selected="false"
-                  data-target="termux-root"
-                >
-                  Android (Root)
+                  Termux (Optional)
                 </button>
               </div>
 
-              <div class="qi-body">
+              <div class="qi-body" id="hero-apk-panel">
+                <div class="qi-apk-box">
+                  <div class="qi-apk-meta">
+                    <strong>mcsoa-universal.apk</strong>
+                    <span>arm64-v8a &amp; x86_64 · Non-Root PRoot &amp; Root Chroot · OTA Updates</span>
+                  </div>
+                  <a
+                    class="btn btn-primary"
+                    href="https://github.com/samanbeer/MCSOA/releases"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Download APK
+                  </a>
+                </div>
+              </div>
+
+              <div class="qi-body" id="hero-cmd-panel" hidden>
                 <code id="hero-cmd" class="qi-code">
                   curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux
                 </code>
@@ -119,7 +138,7 @@
                 </button>
               </div>
               <p class="qi-note" id="hero-cmd-note">
-                Installs Bun, builds backend + React PWA, and optionally registers a systemd service.
+                Primary Android install: one tap sets up Debian, Bun, and MCSOA with an isolated background server daemon.
               </p>
             </div>
           </div>
@@ -144,7 +163,7 @@
               </button>
               <button type="button" class="chapter-btn" data-seek="4.5">
                 <span class="chapter-time">0:05</span>
-                <span>1-Command Install</span>
+                <span>APK &amp; CLI Install</span>
               </button>
               <button type="button" class="chapter-btn" data-seek="9.5">
                 <span class="chapter-time">0:10</span>
@@ -160,7 +179,7 @@
               </button>
               <button type="button" class="chapter-btn" data-seek="23.5">
                 <span class="chapter-time">0:24</span>
-                <span>Installable PWA</span>
+                <span>Open Source</span>
               </button>
             </div>
           </div>
@@ -254,6 +273,26 @@
 
           <div class="feature-matrix">
             <article class="feature-block">
+              <h3>Play From Anywhere — Free Universal Tunnel</h3>
+              <p>
+                No router port forwarding, no VPNs, and no paid relays. MCSOA includes a
+                free built-in universal tunnel that gives your server a public address for
+                both Java Edition (TCP) and Bedrock Edition (UDP 19132) so friends anywhere
+                in the world can join in seconds.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>1-Click Java &amp; Bedrock Crossplay</h3>
+              <p>
+                Toggle Bedrock Crossplay on and MCSOA automatically sets up
+                <strong>GeyserMC</strong>, <strong>Floodgate</strong>, and
+                <strong>ViaVersion</strong> — letting Java (PC) and Bedrock (phones,
+                consoles, Windows) players join the same server over LAN or the public tunnel.
+              </p>
+            </article>
+
+            <article class="feature-block">
               <h3>Automatic Java runtime management</h3>
               <p>
                 Detects your installed system Java first. Whenever a Minecraft version
@@ -301,11 +340,12 @@
             </article>
 
             <article class="feature-block">
-              <h3>Mobile-First Installable PWA</h3>
+              <h3>Native Android Universal APK</h3>
               <p>
-                Add MCSOA directly to your phone or desktop home screen. On portrait screens
-                it switches to a native-feeling bottom navigation bar and slide-out drawer
-                so you can restart a server or check TPS in two taps.
+                Install a single <code>mcsoa-universal.apk</code> on any Android phone
+                (Non-Root PRoot by default, plus optional Root Chroot for advanced users).
+                The UI and background <code>:daemon</code> run in isolated processes with
+                wake-locks, low-latency Wi-Fi, and automatic OTA core updates.
               </p>
             </article>
           </div>
@@ -340,17 +380,42 @@
       <section id="install" class="section section-light">
         <div class="container">
           <div class="section-head">
-            <h2>Install on Linux or Android in under a minute</h2>
+            <h2>Install on Android or Linux in under a minute</h2>
             <p>
-              Every installer command works for both fresh installs and updates — your
-              <code>data/</code> directory, worlds, configs, and backups are always preserved.
+              Use the Universal APK for the fastest Android setup, or install via CLI on
+              Linux, Raspberry Pi, and optionally Termux. Updates always preserve your
+              <code>data/</code> directory, worlds, configs, and backups.
             </p>
           </div>
 
           <div class="install-cards">
+            <div class="install-card install-card-featured">
+              <div class="install-card-head">
+                <h3>1. Android Phone — Universal APK (Recommended)</h3>
+                <span class="pill">Primary · Root &amp; Non-Root</span>
+              </div>
+              <p>
+                Download <code>mcsoa-universal.apk</code> (<code>arm64-v8a</code> &amp;
+                <code>x86_64</code>) from GitHub Releases. Works out of the box on
+                non-rooted phones (Debian PRoot) and supports native Debian Chroot on
+                rooted phones, with isolated background daemon and automatic OTA updates.
+              </p>
+              <div class="apk-action-row">
+                <a
+                  class="btn btn-primary"
+                  href="https://github.com/samanbeer/MCSOA/releases"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Download mcsoa-universal.apk
+                </a>
+                <span class="apk-action-hint">One-tap setup · No Termux required</span>
+              </div>
+            </div>
+
             <div class="install-card">
               <div class="install-card-head">
-                <h3>1. Linux PC, VPS, or Raspberry Pi</h3>
+                <h3>2. Linux PC, VPS, or Raspberry Pi</h3>
                 <span class="pill">x64 &amp; ARM64</span>
               </div>
               <p>
@@ -371,45 +436,36 @@
 
             <div class="install-card">
               <div class="install-card-head">
-                <h3>2. Standard Android Phone (No Root)</h3>
-                <span class="pill">Termux + proot-distro</span>
+                <h3>3. Android via Termux (Optional CLI)</h3>
+                <span class="pill">Optional · Non-Root &amp; Root</span>
               </div>
               <p>
-                Install Termux from
+                Prefer the terminal? Install Termux from
                 <a href="https://f-droid.org/en/packages/com.termux/" target="_blank" rel="noopener noreferrer">F-Droid</a>
                 (not Google Play), run <code>pkg update -y &amp;&amp; pkg install -y curl</code>,
-                then run:
+                then choose Non-Root (<code>--termux</code>) or Rooted Chroot (<code>--termux-root</code>):
               </p>
-              <div class="cmd-row">
-                <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux</code>
-                <button
-                  type="button"
-                  class="btn-copy-sm"
-                  data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux"
-                >
-                  Copy
-                </button>
-              </div>
-            </div>
-
-            <div class="install-card">
-              <div class="install-card-head">
-                <h3>3. Rooted Android Phone (Best Speed)</h3>
-                <span class="pill">Native Debian Chroot</span>
-              </div>
-              <p>
-                Runs natively with zero proot overhead, kernel wake-locks, Wi-Fi low-latency
-                mode, and Adreno / Mali GPU + CPU temperature sensors.
-              </p>
-              <div class="cmd-row">
-                <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root</code>
-                <button
-                  type="button"
-                  class="btn-copy-sm"
-                  data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root"
-                >
-                  Copy
-                </button>
+              <div class="cmd-stack">
+                <div class="cmd-row">
+                  <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux</code>
+                  <button
+                    type="button"
+                    class="btn-copy-sm"
+                    data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <div class="cmd-row">
+                  <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root</code>
+                  <button
+                    type="button"
+                    class="btn-copy-sm"
+                    data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root"
+                  >
+                    Copy
+                  </button>
+                </div>
               </div>
             </div>
           </div>

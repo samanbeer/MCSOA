@@ -124,7 +124,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Checking root availability..."
+                    android:text="Choose how MCSOA runs Linux on your device. Non-Root works out of the box on every phone."
                     android:textColor="#9BA1A6"
                     android:textSize="12sp" />
 
@@ -135,17 +135,18 @@
                     android:layout_marginTop="12dp">
 
                     <RadioButton
-                        android:id="@+id/rbRootChroot"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Root Chroot (Native Kernel Speed)"
-                        android:textColor="#FFFFFF" />
-
-                    <RadioButton
                         android:id="@+id/rbProot"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Non-Root PRoot (Works on Any Phone)"
+                        android:checked="true"
+                        android:text="Non-Root PRoot (Default — Works on Any Phone)"
+                        android:textColor="#FFFFFF" />
+
+                    <RadioButton
+                        android:id="@+id/rbRootChroot"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Root Chroot (Advanced users — requires Magisk / KernelSU)"
                         android:textColor="#FFFFFF" />
                 </RadioGroup>
 

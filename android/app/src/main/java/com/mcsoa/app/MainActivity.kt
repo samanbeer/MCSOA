@@ -224,51 +224,103 @@ class MainActivity : AppCompatActivity() {
         setupPanel.visibility = View.VISIBLE
         statusPanel.visibility = View.GONE
 
-        scope.launch {
-            val hasRoot = withContext(Dispatchers.IO) {
-                runCatching { Shell.getShell().isRoot }.getOrDefault(false)
-            }
-            if (hasRoot) {
-                tvRootStatus.text = "Root detected — Root Chroot recommended for native kernel speed."
-                rbRootChroot.isChecked = true
-            } else {
-                tvRootStatus.text = "No root detected — Non-Root PRoot will be used."
-                rbRootChroot.isEnabled = false
-                rbProot.isChecked = true
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    tvPpkHint.visibility = View.VISIBLE
-                }
-            }
+        // Default to Non-Root PRoot (works on every phone); Root Chroot stays selectable for advanced users
+        rbProot.isChecked = true
+        rbRootChroot.isEnabled = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            tvPpkHint.visibility = View.VISIBLE
         }
 
         btnInstallAndStart.setOnClickListener {
             val chosenMode = if (rbRootChroot.isChecked) ExecutionMode.ROOT_CHROOT else ExecutionMode.PROOT
-            setupPanel.visibility = View.GONE
-            showLoadingOverlay("Preparing automatic Debian & MCSOA setup...", indeterminate = false)
-            progressBar.progress = 0
-
-            scope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        RootfsInstaller.installAll(this@MainActivity, chosenMode) { pct, msg ->
-                            runOnUiThread {
-                                progressBar.isIndeterminate = false
-                                progressBar.progress = pct
-                                tvStatus.text = msg
-                            }
-                        }
+            if (chosenMode == ExecutionMode.ROOT_CHROOT) {
+                verifyRootBeforeAction(
+                    onGranted = { beginFirstRunInstall(ExecutionMode.ROOT_CHROOT) },
+                    onFallbackToProot = {
+                        rbProot.isChecked = true
+                        beginFirstRunInstall(ExecutionMode.PROOT)
                     }
-                    ensureBatteryOptimizationExempt()
-                    showLoadingOverlay("Launching MCSOA daemon...", indeterminate = true)
-                    startDaemonService()
-                } catch (e: Exception) {
-                    progressBar.isIndeterminate = false
-                    tvStatus.text = "Setup failed: ${e.message}"
-                    setupPanel.visibility = View.VISIBLE
-                    btnInstallAndStart.text = "Retry Setup"
-                }
+                )
+            } else {
+                beginFirstRunInstall(ExecutionMode.PROOT)
             }
         }
+    }
+
+    private fun beginFirstRunInstall(chosenMode: ExecutionMode) {
+        setupPanel.visibility = View.GONE
+        showLoadingOverlay("Preparing automatic Debian & MCSOA setup...", indeterminate = false)
+        progressBar.progress = 0
+
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    RootfsInstaller.installAll(this@MainActivity, chosenMode) { pct, msg ->
+                        runOnUiThread {
+                            progressBar.isIndeterminate = false
+                            progressBar.progress = pct
+                            tvStatus.text = msg
+                        }
+                    }
+                }
+                ensureBatteryOptimizationExempt()
+                showLoadingOverlay("Launching MCSOA daemon...", indeterminate = true)
+                startDaemonService()
+            } catch (e: Exception) {
+                progressBar.isIndeterminate = false
+                tvStatus.text = "Setup failed: ${e.message}"
+                setupPanel.visibility = View.VISIBLE
+                btnInstallAndStart.text = "Retry Setup"
+            }
+        }
+    }
+
+    private suspend fun requestAndVerifyRoot(): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val freshShell = Shell.Builder.create()
+                .setFlags(Shell.FLAG_MOUNT_MASTER)
+                .setTimeout(10)
+                .build()
+            val granted = freshShell.isRoot
+            runCatching { freshShell.close() }
+            granted
+        }.getOrDefault(false)
+    }
+
+    private fun verifyRootBeforeAction(
+        onGranted: () -> Unit,
+        onFallbackToProot: () -> Unit
+    ) {
+        showLoadingOverlay("Requesting root (su) permission...", indeterminate = true)
+        scope.launch {
+            val granted = requestAndVerifyRoot()
+            if (granted) {
+                onGranted()
+            } else {
+                showRootRequiredDialog(
+                    onRetry = { verifyRootBeforeAction(onGranted, onFallbackToProot) },
+                    onFallbackToProot = onFallbackToProot
+                )
+            }
+        }
+    }
+
+    private fun showRootRequiredDialog(
+        onRetry: () -> Unit,
+        onFallbackToProot: () -> Unit
+    ) {
+        AlertDialog.Builder(this)
+            .setTitle("Root Access Required")
+            .setMessage(
+                "MCSOA could not obtain root (su) permission.\n\n" +
+                    "• KernelSU / APatch: Open your root manager, grant Superuser access to MCSOA, then tap Retry.\n" +
+                    "• Magisk: Tap Grant on the Superuser prompt.\n\n" +
+                    "Or switch to Non-Root PRoot mode (works without root)."
+            )
+            .setCancelable(false)
+            .setPositiveButton("Retry Root Check") { _, _ -> onRetry() }
+            .setNegativeButton("Use Non-Root PRoot") { _, _ -> onFallbackToProot() }
+            .show()
     }
 
     private fun onDaemonStateChanged(state: DaemonState, message: String, localUrl: String) {
@@ -556,12 +608,30 @@ class MainActivity : AppCompatActivity() {
         } else {
             ExecutionMode.ROOT_CHROOT
         }
+        val extraNote = if (nextMode == ExecutionMode.ROOT_CHROOT) {
+            "\n\nAdvanced users only: requires root permission granted in Magisk / KernelSU."
+        } else {
+            ""
+        }
         AlertDialog.Builder(this)
             .setTitle("Switch Execution Mode")
-            .setMessage("Switch to ${nextMode.label}? The daemon will restart.")
+            .setMessage("Switch to ${nextMode.label}? The daemon will restart.$extraNote")
             .setPositiveButton("Switch & Restart") { _, _ ->
-                AppConfig.save(this, config.copy(mode = nextMode))
-                restartDaemonService()
+                if (nextMode == ExecutionMode.ROOT_CHROOT) {
+                    verifyRootBeforeAction(
+                        onGranted = {
+                            AppConfig.save(this, config.copy(mode = ExecutionMode.ROOT_CHROOT))
+                            launchDaemonIntent(DaemonContract.ACTION_RESTART)
+                        },
+                        onFallbackToProot = {
+                            AppConfig.save(this, config.copy(mode = ExecutionMode.PROOT))
+                            queryDaemonStatus()
+                        }
+                    )
+                } else {
+                    AppConfig.save(this, config.copy(mode = ExecutionMode.PROOT))
+                    launchDaemonIntent(DaemonContract.ACTION_RESTART)
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -582,10 +652,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startDaemonService() {
-        val intent = Intent(this, McsoaDaemonService::class.java).apply {
-            action = DaemonContract.ACTION_START
+        val config = AppConfig.load(this)
+        if (config.mode == ExecutionMode.ROOT_CHROOT) {
+            verifyRootBeforeAction(
+                onGranted = { launchDaemonIntent(DaemonContract.ACTION_START) },
+                onFallbackToProot = {
+                    AppConfig.save(this, config.copy(mode = ExecutionMode.PROOT))
+                    launchDaemonIntent(DaemonContract.ACTION_START)
+                }
+            )
+        } else {
+            launchDaemonIntent(DaemonContract.ACTION_START)
         }
-        ContextCompat.startForegroundService(this, intent)
     }
 
     private fun stopDaemonService() {
@@ -596,8 +674,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun restartDaemonService() {
+        val config = AppConfig.load(this)
+        if (config.mode == ExecutionMode.ROOT_CHROOT) {
+            verifyRootBeforeAction(
+                onGranted = { launchDaemonIntent(DaemonContract.ACTION_RESTART) },
+                onFallbackToProot = {
+                    AppConfig.save(this, config.copy(mode = ExecutionMode.PROOT))
+                    launchDaemonIntent(DaemonContract.ACTION_RESTART)
+                }
+            )
+        } else {
+            launchDaemonIntent(DaemonContract.ACTION_RESTART)
+        }
+    }
+
+    private fun launchDaemonIntent(actionName: String) {
+        showLoadingOverlay("Starting MCSOA daemon...", indeterminate = true)
         val intent = Intent(this, McsoaDaemonService::class.java).apply {
-            action = DaemonContract.ACTION_RESTART
+            action = actionName
         }
         ContextCompat.startForegroundService(this, intent)
     }

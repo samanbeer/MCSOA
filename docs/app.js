@@ -1,14 +1,14 @@
 const INSTALL_COMMANDS = {
   linux: {
-    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --linux',
+    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux',
     note: 'Installs Bun, builds backend + React PWA, and optionally registers a systemd service.',
   },
   termux: {
-    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux',
+    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux',
     note: 'Runs on any non-rooted Android phone inside Termux using proot-distro Debian.',
   },
   'termux-root': {
-    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux-root',
+    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root',
     note: 'Native Debian ARM64 chroot with zero proot overhead, wake-locks, and GPU/temp telemetry.',
   },
 };

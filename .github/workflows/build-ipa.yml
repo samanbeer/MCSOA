@@ -51,38 +51,13 @@ jobs:
           cp -R "$FOUND" ios/Frameworks/NodeMobile.xcframework
           ls -la ios/Frameworks/NodeMobile.xcframework
 
-      - name: Fetch iOS ARM64 OpenJDK 21 Runtime (PojavLauncher artifact)
-        uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
-        with:
-          github_token: ${{ github.token }}
-          repo: PojavLauncherTeam/android-openjdk-build-multiarch
-          branch: buildjre17-21
-          name: jre21-ios-aarch64
-          path: /tmp/jre21-ios
-          if_no_artifact_found: warn
-
-      - name: Prepare Bundled iOS OpenJDK Runtime
+      - name: Fetch Bundled iOS ARM64 OpenJDK Runtime (Java 17 & Java 8)
         run: |
           set -euo pipefail
-          mkdir -p ios/Resources/java_runtimes
-          if [ -d /tmp/jre21-ios ] && [ -n "$(ls -A /tmp/jre21-ios 2>/dev/null)" ]; then
-            TAR_FILE=$(find /tmp/jre21-ios -type f \( -name "*.tar.xz" -o -name "*.tar.gz" \) | head -n 1 || true)
-            mkdir -p ios/Resources/java_runtimes/java-21-openjdk
-            if [ -n "$TAR_FILE" ]; then
-              tar -xf "$TAR_FILE" -C ios/Resources/java_runtimes/java-21-openjdk
-            else
-              cp -R /tmp/jre21-ios/* ios/Resources/java_runtimes/java-21-openjdk/
-            fi
-          else
-            echo "Artifact unavailable — falling back to extracting iOS JRE from PojavLauncher_iOS v2.2 IPA..."
-            mkdir -p /tmp/pojav-ipa
-            curl -fsSL "https://github.com/PojavLauncherTeam/PojavLauncher_iOS/releases/download/v2.2/net.kdt.pojavlauncher-2.2-ios.ipa" -o /tmp/pojav-ipa/pojav.ipa
-            unzip -q /tmp/pojav-ipa/pojav.ipa "Payload/PojavLauncher.app/java_runtimes/*" -d /tmp/pojav-ipa/ext || true
-            if [ -d /tmp/pojav-ipa/ext/Payload/PojavLauncher.app/java_runtimes ]; then
-              cp -R /tmp/pojav-ipa/ext/Payload/PojavLauncher.app/java_runtimes/* ios/Resources/java_runtimes/
-            fi
-          fi
+          mkdir -p ios/Resources/java_runtimes /tmp/pojav-ipa
+          curl -fsSL "https://github.com/PojavLauncherTeam/PojavLauncher_iOS/releases/download/v2.2/net.kdt.pojavlauncher-2.2-ios.ipa" -o /tmp/pojav-ipa/pojav.ipa
+          unzip -q /tmp/pojav-ipa/pojav.ipa "Payload/PojavLauncher.app/java_runtimes/*" -d /tmp/pojav-ipa/ext
+          cp -R /tmp/pojav-ipa/ext/Payload/PojavLauncher.app/java_runtimes/* ios/Resources/java_runtimes/
           ls -la ios/Resources/java_runtimes
 
       - name: Determine iOS Version & Build Number
@@ -128,6 +103,13 @@ jobs:
             echo "MCSOA.app build output not found at $APP_PATH"
             exit 1
           fi
+
+          if [ ! -d "$APP_PATH/java_runtimes" ]; then
+            echo "ERROR: java_runtimes folder missing inside MCSOA.app!"
+            exit 1
+          fi
+          echo "Verified bundled Java runtimes inside MCSOA.app:"
+          ls -la "$APP_PATH/java_runtimes"
 
           # 1. Standard unsigned .ipa (AltStore / SideStore)
           rm -rf /tmp/ipa-stage

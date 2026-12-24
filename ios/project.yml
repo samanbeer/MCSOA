@@ -27,8 +27,8 @@ targets:
       - path: MCSOA
         excludes:
           - "**/*.entitlements"
-    resources:
-      - path: Resources
+      - path: Resources/java_runtimes
+        type: folder
         optional: true
         buildPhase: resources
     dependencies:

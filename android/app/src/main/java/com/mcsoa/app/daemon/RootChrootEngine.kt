@@ -51,28 +51,7 @@ class RootChrootEngine(
         }
         Shell.cmd(*optCommands.toTypedArray()).exec()
 
-        onLog("[ROOT] Mounting Debian chroot filesystems at $rootfs...")
-        val mountScript = """
-            set -e
-            ROOTFS="$rootfs"
-            mkdir -p "${'$'}ROOTFS/proc" "${'$'}ROOTFS/sys" "${'$'}ROOTFS/dev" "${'$'}ROOTFS/dev/pts" "${'$'}ROOTFS/tmp" "${'$'}ROOTFS/etc"
-            chmod 1777 "${'$'}ROOTFS/tmp" || true
-            # Self-bind mount ensures Java Files.getFileStore() and GeyserMC work cleanly inside chroot
-            mountpoint -q "${'$'}ROOTFS"         || mount --bind "${'$'}ROOTFS" "${'$'}ROOTFS"
-            mountpoint -q "${'$'}ROOTFS/proc"    || mount -t proc proc "${'$'}ROOTFS/proc"
-            mountpoint -q "${'$'}ROOTFS/sys"     || mount -t sysfs sysfs "${'$'}ROOTFS/sys"
-            mountpoint -q "${'$'}ROOTFS/dev"     || mount --bind /dev "${'$'}ROOTFS/dev"
-            mountpoint -q "${'$'}ROOTFS/dev/pts" || mount --bind /dev/pts "${'$'}ROOTFS/dev/pts"
-            printf "nameserver 1.1.1.1\nnameserver 8.8.8.8\n" > "${'$'}ROOTFS/etc/resolv.conf"
-            chmod +x "${'$'}ROOTFS/opt/mcsoa/start.sh" 2>/dev/null || true
-        """.trimIndent()
-
-        val mountResult = Shell.cmd(mountScript).exec()
-        if (!mountResult.isSuccess) {
-            onLog("[ERROR] Failed to mount chroot: ${mountResult.err.joinToString("\n")}")
-            onExit(1)
-            return
-        }
+        onLog("[ROOT] Launching MCSOA inside isolated native Debian chroot on port $port...")
 
         // Create a dedicated root shell so the long-running chroot doesn't block Shell.getShell()
         val chrootShell = Shell.Builder.create()
@@ -88,18 +67,81 @@ class RootChrootEngine(
             }
         }
 
-        val chrootCmd = """
-            exec chroot "$rootfs" /usr/bin/env -i \
-              HOME=/root \
-              TERM=xterm-256color \
-              PORT=$port \
-              PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-              /bin/bash /opt/mcsoa/start.sh
+        // CRITICAL: Always isolate chroot mounts in a private mount namespace (`unshare -m` +
+        // `mount --make-rslave /`) so bind-mounts NEVER propagate into Android's shared
+        // `/data` / `/data_mirror/data_ce` mount peer groups (which otherwise causes an
+        // exponential mount-table explosion on APK restart/update and freezes Android UI).
+        // When the chroot process exits (even via SIGKILL or app update), the kernel
+        // automatically destroys the private mount namespace with zero leaked mounts.
+        val launchCmd = """
+            set -e
+            ROOTFS="$rootfs"
+            mkdir -p "${'$'}ROOTFS/proc" "${'$'}ROOTFS/sys" "${'$'}ROOTFS/dev" "${'$'}ROOTFS/dev/pts" "${'$'}ROOTFS/tmp" "${'$'}ROOTFS/etc"
+            chmod 1777 "${'$'}ROOTFS/tmp" || true
+            printf "nameserver 1.1.1.1\nnameserver 8.8.8.8\n" > "${'$'}ROOTFS/etc/resolv.conf"
+            chmod +x "${'$'}ROOTFS/opt/mcsoa/start.sh" 2>/dev/null || true
+
+            UNSHARE_BIN=""
+            for cand in /system/bin/unshare /vendor/bin/unshare "${'$'}ROOTFS/usr/bin/unshare"; do
+                if [ -x "${'$'}cand" ]; then
+                    UNSHARE_BIN="${'$'}cand"
+                    break
+                fi
+            done
+            if [ -z "${'$'}UNSHARE_BIN" ] && command -v unshare >/dev/null 2>&1; then
+                UNSHARE_BIN="unshare"
+            fi
+
+            if [ -n "${'$'}UNSHARE_BIN" ]; then
+                exec "${'$'}UNSHARE_BIN" -m /system/bin/sh -c '
+                    set -e
+                    ROOTFS="$1"
+                    PORT="$2"
+                    mount --make-rslave / 2>/dev/null || mount --make-rprivate / 2>/dev/null || true
+                    mount --bind "$ROOTFS" "$ROOTFS"
+                    mount --make-private "$ROOTFS" 2>/dev/null || true
+                    mount -t proc proc "$ROOTFS/proc"
+                    mount -t sysfs sysfs "$ROOTFS/sys"
+                    mount --bind /dev "$ROOTFS/dev"
+                    mount --make-private "$ROOTFS/dev" 2>/dev/null || true
+                    mount --bind /dev/pts "$ROOTFS/dev/pts"
+                    mount --make-private "$ROOTFS/dev/pts" 2>/dev/null || true
+                    exec chroot "$ROOTFS" /usr/bin/env -i \
+                      HOME=/root \
+                      TERM=xterm-256color \
+                      PORT="$PORT" \
+                      PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+                      /bin/bash /opt/mcsoa/start.sh
+                ' -- "${'$'}ROOTFS" "$port"
+            else
+                # Fallback when unshare is unavailable: guard every mount with /proc/mounts
+                # and mark every bind-mount private so it never propagates across /data peers.
+                is_mounted() { grep -Fq " $1 " /proc/mounts 2>/dev/null; }
+                if ! is_mounted "${'$'}ROOTFS"; then
+                    mount --bind "${'$'}ROOTFS" "${'$'}ROOTFS"
+                    mount --make-private "${'$'}ROOTFS" 2>/dev/null || true
+                fi
+                is_mounted "${'$'}ROOTFS/proc"    || mount -t proc proc "${'$'}ROOTFS/proc"
+                is_mounted "${'$'}ROOTFS/sys"     || mount -t sysfs sysfs "${'$'}ROOTFS/sys"
+                if ! is_mounted "${'$'}ROOTFS/dev"; then
+                    mount --bind /dev "${'$'}ROOTFS/dev"
+                    mount --make-private "${'$'}ROOTFS/dev" 2>/dev/null || true
+                fi
+                if ! is_mounted "${'$'}ROOTFS/dev/pts"; then
+                    mount --bind /dev/pts "${'$'}ROOTFS/dev/pts"
+                    mount --make-private "${'$'}ROOTFS/dev/pts" 2>/dev/null || true
+                fi
+                exec chroot "${'$'}ROOTFS" /usr/bin/env -i \
+                  HOME=/root \
+                  TERM=xterm-256color \
+                  PORT=$port \
+                  PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+                  /bin/bash /opt/mcsoa/start.sh
+            fi
         """.trimIndent()
 
-        onLog("[ROOT] Launching MCSOA inside native Debian chroot on port $port...")
         chrootShell.newJob()
-            .add(chrootCmd)
+            .add(launchCmd)
             .to(logCallback, logCallback)
             .submit { result ->
                 running.set(false)
@@ -130,11 +172,13 @@ class RootChrootEngine(
                     kill -KILL "${'$'}pid" 2>/dev/null || true
                 fi
             done
-            # Unmount in reverse order (lazy fallback ensures no busy mount leaks)
+            # Clean up any legacy/fallback global mounts in reverse order
             for mp in "${'$'}ROOTFS/dev/pts" "${'$'}ROOTFS/dev" "${'$'}ROOTFS/sys" "${'$'}ROOTFS/proc" "${'$'}ROOTFS"; do
-                if mountpoint -q "${'$'}mp" 2>/dev/null; then
-                    umount "${'$'}mp" 2>/dev/null || umount -l "${'$'}mp" 2>/dev/null || true
-                fi
+                i=0
+                while grep -Fq " ${'$'}mp " /proc/mounts 2>/dev/null && [ "${'$'}i" -lt 8 ]; do
+                    umount "${'$'}mp" 2>/dev/null || umount -l "${'$'}mp" 2>/dev/null || break
+                    i=${'$'}((i + 1))
+                done
             done
         """.trimIndent()
 

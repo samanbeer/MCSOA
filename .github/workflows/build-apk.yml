@@ -65,27 +65,34 @@ jobs:
 
             PROOT_REL=$(awk '/^Package: proot$/,/^$/ { if ($1 == "Filename:") print $2 }' "$TMP_PROOT/${ANDROID_ABI}/Packages" | head -n 1)
             TALLOC_REL=$(awk '/^Package: libtalloc$/,/^$/ { if ($1 == "Filename:") print $2 }' "$TMP_PROOT/${ANDROID_ABI}/Packages" | head -n 1)
+            SHMEM_REL=$(awk '/^Package: libandroid-shmem$/,/^$/ { if ($1 == "Filename:") print $2 }' "$TMP_PROOT/${ANDROID_ABI}/Packages" | head -n 1)
 
             curl -fsSL "${REPO_BASE}/${PROOT_REL}" -o "$TMP_PROOT/${ANDROID_ABI}/proot.deb"
             curl -fsSL "${REPO_BASE}/${TALLOC_REL}" -o "$TMP_PROOT/${ANDROID_ABI}/talloc.deb"
+            curl -fsSL "${REPO_BASE}/${SHMEM_REL}" -o "$TMP_PROOT/${ANDROID_ABI}/shmem.deb"
 
             dpkg-deb -x "$TMP_PROOT/${ANDROID_ABI}/proot.deb" "$TMP_PROOT/${ANDROID_ABI}/proot_ext"
             dpkg-deb -x "$TMP_PROOT/${ANDROID_ABI}/talloc.deb" "$TMP_PROOT/${ANDROID_ABI}/talloc_ext"
+            dpkg-deb -x "$TMP_PROOT/${ANDROID_ABI}/shmem.deb" "$TMP_PROOT/${ANDROID_ABI}/shmem_ext"
 
             PROOT_BIN=$(find "$TMP_PROOT/${ANDROID_ABI}/proot_ext" -type f -name "proot" | head -n 1)
             LOADER_BIN=$(find "$TMP_PROOT/${ANDROID_ABI}/proot_ext" -type f -name "loader" | head -n 1)
             TALLOC_SO=$(find "$TMP_PROOT/${ANDROID_ABI}/talloc_ext" -type f -name "libtalloc.so.*" | head -n 1)
+            SHMEM_SO=$(find "$TMP_PROOT/${ANDROID_ABI}/shmem_ext" -type f -name "libandroid-shmem.so" | head -n 1)
 
             cp "$PROOT_BIN" "${DEST}/libproot.so"
             cp "$LOADER_BIN" "${DEST}/libproot-loader.so"
             cp "$TALLOC_SO" "${DEST}/libtalloc.so"
+            cp "$SHMEM_SO" "${DEST}/libandroid-shmem.so"
 
-            # Patch SONAME / NEEDED so Android linker resolves libtalloc.so right next to libproot.so
+            # Patch SONAME / NEEDED so Android linker resolves libs right next to libproot.so
             patchelf --set-soname libtalloc.so "${DEST}/libtalloc.so" || true
             patchelf --replace-needed libtalloc.so.2 libtalloc.so "${DEST}/libproot.so" || true
             patchelf --set-rpath '$ORIGIN' "${DEST}/libproot.so" || true
 
-            chmod 755 "${DEST}/libproot.so" "${DEST}/libproot-loader.so" "${DEST}/libtalloc.so"
+            chmod 755 "${DEST}/libproot.so" "${DEST}/libproot-loader.so" "${DEST}/libtalloc.so" "${DEST}/libandroid-shmem.so"
+            echo "DT_NEEDED for ${ANDROID_ABI} libproot.so:"
+            readelf -d "${DEST}/libproot.so" | grep NEEDED || true
             ls -lh "$DEST"
           }
 

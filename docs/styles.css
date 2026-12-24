@@ -120,37 +120,69 @@ code {
   transform: scale(0.97);
 }
 
-.btn-primary {
-  background: var(--emerald);
-  color: #061308;
+.btn:focus-visible,
+.btn-copy-sm:focus-visible,
+.install-tab:focus-visible {
+  outline: 2px solid #051307;
+  outline-offset: 2px;
+}
+
+.hero-stage .btn:focus-visible,
+.site-header .btn:focus-visible {
+  outline-color: #ffffff;
+}
+
+.btn-primary,
+a.btn-primary {
+  background: #2bd13b;
+  color: #041206;
   font-weight: 700;
 }
 
-.btn-primary:hover {
-  background: var(--emerald-bright);
+.btn-primary:hover,
+a.btn-primary:hover {
+  background: #3be04c;
+  color: #041206;
+  transform: translateY(-1px);
+}
+
+.btn-secondary-light,
+a.btn-secondary-light {
+  background: #141921;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.btn-secondary-light:hover,
+a.btn-secondary-light:hover {
+  background: #222a36;
+  color: #ffffff;
   transform: translateY(-1px);
 }
 
 .btn-ghost {
-  background: rgba(255, 255, 255, 0.06);
-  color: #f3f4f6;
-  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .btn-ghost:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.16);
 }
 
-.btn-copy {
-  background: var(--emerald);
-  color: #061308;
+.btn-copy,
+a.btn-copy {
+  background: #2bd13b;
+  color: #041206;
   font-weight: 700;
   padding: 9px 16px;
   flex-shrink: 0;
 }
 
-.btn-copy:hover {
-  background: var(--emerald-bright);
+.btn-copy:hover,
+a.btn-copy:hover {
+  background: #3be04c;
+  color: #041206;
 }
 
 /* Hero Stage */
@@ -623,9 +655,203 @@ code {
   margin-bottom: 14px;
 }
 
-.install-card a {
+.install-card a:not(.btn):not(.btn-copy-sm),
+.install-panel-inner a:not(.btn):not(.btn-copy-sm) {
   color: var(--emerald-deep);
   font-weight: 600;
+}
+
+/* Interactive Installation & Setup Wizard */
+.install-wizard {
+  background: var(--card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
+}
+
+.install-tablist {
+  display: flex;
+  overflow-x: auto;
+  background: #f2f6f3;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.install-tab {
+  position: relative;
+  flex: 1 0 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 18px 22px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink-muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.install-tab:hover {
+  background: rgba(23, 130, 34, 0.06);
+  color: var(--ink);
+}
+
+.install-tab[aria-selected='true'] {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.install-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--emerald-deep);
+}
+
+.install-tab-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.install-tab-sub {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.beta-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: #fef3c7;
+  color: #78350f;
+  border: 1px solid #f59e0b;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.beta-callout {
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  border-left: 4px solid #d97706;
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  font-size: 14px;
+  color: #78350f;
+}
+
+/* Keep padding/background on inner wrapper so hidden="until-found" leaves zero empty strip */
+.install-panel-inner {
+  padding: 28px 30px;
+}
+
+.panel-intro {
+  font-size: 15px;
+  color: var(--ink-muted);
+  margin-bottom: 20px;
+}
+
+.setup-steps {
+  list-style: none;
+  counter-reset: setup-step;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.setup-steps > li {
+  counter-increment: setup-step;
+  position: relative;
+  padding-left: 42px;
+}
+
+.setup-steps > li::before {
+  content: counter(setup-step);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #157a20;
+  color: #ffffff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.setup-steps > li > strong {
+  display: block;
+  font-size: 16px;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.setup-steps > li > p {
+  font-size: 14.5px;
+  color: var(--ink-muted);
+  margin-bottom: 10px;
+}
+
+.install-panel-inner code {
+  background: #e6efe9;
+  color: #12581a;
+  font-size: 0.9em;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.install-panel-inner .cmd-row code {
+  background: transparent;
+  color: #86efac;
+  padding: 0;
+}
+
+.optional-details {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  background: #f7faf8;
+  padding: 12px 16px;
+}
+
+.optional-details summary {
+  cursor: pointer;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.optional-details-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.optional-details-body p {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+@media (forced-colors: active) {
+  .install-tab[aria-selected='true']::after {
+    border-block-end-color: Highlight;
+  }
 }
 
 .install-card-featured {
@@ -705,9 +931,10 @@ code {
   word-break: break-all;
 }
 
-.btn-copy-sm {
-  background: var(--emerald);
-  color: #061308;
+.btn-copy-sm,
+a.btn-copy-sm {
+  background: #2bd13b;
+  color: #041206;
   border: none;
   border-radius: 6px;
   padding: 7px 14px;
@@ -715,10 +942,13 @@ code {
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
+  text-decoration: none;
 }
 
-.btn-copy-sm:hover {
-  background: var(--emerald-bright);
+.btn-copy-sm:hover,
+a.btn-copy-sm:hover {
+  background: #3be04c;
+  color: #041206;
 }
 
 /* Footer */

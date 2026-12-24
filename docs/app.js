@@ -155,3 +155,55 @@ if (btnAltStore) {
 if (btnSideStore) {
   btnSideStore.href = `sidestore://source?url=${encodeURIComponent(altstoreSourceUrl)}`;
 }
+
+// Interactive Installation & Setup Wizard (accessible tabs + hidden="until-found" + beforematch)
+const installWizard = document.getElementById('install-wizard');
+if (installWizard) {
+  const installTabs = Array.from(installWizard.querySelectorAll('.install-tab'));
+  const installPanels = Array.from(installWizard.querySelectorAll('.install-tabpanel'));
+
+  function selectInstallTab(tab, moveFocus = false) {
+    const targetId = tab.dataset.panel;
+    installTabs.forEach((t) => {
+      const active = t === tab;
+      t.setAttribute('aria-selected', String(active));
+      t.tabIndex = active ? 0 : -1;
+    });
+    installPanels.forEach((panel) => {
+      if (panel.id === targetId) {
+        panel.removeAttribute('hidden');
+      } else {
+        panel.setAttribute('hidden', 'until-found');
+      }
+    });
+    tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (moveFocus) tab.focus();
+  }
+
+  installTabs.forEach((tab, idx) => {
+    tab.addEventListener('click', () => selectInstallTab(tab, false));
+    tab.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        selectInstallTab(installTabs[(idx + 1) % installTabs.length], true);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        selectInstallTab(installTabs[(idx - 1 + installTabs.length) % installTabs.length], true);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        selectInstallTab(installTabs[0], true);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        selectInstallTab(installTabs[installTabs.length - 1], true);
+      }
+    });
+  });
+
+  // Sync tab selection when browser Find-in-Page matches text inside a hidden panel
+  installPanels.forEach((panel) => {
+    panel.addEventListener('beforematch', () => {
+      const matchingTab = installTabs.find((t) => t.dataset.panel === panel.id);
+      if (matchingTab) selectInstallTab(matchingTab, false);
+    });
+  });
+}

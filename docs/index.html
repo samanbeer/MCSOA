@@ -6,8 +6,17 @@
     <title>MCSOA — Minecraft Server On Anything</title>
     <meta
       name="description"
-      content="Free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI, free universal global tunnel, and 1-click Java + Bedrock Crossplay. Runs on Android, iPhone/iPad (iOS), Linux PC, VPS, and Raspberry Pi."
+      content="Free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI, free universal global tunnel, and 1-click Java + Bedrock Crossplay. Runs on Android, iPhone/iPad (Beta), Linux PC, VPS, and Raspberry Pi."
     />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:title" content="MCSOA — Minecraft Server On Anything" />
+    <meta
+      property="og:description"
+      content="Host Minecraft Java & Bedrock servers for free on Android, Linux, Raspberry Pi, or iPhone/iPad (Beta) with a built-in global tunnel."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="screenshots/dashboard.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#0c0f13" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="apple-touch-icon" href="icon-192.png" />
@@ -54,14 +63,14 @@
               <h1>Run Minecraft servers on anything you own.</h1>
               <p class="hero-lead">
                 MCSOA brings the clean Exaroton-style web panel to your Android phone,
-                iPhone/iPad, Linux PC, VPS, or Raspberry Pi. Includes a free built-in
+                iPhone/iPad (Beta), Linux PC, VPS, or Raspberry Pi. Includes a free built-in
                 universal tunnel to play from anywhere in the world, 1-click Java &amp;
                 Bedrock crossplay, automatic Java and modpack setup — zero Docker, zero
                 monthly fees.
               </p>
 
               <div class="hero-actions">
-                <a class="btn btn-primary" href="#install">Download APK / Install</a>
+                <a class="btn btn-primary" href="#install">Install &amp; Setup Guide</a>
                 <a
                   class="btn btn-ghost"
                   href="https://github.com/samanbeer/MCSOA"
@@ -74,7 +83,7 @@
 
               <div class="platform-strip" aria-label="Supported platforms and highlights">
                 <span>Android APK</span>
-                <span>iPhone &amp; iPad (iOS)</span>
+                <span>iPhone &amp; iPad (Beta)</span>
                 <span>Free Global Tunnel</span>
                 <span>Java + Bedrock Crossplay</span>
                 <span>Linux &amp; Raspberry Pi</span>
@@ -377,141 +386,281 @@
         </div>
       </section>
 
-      <!-- INSTALLATION GUIDE -->
+      <!-- INTERACTIVE INSTALLATION & SETUP WIZARD -->
       <section id="install" class="section section-light">
         <div class="container">
           <div class="section-head">
-            <h2>Install on Android or Linux in under a minute</h2>
+            <h2>Choose where to install MCSOA</h2>
             <p>
-              Use the Universal APK for the fastest Android setup, or install via CLI on
-              Linux, Raspberry Pi, and optionally Termux. Updates always preserve your
-              <code>data/</code> directory, worlds, configs, and backups.
+              Pick your device below for a concise, step-by-step installation and first-time
+              setup guide. Updates always preserve your worlds, settings, and backups.
             </p>
           </div>
 
-          <div class="install-cards">
-            <div class="install-card install-card-featured">
-              <div class="install-card-head">
-                <h3>1. Android Phone — Universal APK (Recommended)</h3>
-                <span class="pill">Primary · Root &amp; Non-Root</span>
-              </div>
-              <p>
-                Download <code>mcsoa-universal.apk</code> (<code>arm64-v8a</code> &amp;
-                <code>x86_64</code>) from GitHub Releases. Works out of the box on
-                non-rooted phones (Debian PRoot) and supports native Debian Chroot on
-                rooted phones, with isolated background daemon and automatic OTA updates.
-              </p>
-              <div class="apk-action-row">
-                <a
-                  class="btn btn-primary"
-                  href="https://github.com/samanbeer/MCSOA/releases"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Download mcsoa-universal.apk
-                </a>
-                <span class="apk-action-hint">One-tap setup · No Termux required</span>
-              </div>
+          <div class="install-wizard" id="install-wizard">
+            <div class="install-tablist" role="tablist" aria-label="Choose installation platform">
+              <button
+                type="button"
+                class="install-tab"
+                id="tab-android"
+                role="tab"
+                aria-selected="true"
+                tabindex="0"
+                data-panel="panel-android"
+              >
+                <span class="install-tab-title">Android</span>
+                <span class="install-tab-sub">Universal APK &amp; Optional Termux</span>
+              </button>
+
+              <button
+                type="button"
+                class="install-tab"
+                id="tab-linux"
+                role="tab"
+                aria-selected="false"
+                tabindex="-1"
+                data-panel="panel-linux"
+              >
+                <span class="install-tab-title">Linux</span>
+                <span class="install-tab-sub">PC, VPS, Home Server &amp; Raspberry Pi</span>
+              </button>
+
+              <button
+                type="button"
+                class="install-tab"
+                id="tab-ios"
+                role="tab"
+                aria-selected="false"
+                tabindex="-1"
+                data-panel="panel-ios"
+              >
+                <span class="install-tab-title">
+                  iPhone &amp; iPad <span class="beta-badge">Beta</span>
+                </span>
+                <span class="install-tab-sub">AltStore, SideStore &amp; TrollStore</span>
+              </button>
             </div>
 
-            <div class="install-card">
-              <div class="install-card-head">
-                <h3>2. iPhone &amp; iPad — AltStore, SideStore &amp; TrollStore (Beta)</h3>
-                <span class="pill">iOS 15+ · .ipa &amp; .tipa</span>
-              </div>
-              <p>
-                Host Minecraft servers right on your iPhone or iPad with bundled OpenJDK,
-                background keep-alive, and automatic OTA core updates (no re-signing needed
-                for new Minecraft versions or UI updates).
-              </p>
-              <div class="ios-steps">
-                <div class="ios-step-box">
-                  <strong>AltStore / SideStore (Any iPhone, iOS 15+)</strong>
-                  <ol>
-                    <li>Tap <strong>Add to AltStore</strong> or <strong>Add to SideStore</strong> below on your iPhone (or add <code>/altstore-source.json</code> in <em>Sources → +</em>).</li>
-                    <li>Install <strong>MCSOA</strong> from the source — future app updates appear automatically in the <em>Updates</em> tab.</li>
-                    <li>Optional: enable JIT via <strong>StikDebug</strong> (1-tap button inside MCSOA) for full server speed.</li>
-                  </ol>
+            <!-- ANDROID PANEL -->
+            <div
+              class="install-tabpanel"
+              id="panel-android"
+              role="tabpanel"
+              aria-labelledby="tab-android"
+            >
+              <div class="install-panel-inner">
+                <div class="install-card-head">
+                  <h3>Android Phone — Universal APK (Recommended)</h3>
+                  <span class="pill">Non-Root &amp; Root · OTA Updates</span>
                 </div>
-                <div class="ios-step-box">
-                  <strong>TrollStore (Best Performance, iOS 14–17.0)</strong>
-                  <ol>
-                    <li>Download <code>mcsoa-trollstore.tipa</code> from GitHub Releases.</li>
-                    <li>Tap <em>Share → TrollStore</em> to install permanently with native JIT and higher RAM limits (no 7-day refresh).</li>
-                    <li>Future updates install in one tap right inside MCSOA via <strong>Update in TrollStore</strong>.</li>
-                  </ol>
+                <p class="panel-intro">
+                  Works on any modern Android phone without root (uses PRoot by default, or
+                  optional Root Chroot for maximum speed). Runs in the background even when
+                  you close the app.
+                </p>
+
+                <ol class="setup-steps">
+                  <li>
+                    <strong>Download and install the APK</strong>
+                    <p>
+                      Download <code>mcsoa-universal.apk</code> from GitHub Releases and
+                      install it on your phone (enable <em>Install unknown apps</em> if
+                      Android asks).
+                    </p>
+                    <div class="apk-action-row">
+                      <a
+                        class="btn btn-primary"
+                        href="https://github.com/samanbeer/MCSOA/releases"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Download mcsoa-universal.apk
+                      </a>
+                    </div>
+                  </li>
+                  <li>
+                    <strong>Open MCSOA for 1-tap automatic setup</strong>
+                    <p>
+                      Launch the app and wait ~1 minute while it downloads Debian Linux,
+                      Bun, and MCSOA Core automatically. Allow notification &amp; battery
+                      permissions so Android keeps your server awake.
+                    </p>
+                  </li>
+                  <li>
+                    <strong>Create your first server</strong>
+                    <p>
+                      Tap <strong>Create Server</strong>, pick Vanilla, Paper, Fabric, Forge,
+                      or a Modpack, and toggle <strong>Bedrock Crossplay</strong> on if
+                      friends play on phones or consoles.
+                    </p>
+                  </li>
+                  <li>
+                    <strong>Start &amp; share worldwide</strong>
+                    <p>
+                      Press <strong>Start</strong>, enable the <strong>Free Universal
+                      Tunnel</strong> on the Dashboard (no router port forwarding needed),
+                      and send the public address to your friends.
+                    </p>
+                  </li>
+                </ol>
+
+                <details class="optional-details">
+                  <summary>Optional: Install via Termux CLI instead of APK</summary>
+                  <div class="optional-details-body">
+                    <p>
+                      Install Termux from
+                      <a href="https://f-droid.org/en/packages/com.termux/" target="_blank" rel="noopener noreferrer">F-Droid</a>
+                      (not Google Play), run <code>pkg update -y &amp;&amp; pkg install -y curl</code>,
+                      then run either Non-Root (<code>--termux</code>) or Rooted Chroot
+                      (<code>--termux-root</code>):
+                    </p>
+                    <div class="cmd-stack">
+                      <div class="cmd-row">
+                        <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux</code>
+                        <button
+                          type="button"
+                          class="btn-copy-sm"
+                          data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux"
+                        >
+                          Copy
+                        </button>
+                      </div>
+                      <div class="cmd-row">
+                        <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root</code>
+                        <button
+                          type="button"
+                          class="btn-copy-sm"
+                          data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root"
+                        >
+                          Copy
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <!-- LINUX PANEL -->
+            <div
+              class="install-tabpanel"
+              id="panel-linux"
+              role="tabpanel"
+              aria-labelledby="tab-linux"
+              hidden="until-found"
+            >
+              <div class="install-panel-inner">
+                <div class="install-card-head">
+                  <h3>Linux — PC, VPS, Home Server &amp; Raspberry Pi</h3>
+                  <span class="pill">x64 &amp; ARM64 · Zero Docker</span>
                 </div>
-              </div>
-              <div class="apk-action-row">
-                <a class="btn btn-primary" id="btn-altstore" href="#install">
-                  Add to AltStore
-                </a>
-                <a class="btn btn-copy" id="btn-sidestore" href="#install">
-                  Add to SideStore
-                </a>
-                <a
-                  class="btn btn-copy-sm"
-                  href="https://github.com/samanbeer/MCSOA/releases"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Download .tipa / .ipa
-                </a>
+                <p class="panel-intro">
+                  Works on Ubuntu, Debian, Arch, Fedora, Raspberry Pi OS, and any Linux VPS
+                  in a single interactive command.
+                </p>
+
+                <ol class="setup-steps">
+                  <li>
+                    <strong>Run the 1-command installer</strong>
+                    <p>Open a terminal (or SSH into your VPS / Raspberry Pi) and run:</p>
+                    <div class="cmd-row">
+                      <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux</code>
+                      <button
+                        type="button"
+                        class="btn-copy-sm"
+                        data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </li>
+                  <li>
+                    <strong>Optional: Enable auto-start on boot</strong>
+                    <p>
+                      When prompted by the installer, choose <strong>Yes</strong> to create
+                      a <code>systemd</code> service (<code>mcsoa.service</code>) so MCSOA
+                      restarts automatically after reboots.
+                    </p>
+                  </li>
+                  <li>
+                    <strong>Open the web panel</strong>
+                    <p>
+                      Visit <code>http://&lt;your-server-ip&gt;:3000/server</code> from any
+                      browser on your network. If exposing externally, open the
+                      <strong>Access</strong> tab and enable login protection.
+                    </p>
+                  </li>
+                  <li>
+                    <strong>Create a server &amp; enable the Free Global Tunnel</strong>
+                    <p>
+                      Create your server, allocate RAM in <strong>Options</strong> (and
+                      click <strong>Optimize Chunk Loading</strong>), then enable the
+                      built-in tunnel or Java + Bedrock crossplay so friends can join
+                      immediately.
+                    </p>
+                  </li>
+                </ol>
               </div>
             </div>
 
-            <div class="install-card">
-              <div class="install-card-head">
-                <h3>3. Linux PC, VPS, or Raspberry Pi</h3>
-                <span class="pill">x64 &amp; ARM64</span>
-              </div>
-              <p>
-                Installs base tools and Bun, builds MCSOA, and optionally sets up a
-                <code>systemd</code> service so the panel starts on boot.
-              </p>
-              <div class="cmd-row">
-                <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux</code>
-                <button
-                  type="button"
-                  class="btn-copy-sm"
-                  data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux"
-                >
-                  Copy
-                </button>
-              </div>
-            </div>
+            <!-- IOS BETA PANEL -->
+            <div
+              class="install-tabpanel"
+              id="panel-ios"
+              role="tabpanel"
+              aria-labelledby="tab-ios"
+              hidden="until-found"
+            >
+              <div class="install-panel-inner">
+                <div class="install-card-head">
+                  <h3>
+                    iPhone &amp; iPad <span class="beta-badge">Beta</span>
+                  </h3>
+                  <span class="pill">iOS 15+ · AltStore, SideStore &amp; TrollStore</span>
+                </div>
 
-            <div class="install-card">
-              <div class="install-card-head">
-                <h3>4. Android via Termux (Optional CLI)</h3>
-                <span class="pill">Optional · Non-Root &amp; Root</span>
-              </div>
-              <p>
-                Prefer the terminal? Install Termux from
-                <a href="https://f-droid.org/en/packages/com.termux/" target="_blank" rel="noopener noreferrer">F-Droid</a>
-                (not Google Play), run <code>pkg update -y &amp;&amp; pkg install -y curl</code>,
-                then choose Non-Root (<code>--termux</code>) or Rooted Chroot (<code>--termux-root</code>):
-              </p>
-              <div class="cmd-stack">
-                <div class="cmd-row">
-                  <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux</code>
-                  <button
-                    type="button"
-                    class="btn-copy-sm"
-                    data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux"
+                <div class="beta-callout">
+                  <strong>iOS Beta Notice:</strong> iPhone &amp; iPad support is currently in
+                  active Beta. Core updates (new Minecraft versions, modpack fixes, UI)
+                  install automatically OTA inside the app without re-signing.
+                </div>
+
+                <div class="ios-steps">
+                  <div class="ios-step-box">
+                    <strong>Option A — AltStore / SideStore (Any iPhone, iOS 15+)</strong>
+                    <ol>
+                      <li>Tap <strong>Add to AltStore</strong> or <strong>Add to SideStore</strong> below on your iPhone (or add <code>/altstore-source.json</code> in <em>Sources → +</em>).</li>
+                      <li>Install <strong>MCSOA</strong> from the source. Future app updates appear automatically in the <em>Updates</em> tab.</li>
+                      <li>Open MCSOA and wait for the automatic first-run Core download.</li>
+                      <li>Tap the top-right sliders icon → <strong>Enable JIT via StikDebug</strong> (optional, recommended for full speed) and enable <strong>Background Keep-Alive</strong>.</li>
+                    </ol>
+                  </div>
+                  <div class="ios-step-box">
+                    <strong>Option B — TrollStore (Best Speed, iOS 14–17.0)</strong>
+                    <ol>
+                      <li>Download <code>mcsoa-trollstore.tipa</code> from GitHub Releases.</li>
+                      <li>Tap <em>Share → TrollStore</em> to install permanently with native JIT and higher RAM limits (4–6 GB, no 7-day refresh).</li>
+                      <li>Open MCSOA — Core setup finishes automatically in ~1 minute.</li>
+                      <li>Future app updates install in one tap from inside MCSOA via <strong>Update in TrollStore</strong>.</li>
+                    </ol>
+                  </div>
+                </div>
+
+                <div class="apk-action-row">
+                  <a class="btn btn-primary" id="btn-altstore" href="#install">
+                    Add to AltStore
+                  </a>
+                  <a class="btn btn-primary" id="btn-sidestore" href="#install">
+                    Add to SideStore
+                  </a>
+                  <a
+                    class="btn btn-secondary-light"
+                    href="https://github.com/samanbeer/MCSOA/releases"
+                    target="_blank"
+                    rel="noopener noreferrer"
                   >
-                    Copy
-                  </button>
-                </div>
-                <div class="cmd-row">
-                  <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root</code>
-                  <button
-                    type="button"
-                    class="btn-copy-sm"
-                    data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root"
-                  >
-                    Copy
-                  </button>
+                    Download .tipa / .ipa (Beta)
+                  </a>
                 </div>
               </div>
             </div>

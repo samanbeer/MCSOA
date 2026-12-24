@@ -156,6 +156,37 @@ if (btnSideStore) {
   btnSideStore.href = `sidestore://source?url=${encodeURIComponent(altstoreSourceUrl)}`;
 }
 
+// Keep direct download buttons pointed at the latest GitHub Release assets (.ipa / .tipa)
+(async function hydrateLatestGitHubDownloads() {
+  const tipaBtn = document.getElementById('btn-download-tipa');
+  const ipaBtn = document.getElementById('btn-download-ipa');
+  if (!tipaBtn && !ipaBtn) return;
+
+  try {
+    const res = await fetch(
+      'https://api.github.com/repos/samanbeer/MCSOA/releases?per_page=15'
+    );
+    if (!res.ok) return;
+    const releases = await res.json();
+
+    let latestTipa = null;
+    let latestIpa = null;
+    for (const rel of releases) {
+      for (const asset of rel.assets || []) {
+        const name = (asset.name || '').toLowerCase();
+        if (!latestTipa && name.endsWith('.tipa')) latestTipa = asset.browser_download_url;
+        if (!latestIpa && name.endsWith('.ipa')) latestIpa = asset.browser_download_url;
+      }
+      if (latestTipa && latestIpa) break;
+    }
+
+    if (tipaBtn && latestTipa) tipaBtn.href = latestTipa;
+    if (ipaBtn && latestIpa) ipaBtn.href = latestIpa;
+  } catch {
+    // Keep static latest GitHub fallback URLs
+  }
+})();
+
 // Interactive Installation & Setup Wizard (accessible tabs + hidden="until-found" + beforematch)
 const installWizard = document.getElementById('install-wizard');
 if (installWizard) {

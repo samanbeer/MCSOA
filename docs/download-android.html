@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Downloading MCSOA for Android — Install Guide</title>
+    <meta
+      name="description"
+      content="Download the latest MCSOA Universal APK directly from GitHub and learn how to bypass the Google Play Protect 'Unsafe app blocked' warning for open-source APKs."
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#0c0f13" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="index.html" aria-label="MCSOA Home">
+          <img src="icon.svg" width="32" height="32" alt="" />
+          <span>MCSOA</span>
+        </a>
+
+        <nav class="site-nav" aria-label="Primary navigation">
+          <a href="index.html#demo">Demo</a>
+          <a href="index.html#features">Features</a>
+          <a href="index.html#install">Install</a>
+          <a
+            href="https://github.com/samanbeer/MCSOA"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </nav>
+
+        <a class="btn btn-ghost" href="index.html">Back to Home</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="download-hero">
+        <div class="container download-container">
+          <span class="pill download-pill" id="apk-version-pill">Latest Release · GitHub</span>
+          <h1>Your Android APK download is starting…</h1>
+          <p class="download-lead">
+            Downloading <code>mcsoa-universal.apk</code> directly from GitHub Releases.
+            If the download did not start automatically, click the button below:
+          </p>
+
+          <div class="download-actions">
+            <a
+              id="direct-apk-link"
+              class="btn btn-primary"
+              href="https://github.com/samanbeer/MCSOA/releases/download/apk-v0.1.7-beta/mcsoa-universal.apk"
+              download="mcsoa-universal.apk"
+            >
+              Download mcsoa-universal.apk
+            </a>
+            <a
+              class="btn btn-ghost"
+              href="https://github.com/samanbeer/MCSOA/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View all GitHub Releases
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-light">
+        <div class="container download-container">
+          <article class="protect-card">
+            <h2>Why does Google Play Protect say “Unsafe app blocked”?</h2>
+            <p>
+              Because MCSOA is a <strong>100% free, open-source app</strong> distributed
+              directly from GitHub instead of the Google Play Store, Google Play Protect
+              does not recognize the app's developer signature yet and shows a generic
+              warning by default.
+            </p>
+            <p>
+              Every APK is built automatically in public from this repository via GitHub
+              Actions — you can inspect 100% of the source code on
+              <a
+                href="https://github.com/samanbeer/MCSOA"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub
+              </a>
+              at any time.
+            </p>
+
+            <ol class="setup-steps protect-steps">
+              <li>
+                <strong>Open the downloaded <code>mcsoa-universal.apk</code></strong>
+                <p>Tap the file in your browser downloads or Files app to start installation.</p>
+              </li>
+              <li>
+                <strong>Tap “More details” → “Install anyway”</strong>
+                <p>
+                  When Google Play Protect displays the <em>Unsafe app blocked</em> dialog,
+                  expand <strong>More details</strong> and tap <strong>Install anyway</strong>
+                  as shown below:
+                </p>
+              </li>
+            </ol>
+
+            <figure class="protect-figure">
+              <img
+                src="screenshots/install_anyway_android_img.png"
+                alt="Google Play Protect dialog showing More details and Install anyway button on Android"
+              />
+              <figcaption>
+                Tap <strong>More details</strong> and then <strong>Install anyway</strong> to finish installing MCSOA.
+              </figcaption>
+            </figure>
+
+            <div class="protect-footer">
+              <span>Download still didn't start?</span>
+              <a
+                id="direct-apk-link-bottom"
+                class="btn btn-primary"
+                href="https://github.com/samanbeer/MCSOA/releases/download/apk-v0.1.7-beta/mcsoa-universal.apk"
+                download="mcsoa-universal.apk"
+              >
+                Click here to download mcsoa-universal.apk
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <img src="icon.svg" width="26" height="26" alt="" />
+          <span>MCSOA — Minecraft Server On Anything</span>
+        </div>
+        <div class="footer-links">
+          <a href="index.html">Home</a>
+          <a href="https://github.com/samanbeer/MCSOA" target="_blank" rel="noopener noreferrer">
+            GitHub Repository
+          </a>
+          <a href="https://github.com/samanbeer/MCSOA/issues" target="_blank" rel="noopener noreferrer">
+            Report an Issue
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (async function () {
+        const FALLBACK_APK =
+          'https://github.com/samanbeer/MCSOA/releases/download/apk-v0.1.7-beta/mcsoa-universal.apk';
+        const topLink = document.getElementById('direct-apk-link');
+        const bottomLink = document.getElementById('direct-apk-link-bottom');
+        const pill = document.getElementById('apk-version-pill');
+
+        let apkUrl = FALLBACK_APK;
+        let apkTag = 'apk-v0.1.7-beta';
+
+        try {
+          const res = await fetch(
+            'https://api.github.com/repos/samanbeer/MCSOA/releases?per_page=15'
+          );
+          if (res.ok) {
+            const releases = await res.json();
+            for (const rel of releases) {
+              const asset = (rel.assets || []).find(
+                (a) => a.name && a.name.toLowerCase().endsWith('.apk')
+              );
+              if (asset && asset.browser_download_url) {
+                apkUrl = asset.browser_download_url;
+                apkTag = rel.tag_name || apkTag;
+                break;
+              }
+            }
+          }
+        } catch {
+          // Use fallback direct GitHub URL
+        }
+
+        if (topLink) topLink.href = apkUrl;
+        if (bottomLink) bottomLink.href = apkUrl;
+        if (pill) pill.textContent = `Latest Android APK · ${apkTag}`;
+
+        // Trigger direct download automatically
+        setTimeout(() => {
+          const a = document.createElement('a');
+          a.href = apkUrl;
+          a.download = 'mcsoa-universal.apk';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }, 400);
+      })();
+    </script>
+  </body>
+</html>

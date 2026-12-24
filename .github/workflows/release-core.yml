@@ -1,0 +1,147 @@
+name: Release MCSOA Core OTA Bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      changelog:
+        description: "What's New notes shown in Android app"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "start.sh"
+      - ".github/workflows/release-core.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  release-core:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build Backend & Frontend
+        run: |
+          set -euo pipefail
+          npm --prefix backend ci || npm --prefix backend install
+          npm --prefix backend run build
+          npm --prefix frontend ci || npm --prefix frontend install
+          npm --prefix frontend run build
+
+      - name: Package mcsoa-core.tar.gz (preserving data/ on device)
+        id: pkg
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${GITHUB_SHA::7}"
+          CORE_VERSION="$(date -u +%Y.%m.%d)-${SHORT_SHA}"
+          echo "core_version=${CORE_VERSION}" >> "$GITHUB_OUTPUT"
+
+          mkdir -p staging/backend staging/frontend
+          cp -r backend/dist staging/backend/dist
+          cp backend/package.json staging/backend/package.json
+          [ -f backend/package-lock.json ] && cp backend/package-lock.json staging/backend/package-lock.json
+          npm --prefix staging/backend install --omit=dev
+
+          cp -r frontend/dist staging/frontend/dist
+          cp start.sh staging/start.sh
+          chmod +x staging/start.sh
+
+          cat > staging/version.json <<EOF
+          {
+            "coreVersion": "${CORE_VERSION}",
+            "commit": "${GITHUB_SHA}",
+            "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+
+          tar -czf mcsoa-core.tar.gz -C staging .
+          SHA256=$(sha256sum mcsoa-core.tar.gz | awk '{print $1}')
+          echo "core_sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          ls -lh mcsoa-core.tar.gz
+
+      - name: Generate update-manifest.json & Publish core-latest Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_CHANGELOG: ${{ github.event.inputs.changelog }}
+        run: |
+          set -euo pipefail
+          CORE_VERSION="${{ steps.pkg.outputs.core_version }}"
+          CORE_SHA256="${{ steps.pkg.outputs.core_sha256 }}"
+          REPO="${{ github.repository }}"
+
+          # Preserve existing APK metadata if core-latest already has an update-manifest.json
+          APK_VERSION_CODE=1
+          APK_VERSION_NAME="1.0.0"
+          APK_URL=""
+          APK_SHA256=""
+          APK_CHANGELOG="Initial Universal Android APK release."
+
+          if gh release download core-latest -p update-manifest.json -O prev-manifest.json 2>/dev/null; then
+            APK_VERSION_CODE=$(jq -r '.apkVersionCode // 1' prev-manifest.json)
+            APK_VERSION_NAME=$(jq -r '.apkVersionName // "1.0.0"' prev-manifest.json)
+            APK_URL=$(jq -r '.apkUrl // ""' prev-manifest.json)
+            APK_SHA256=$(jq -r '.apkSha256 // ""' prev-manifest.json)
+            APK_CHANGELOG=$(jq -r '.apkChangelog // "Native Android shell optimizations."' prev-manifest.json)
+          fi
+
+          if [ -n "$INPUT_CHANGELOG" ]; then
+            CORE_CHANGELOG="$INPUT_CHANGELOG"
+          else
+            CORE_CHANGELOG=$(git log -n 5 --pretty=format:"• %s" | head -c 800)
+          fi
+
+          jq -n \
+            --arg coreVersion "$CORE_VERSION" \
+            --arg coreUrl "https://github.com/${REPO}/releases/download/core-latest/mcsoa-core.tar.gz" \
+            --arg coreSha256 "$CORE_SHA256" \
+            --arg coreChangelog "$CORE_CHANGELOG" \
+            --argjson apkVersionCode "$APK_VERSION_CODE" \
+            --arg apkVersionName "$APK_VERSION_NAME" \
+            --arg apkUrl "$APK_URL" \
+            --arg apkSha256 "$APK_SHA256" \
+            --arg apkChangelog "$APK_CHANGELOG" \
+            --arg rootfsArm64 "https://github.com/${REPO}/releases/download/rootfs-v1/debian-rootfs-arm64.tar.gz" \
+            --arg rootfsX64 "https://github.com/${REPO}/releases/download/rootfs-v1/debian-rootfs-x86_64.tar.gz" \
+            --arg bunArm64 "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip" \
+            --arg bunX64 "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64.zip" \
+            '{
+              coreVersion: $coreVersion,
+              coreUrl: $coreUrl,
+              coreSha256: $coreSha256,
+              coreChangelog: $coreChangelog,
+              apkVersionCode: $apkVersionCode,
+              apkVersionName: $apkVersionName,
+              apkUrl: $apkUrl,
+              apkSha256: $apkSha256,
+              apkChangelog: $apkChangelog,
+              rootfsUrls: {
+                "arm64-v8a": $rootfsArm64,
+                "x86_64": $rootfsX64
+              },
+              bunUrls: {
+                "arm64-v8a": $bunArm64,
+                "x86_64": $bunX64
+              }
+            }' > update-manifest.json
+
+          cat update-manifest.json
+
+          if gh release view core-latest >/dev/null 2>&1; then
+            gh release upload core-latest mcsoa-core.tar.gz update-manifest.json --clobber
+          else
+            gh release create core-latest mcsoa-core.tar.gz update-manifest.json \
+              --title "MCSOA Core (Latest OTA)" \
+              --notes "Rolling OTA bundle for MCSOA Android App (no APK reinstall required)."
+          fi

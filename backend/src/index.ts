@@ -35,9 +35,32 @@ const app = new Hono();
 app.use('/api/*', cors());
 app.use('/api/*', authMiddleware);
 
-app.get('/api/health', (c) =>
-  c.json({ ok: true, runtime: getRuntimeLabel(), uptime: process.uptime() })
-);
+function readCoreVersion(): string {
+  try {
+    const versionFile = path.join(PROJECT_ROOT, 'version.json');
+    if (fs.existsSync(versionFile)) {
+      const parsed = JSON.parse(fs.readFileSync(versionFile, 'utf8'));
+      if (parsed?.coreVersion) return String(parsed.coreVersion);
+    }
+  } catch {
+    // ignore
+  }
+  return 'dev';
+}
+
+app.get('/api/health', (c) => {
+  const servers = serverManager.listServerViews();
+  const runningServers = servers.filter(
+    (s) => s.status === 'online' || s.status === 'starting' || s.status === 'stopping'
+  ).length;
+  return c.json({
+    ok: true,
+    version: readCoreVersion(),
+    runtime: getRuntimeLabel(),
+    uptime: process.uptime(),
+    runningServers,
+  });
+});
 app.route('/api/auth', accessRoutes);
 app.route('/api/system', systemRoutes);
 app.route('/api/software', softwareRoutes);

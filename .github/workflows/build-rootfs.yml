@@ -1,0 +1,57 @@
+name: Build Debian Rootfs Assets
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-rootfs.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-rootfs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up QEMU for multi-arch Docker
+        uses: docker/setup-qemu-action@v3
+
+      - name: Build minimal Debian bookworm rootfs (arm64 & x86_64)
+        run: |
+          set -euo pipefail
+          mkdir -p out
+
+          for pair in "linux/arm64:arm64" "linux/amd64:x86_64"; do
+            PLATFORM="${pair%%:*}"
+            ARCH="${pair##*:}"
+            echo "=== Building Debian rootfs for $PLATFORM ($ARCH) ==="
+
+            cat > Dockerfile.rootfs <<'EOF'
+          FROM debian:bookworm-slim
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN apt-get update -qq && \
+              apt-get install -y -qq --no-install-recommends \
+                bash ca-certificates curl unzip tar gzip xz-utils procps iproute2 libstdc++6 zlib1g libgcc-s1 && \
+              apt-get clean && \
+              rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+          EOF
+
+            docker build --platform "$PLATFORM" -t "mcsoa-rootfs:$ARCH" -f Dockerfile.rootfs .
+            CID=$(docker create --platform "$PLATFORM" "mcsoa-rootfs:$ARCH" /bin/bash)
+            docker export "$CID" | gzip -9 > "out/debian-rootfs-${ARCH}.tar.gz"
+            docker rm "$CID" >/dev/null
+            ls -lh "out/debian-rootfs-${ARCH}.tar.gz"
+          done
+
+      - name: Publish rootfs-v1 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view rootfs-v1 >/dev/null 2>&1; then
+            gh release upload rootfs-v1 out/debian-rootfs-arm64.tar.gz out/debian-rootfs-x86_64.tar.gz --clobber
+          else
+            gh release create rootfs-v1 out/debian-rootfs-arm64.tar.gz out/debian-rootfs-x86_64.tar.gz \
+              --title "MCSOA Debian Rootfs v1" \
+              --notes "Minimal Debian Bookworm rootfs archives (arm64 & x86_64) for MCSOA Universal Android APK."
+          fi

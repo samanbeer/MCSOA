@@ -4,6 +4,12 @@ backend/dist/
 frontend/dist/
 data/
 video/.hyperframes/
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/app/src/main/jniLibs/
+*.apk
 *.log
 .DS_Store
 Thumbs.db

@@ -82,7 +82,20 @@ What it does:
 
 ---
 
-### 📱 2. Android Phone (via Termux)
+### 📱 2. Android Phone — Universal APK (Recommended — Root & Non-Root)
+
+The easiest way to run MCSOA on Android is our **single Universal APK** (`arm64-v8a` & `x86_64`), built automatically via GitHub Actions:
+
+1. Download the latest **`mcsoa-universal.apk`** from **[GitHub Releases](https://github.com/samanbeer/MCSOA/releases)**.
+2. Install and open **MCSOA**:
+   - Automatically detects whether your phone is **Rooted** (native Debian `chroot` via `libsu`) or **Non-Rooted** (Debian `proot` — works on any phone).
+   - Downloads and sets up Debian Linux, Bun, and MCSOA automatically in one tap.
+   - Splits UI (`WebView`) and server (`:daemon` ForegroundService) into two isolated processes — closing the app frees all WebView RAM while keeping your Minecraft server alive with `PARTIAL_WAKE_LOCK` and `WIFI_MODE_FULL_LOW_LATENCY`.
+   - Checks for **OTA updates** on every open (updates MCSOA Core without reinstalling the APK, shows *What's New*, and never kicks players mid-game).
+
+---
+
+### 💻 3. Android Phone (via Termux — Alternative CLI Method)
 
 #### Step 1: Install Termux (Required for both Non-Rooted & Rooted)
 

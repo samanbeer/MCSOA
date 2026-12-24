@@ -71,7 +71,7 @@ Every command below is **interactive** and works both for a **fresh installation
 Run this single command in your terminal:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --linux
+curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux
 ```
 
 What it does:
@@ -105,7 +105,7 @@ Works on **any** Android phone without root using `proot-distro` (Debian contain
 Run this single command inside Termux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux
+curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux
 ```
 
 - ▶️ **Start MCSOA anytime:** `~/start-mcsoa.sh`
@@ -121,7 +121,7 @@ Runs natively inside a **Debian ARM64 chroot** with full hardware speed (no `pro
 Run this single command inside Termux:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash -s -- --termux-root
+curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root
 ```
 
 - ▶️ **Start MCSOA anytime:** `~/start-mcsoa.sh`

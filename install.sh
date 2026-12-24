@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${MCSOA_REPO:-https://github.com/samanbeer/mc_anything.git}"
+REPO_URL="${MCSOA_REPO:-https://github.com/samanbeer/MCSOA.git}"
 MODE=""
 
 for arg in "$@"; do
@@ -11,7 +11,7 @@ for arg in "$@"; do
     --termux-root) MODE="termux-root" ;;
     --help|-h)
       echo "MCSOA (Minecraft Server On Anything) Interactive Installer & Updater"
-      echo "Usage: curl -fsSL https://raw.githubusercontent.com/samanbeer/mc_anything/main/install.sh | bash [-s -- --linux|--termux|--termux-root]"
+      echo "Usage: curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash [-s -- --linux|--termux|--termux-root]"
       exit 0
       ;;
   esac

@@ -21,7 +21,7 @@ export const contentRoutes = new Hono();
 
 const MODRINTH_API = 'https://api.modrinth.com/v2';
 const CURSEFORGE_API = 'https://api.curseforge.com/v1';
-const USER_AGENT = 'mc_anything/0.3.0 (https://github.com/samanbeer/mc_anything)';
+const USER_AGENT = 'MCSOA/0.4.0 (https://github.com/samanbeer/MCSOA)';
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 
 interface AppSettings {

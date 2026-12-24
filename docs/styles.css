@@ -880,7 +880,7 @@ a.btn-copy:hover {
   padding: 14px 16px;
 }
 
-.ios-step-box strong {
+.ios-step-box > strong {
   display: block;
   font-size: 14px;
   color: var(--ink);

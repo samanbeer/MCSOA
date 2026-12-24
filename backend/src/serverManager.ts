@@ -528,20 +528,46 @@ class ServerManager {
         try {
           let raw = fs.readFileSync(geyserCfg, 'utf-8');
           let changed = false;
-          if (/^\s*transport:\s*(?:nethernet|raknet)\b/m.test(raw)) {
-            raw = raw.replace(/^(\s*transport:\s*)(?:nethernet|raknet)\b/m, '$1both');
+
+          // Use NetherNet on port 19132 (TCP signaling + UDP WebRTC on same port)
+          if (/^\s*transport:\s*(?:raknet|both)\b/m.test(raw)) {
+            raw = raw.replace(/^(\s*transport:\s*)(?:raknet|both)\b/m, '$1nethernet');
             changed = true;
           }
-          if (/^\s*webrtc-port:\s*0\b/m.test(raw)) {
-            raw = raw.replace(/^(\s*webrtc-port:\s*)0\b/m, '$119133');
+          if (/^\s*webrtc-port:\s*\d+/m.test(raw) && !/^\s*webrtc-port:\s*0\b/m.test(raw)) {
+            raw = raw.replace(/^(\s*webrtc-port:\s*)\d+/m, '$10');
             changed = true;
           }
+          // Use hybrid signaling (builtin for LAN + NXS for internet over UDP 19132)
+          if (/^\s*mode:\s*builtin\b/m.test(raw)) {
+            raw = raw.replace(/^(\s*mode:\s*)builtin\b/m, '$1hybrid');
+            changed = true;
+          }
+          // Enable Floodgate auth so Bedrock players do not need a Java account
+          if (/^\s*auth-type:\s*online\b/m.test(raw)) {
+            raw = raw.replace(/^(\s*auth-type:\s*)online\b/m, '$1floodgate');
+            changed = true;
+          }
+          // Advertise public tunnel domain for WebRTC ICE candidates when tunnel is active
+          const tunnel = relayClient.getRuntime(id);
+          if (tunnel.status === 'connected' && tunnel.publicDomain) {
+            const bPort = tunnel.bedrockPort ?? 19132;
+            const advLine = `    advertise-addresses: ["${tunnel.publicDomain}:${bPort}"]`;
+            if (/^\s*advertise-addresses:.*$/m.test(raw)) {
+              const nextRaw = raw.replace(/^\s*advertise-addresses:.*$/m, advLine);
+              if (nextRaw !== raw) {
+                raw = nextRaw;
+                changed = true;
+              }
+            }
+          }
+
           if (changed) {
             fs.writeFileSync(geyserCfg, raw, 'utf-8');
             this.appendConsole(
               id,
               'system',
-              'Patched GeyserMC config.yml: transport=both (RakNet UDP 19132 + WebRTC 19133).'
+              'Updated GeyserMC config.yml (NetherNet TCP+UDP 19132, Floodgate auth, advertise-addresses).'
             );
           }
         } catch {

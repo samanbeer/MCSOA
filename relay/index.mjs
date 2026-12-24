@@ -11,14 +11,16 @@ const BASE_DOMAIN = (process.env.RELAY_DOMAIN ?? 'mcsoa.party').toLowerCase();
 
 // Binary framing protocol between MCSOA Relay <-> MCSOA Client:
 // [1 byte type][4 bytes UInt32BE connId][payload...]
-// 0x01 = TCP OPEN  (Relay -> Client)
+// 0x01 = TCP OPEN  (Relay -> Client, Java port)
 // 0x02 = TCP DATA  (Bidirectional)
 // 0x03 = TCP CLOSE (Bidirectional)
-// 0x05 = UDP DGRAM (Bidirectional, connId = udpSessionId)
+// 0x05 = UDP DGRAM (Bidirectional, connId = udpSessionId, Bedrock 19132)
+// 0x06 = BEDROCK TCP OPEN (Relay -> Client, Bedrock NetherNet signaling 19132)
 const FRAME_OPEN = 0x01;
 const FRAME_DATA = 0x02;
 const FRAME_CLOSE = 0x03;
 const FRAME_UDP = 0x05;
+const FRAME_BEDROCK_TCP_OPEN = 0x06;
 
 function encodeFrame(type, connId, payload) {
   const payloadBuf = payload ? Buffer.from(payload) : Buffer.alloc(0);
@@ -168,8 +170,41 @@ function bindBedrockUdp(entry) {
         usedBedrockPorts.add(port);
         entry.bedrockPort = port;
         entry.udpSocket = sock;
-        entry.udpPeerToId = new Map(); // "ip:port" -> { id, address, port, lastSeen }
-        entry.udpIdToPeer = new Map(); // id -> { id, address, port, lastSeen }
+        entry.udpPeerToId = new Map();
+        entry.udpIdToPeer = new Map();
+
+        // Also bind TCP on the same Bedrock port for NetherNet built-in signaling!
+        const bTcp = net.createServer((clientSock) => {
+          clientSock.setNoDelay(true);
+          if (entry.ws.readyState !== entry.ws.OPEN) {
+            clientSock.destroy();
+            return;
+          }
+          const connId = nextConnId++;
+          if (nextConnId > 0x7fffffff) nextConnId = 1;
+          entry.conns.set(connId, clientSock);
+          entry.ws.send(encodeFrame(FRAME_BEDROCK_TCP_OPEN, connId));
+
+          clientSock.on('data', (data) => {
+            if (entry.ws.readyState === entry.ws.OPEN) {
+              entry.ws.send(encodeFrame(FRAME_DATA, connId, data));
+            } else {
+              clientSock.destroy();
+            }
+          });
+          const closeConn = () => {
+            if (entry.conns.delete(connId)) {
+              if (entry.ws.readyState === entry.ws.OPEN) {
+                entry.ws.send(encodeFrame(FRAME_CLOSE, connId));
+              }
+            }
+          };
+          clientSock.on('close', closeConn);
+          clientSock.on('error', closeConn);
+        });
+        bTcp.on('error', () => {});
+        bTcp.listen(port, '0.0.0.0');
+        entry.bedrockTcpServer = bTcp;
 
         sock.on('message', (msg, rinfo) => {
           if (entry.ws.readyState !== entry.ws.OPEN) return;
@@ -188,7 +223,7 @@ function bindBedrockUdp(entry) {
         });
 
         console.log(
-          `[relay] Bedrock UDP bound on 0.0.0.0:${port} for ${entry.subdomain}.${BASE_DOMAIN}`
+          `[relay] Bedrock UDP+TCP bound on 0.0.0.0:${port} for ${entry.subdomain}.${BASE_DOMAIN}`
         );
         resolve(port);
       });
@@ -256,6 +291,11 @@ wss.on('connection', async (ws, req) => {
       try {
         existing.udpSocket.close();
       } catch {}
+      if (existing.bedrockTcpServer) {
+        try {
+          existing.bedrockTcpServer.close();
+        } catch {}
+      }
       if (existing.bedrockPort) usedBedrockPorts.delete(existing.bedrockPort);
     }
   }
@@ -345,6 +385,12 @@ wss.on('connection', async (ws, req) => {
         entry.udpSocket.close();
       } catch {}
       entry.udpSocket = null;
+    }
+    if (entry.bedrockTcpServer) {
+      try {
+        entry.bedrockTcpServer.close();
+      } catch {}
+      entry.bedrockTcpServer = null;
     }
     if (entry.bedrockPort) {
       usedBedrockPorts.delete(entry.bedrockPort);

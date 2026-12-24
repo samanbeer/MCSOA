@@ -57,6 +57,11 @@ Remove-Item $tmpTar -Force
 adb shell 'su -c "
 tar -xzf /data/local/tmp/mc_deploy.tar.gz -C /data/local/tmp/debian/opt/mc_anything && rm -f /data/local/tmp/mc_deploy.tar.gz
 DEBIAN=/data/local/tmp/debian
+mountpoint -q \$DEBIAN || mount --bind \$DEBIAN \$DEBIAN
+mountpoint -q \$DEBIAN/proc || mount -t proc proc \$DEBIAN/proc
+mountpoint -q \$DEBIAN/sys || mount -t sysfs sysfs \$DEBIAN/sys
+mountpoint -q \$DEBIAN/dev || mount --bind /dev \$DEBIAN/dev
+mountpoint -q \$DEBIAN/dev/pts || mount --bind /dev/pts \$DEBIAN/dev/pts
 chroot \$DEBIAN /usr/bin/env -i HOME=/root PORT=3000 PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /bin/bash -c \"
   pkill -9 -x bun 2>/dev/null || true
   sleep 1

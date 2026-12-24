@@ -282,6 +282,7 @@ su -c "echo mcsoa > /sys/power/wake_lock" 2>/dev/null || true
 su -c "settings put global wifi_sleep_policy 2" >/dev/null 2>&1 || true
 su -c "cmd wifi force-low-latency-mode enabled" >/dev/null 2>&1 || true
 su -c "
+  mountpoint -q \$DEBIAN || mount --bind \$DEBIAN \$DEBIAN
   mountpoint -q \$DEBIAN/proc || mount -t proc proc \$DEBIAN/proc
   mountpoint -q \$DEBIAN/sys  || mount -t sysfs sysfs \$DEBIAN/sys
   mountpoint -q \$DEBIAN/dev  || mount --bind /dev \$DEBIAN/dev

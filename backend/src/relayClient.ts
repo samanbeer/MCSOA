@@ -13,6 +13,7 @@ const FRAME_OPEN = 0x01;
 const FRAME_DATA = 0x02;
 const FRAME_CLOSE = 0x03;
 const FRAME_UDP = 0x05;
+const FRAME_BEDROCK_TCP_OPEN = 0x06;
 
 function encodeFrame(type: number, connId: number, payload?: Buffer): Buffer {
   const len = payload ? payload.length : 0;
@@ -211,9 +212,10 @@ class RelayClientManager {
         return;
       }
 
-      if (type === FRAME_OPEN) {
+      if (type === FRAME_OPEN || type === FRAME_BEDROCK_TCP_OPEN) {
         const fresh = store.get(entry.serverId);
-        const targetPort = fresh?.port ?? 25565;
+        const targetPort =
+          type === FRAME_BEDROCK_TCP_OPEN ? 19132 : fresh?.port ?? 25565;
         const sock = net.connect(targetPort, '127.0.0.1');
         sock.setNoDelay(true);
         entry.conns.set(connId, sock);

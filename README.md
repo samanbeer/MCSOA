@@ -4,11 +4,12 @@
 
 # MCSOA — Minecraft Server On Anything
 
-**Host your own Minecraft servers for free — on an Android phone, Linux PC, or Raspberry Pi.**  
+**Host your own Minecraft servers for free — on an Android phone, iPhone/iPad, Linux PC, or Raspberry Pi.**  
 Clean Exaroton-style panel, free global tunnel, and 1-click Java + Bedrock crossplay.
 
 [![Download APK](https://img.shields.io/badge/Android-Download%20APK-26b832?style=for-the-badge&logo=android&logoColor=white)](https://github.com/samanbeer/MCSOA/releases)
-[![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20Linux%20%7C%20Raspberry%20Pi-1c1e21?style=for-the-badge)](#installation)
+[![Download iOS](https://img.shields.io/badge/iPhone%20%2F%20iPad-AltStore%20%7C%20TrollStore-1c1e21?style=for-the-badge&logo=apple&logoColor=white)](#installation)
+[![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20iPhone%20%7C%20Linux%20%7C%20Raspberry%20Pi-1c1e21?style=for-the-badge)](#installation)
 [![Minecraft](https://img.shields.io/badge/Minecraft-Java%20%2B%20Bedrock%20Crossplay-198a22?style=for-the-badge)](https://www.minecraft.net)
 
 </div>
@@ -17,7 +18,7 @@ Clean Exaroton-style panel, free global tunnel, and 1-click Java + Bedrock cross
 
 ## ✨ What is MCSOA?
 
-**MCSOA** (*Minecraft Server On Anything*) lets you run your own Minecraft servers on hardware you already own — an old Android phone, a Linux PC, or a Raspberry Pi — with a clean web dashboard inspired by **exaroton.com**.
+**MCSOA** (*Minecraft Server On Anything*) lets you run your own Minecraft servers on hardware you already own — an Android phone, an iPhone or iPad, a Linux PC, or a Raspberry Pi — with a clean web dashboard inspired by **exaroton.com**.
 
 No monthly fees, no port forwarding, and no complicated setup.
 
@@ -68,9 +69,9 @@ No monthly fees, no port forwarding, and no complicated setup.
 
 ### 🍎 2. iPhone & iPad — AltStore / SideStore / TrollStore (Beta)
 
-1. Download **`mcsoa-ios.ipa`** (for AltStore / SideStore) or **`mcsoa-trollstore.tipa`** (for TrollStore — native JIT + more RAM) from **[GitHub Releases](https://github.com/samanbeer/MCSOA/releases)**.
-2. Or add the official AltStore / SideStore source from our landing page for 1-tap updates.
-3. Core updates (new Minecraft versions, modpack fixes, UI) arrive automatically **OTA** inside the app without re-signing.
+- **AltStore / SideStore (iOS 15+):** Tap **Add to AltStore** or **Add to SideStore** on our landing page (or add `altstore-source.json` in *Sources → +*) and install **MCSOA**. Optional 1-tap JIT via **StikDebug** gives full speed.
+- **TrollStore (iOS 14–17.0, Best Performance):** Download **`mcsoa-trollstore.tipa`** from **[GitHub Releases](https://github.com/samanbeer/MCSOA/releases)** and open it in TrollStore for native JIT, higher RAM limits, and 1-tap in-app updates.
+- Core updates (new Minecraft versions, modpack fixes, UI) arrive automatically **OTA** inside the app without re-signing.
 
 ---
 

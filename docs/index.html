@@ -6,7 +6,7 @@
     <title>MCSOA — Minecraft Server On Anything</title>
     <meta
       name="description"
-      content="Free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI, free universal global tunnel, and 1-click Java + Bedrock Crossplay. Install on Android via Universal APK (or optional Termux), Linux PC, VPS, or Raspberry Pi."
+      content="Free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI, free universal global tunnel, and 1-click Java + Bedrock Crossplay. Runs on Android, iPhone/iPad (iOS), Linux PC, VPS, and Raspberry Pi."
     />
     <meta name="theme-color" content="#0c0f13" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
@@ -53,11 +53,11 @@
             <div class="hero-copy">
               <h1>Run Minecraft servers on anything you own.</h1>
               <p class="hero-lead">
-                MCSOA brings the clean Exaroton-style web panel to your Android phone
-                (via Universal APK or optional Termux), Linux PC, VPS, or Raspberry Pi.
-                Includes a free built-in universal tunnel to play from anywhere in the world,
-                1-click Java &amp; Bedrock crossplay, automatic Java and modpack setup — zero
-                Docker, zero monthly fees.
+                MCSOA brings the clean Exaroton-style web panel to your Android phone,
+                iPhone/iPad, Linux PC, VPS, or Raspberry Pi. Includes a free built-in
+                universal tunnel to play from anywhere in the world, 1-click Java &amp;
+                Bedrock crossplay, automatic Java and modpack setup — zero Docker, zero
+                monthly fees.
               </p>
 
               <div class="hero-actions">
@@ -73,10 +73,11 @@
               </div>
 
               <div class="platform-strip" aria-label="Supported platforms and highlights">
-                <span>Android Universal APK</span>
+                <span>Android APK</span>
+                <span>iPhone &amp; iPad (iOS)</span>
                 <span>Free Global Tunnel</span>
                 <span>Java + Bedrock Crossplay</span>
-                <span>Linux, Pi &amp; Termux</span>
+                <span>Linux &amp; Raspberry Pi</span>
               </div>
             </div>
 
@@ -419,11 +420,28 @@
                 <span class="pill">iOS 15+ · .ipa &amp; .tipa</span>
               </div>
               <p>
-                Add the official MCSOA source to <strong>AltStore</strong> or
-                <strong>SideStore</strong> for 1-tap updates, or install
-                <code>mcsoa-trollstore.tipa</code> on <strong>TrollStore</strong> for
-                native JIT and increased RAM limits. Core updates arrive automatically OTA.
+                Host Minecraft servers right on your iPhone or iPad with bundled OpenJDK,
+                background keep-alive, and automatic OTA core updates (no re-signing needed
+                for new Minecraft versions or UI updates).
               </p>
+              <div class="ios-steps">
+                <div class="ios-step-box">
+                  <strong>AltStore / SideStore (Any iPhone, iOS 15+)</strong>
+                  <ol>
+                    <li>Tap <strong>Add to AltStore</strong> or <strong>Add to SideStore</strong> below on your iPhone (or add <code>/altstore-source.json</code> in <em>Sources → +</em>).</li>
+                    <li>Install <strong>MCSOA</strong> from the source — future app updates appear automatically in the <em>Updates</em> tab.</li>
+                    <li>Optional: enable JIT via <strong>StikDebug</strong> (1-tap button inside MCSOA) for full server speed.</li>
+                  </ol>
+                </div>
+                <div class="ios-step-box">
+                  <strong>TrollStore (Best Performance, iOS 14–17.0)</strong>
+                  <ol>
+                    <li>Download <code>mcsoa-trollstore.tipa</code> from GitHub Releases.</li>
+                    <li>Tap <em>Share → TrollStore</em> to install permanently with native JIT and higher RAM limits (no 7-day refresh).</li>
+                    <li>Future updates install in one tap right inside MCSOA via <strong>Update in TrollStore</strong>.</li>
+                  </ol>
+                </div>
+              </div>
               <div class="apk-action-row">
                 <a class="btn btn-primary" id="btn-altstore" href="#install">
                   Add to AltStore

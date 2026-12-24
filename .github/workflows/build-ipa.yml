@@ -1,0 +1,234 @@
+name: Build iOS IPA & TrollStore TIPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Human-readable iOS version (e.g. 0.1.1-beta)"
+        required: false
+        default: ""
+      changelog:
+        description: "iOS release notes shown in AltStore / SideStore & TrollStore"
+        required: false
+        default: "MCSOA for iOS — NodeMobile backend, in-process OpenJDK JVM bridge, JIT detection, background keep-alive, and instant OTA core updates."
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/build-ipa.yml"
+    tags:
+      - "ipa-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen & ldid
+        run: |
+          brew install xcodegen ldid jq
+
+      - name: Fetch NodeMobile.xcframework (iOS)
+        run: |
+          set -euo pipefail
+          mkdir -p ios/Frameworks /tmp/nodemobile
+          if curl -fsSL "https://github.com/nodejs-mobile/nodejs-mobile/releases/download/v18.20.4/nodejs-mobile-v18.20.4-ios.zip" -o /tmp/nodemobile/ios.zip; then
+            unzip -q /tmp/nodemobile/ios.zip -d /tmp/nodemobile/ext
+          else
+            curl -fsSL "https://github.com/1Conan/nodejs-mobile/releases/download/v18.19.1-ios/NodeMobile.xcframework.zip" -o /tmp/nodemobile/ios.zip
+            unzip -q /tmp/nodemobile/ios.zip -d /tmp/nodemobile/ext
+          fi
+          FOUND=$(find /tmp/nodemobile/ext -maxdepth 4 -type d -name "NodeMobile.xcframework" | head -n 1)
+          if [ -z "$FOUND" ]; then
+            echo "NodeMobile.xcframework not found in downloaded archive"
+            exit 1
+          fi
+          cp -R "$FOUND" ios/Frameworks/NodeMobile.xcframework
+          ls -la ios/Frameworks/NodeMobile.xcframework
+
+      - name: Fetch iOS ARM64 OpenJDK 21 Runtime (PojavLauncher artifact)
+        uses: dawidd6/action-download-artifact@v6
+        continue-on-error: true
+        with:
+          github_token: ${{ github.token }}
+          repo: PojavLauncherTeam/android-openjdk-build-multiarch
+          branch: buildjre17-21
+          name: jre21-ios-aarch64
+          path: /tmp/jre21-ios
+          if_no_artifact_found: warn
+
+      - name: Prepare Bundled iOS OpenJDK Runtime
+        run: |
+          set -euo pipefail
+          mkdir -p ios/Resources/java_runtimes
+          if [ -d /tmp/jre21-ios ] && [ -n "$(ls -A /tmp/jre21-ios 2>/dev/null)" ]; then
+            TAR_FILE=$(find /tmp/jre21-ios -type f \( -name "*.tar.xz" -o -name "*.tar.gz" \) | head -n 1 || true)
+            mkdir -p ios/Resources/java_runtimes/java-21-openjdk
+            if [ -n "$TAR_FILE" ]; then
+              tar -xf "$TAR_FILE" -C ios/Resources/java_runtimes/java-21-openjdk
+            else
+              cp -R /tmp/jre21-ios/* ios/Resources/java_runtimes/java-21-openjdk/
+            fi
+          else
+            echo "Artifact unavailable — falling back to extracting iOS JRE from PojavLauncher_iOS v2.2 IPA..."
+            mkdir -p /tmp/pojav-ipa
+            curl -fsSL "https://github.com/PojavLauncherTeam/PojavLauncher_iOS/releases/download/v2.2/net.kdt.pojavlauncher-2.2-ios.ipa" -o /tmp/pojav-ipa/pojav.ipa
+            unzip -q /tmp/pojav-ipa/pojav.ipa "Payload/PojavLauncher.app/java_runtimes/*" -d /tmp/pojav-ipa/ext || true
+            if [ -d /tmp/pojav-ipa/ext/Payload/PojavLauncher.app/java_runtimes ]; then
+              cp -R /tmp/pojav-ipa/ext/Payload/PojavLauncher.app/java_runtimes/* ios/Resources/java_runtimes/
+            fi
+          fi
+          ls -la ios/Resources/java_runtimes
+
+      - name: Determine iOS Version & Build Number
+        id: ver
+        run: |
+          set -euo pipefail
+          BN="${GITHUB_RUN_NUMBER}"
+          if [ -n "${{ github.event.inputs.version_name }}" ]; then
+            VN="${{ github.event.inputs.version_name }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/ipa-v* ]]; then
+            VN="${GITHUB_REF#refs/tags/ipa-v}"
+          else
+            VN="0.1.${GITHUB_RUN_NUMBER}-beta"
+          fi
+          echo "build_number=${BN}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VN}" >> "$GITHUB_OUTPUT"
+          echo "Building MCSOA iOS v${VN} (build ${BN})"
+
+      - name: Generate Xcode Project & Build Unsigned MCSOA.app
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          xcodebuild \
+            -project MCSOA.xcodeproj \
+            -scheme MCSOA \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            MARKETING_VERSION="${{ steps.ver.outputs.version_name }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.ver.outputs.build_number }}" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package mcsoa-ios.ipa & mcsoa-trollstore.tipa
+        run: |
+          set -euo pipefail
+          APP_PATH="ios/build/Build/Products/Release-iphoneos/MCSOA.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "MCSOA.app build output not found at $APP_PATH"
+            exit 1
+          fi
+
+          # 1. Standard unsigned .ipa (AltStore / SideStore)
+          rm -rf /tmp/ipa-stage
+          mkdir -p /tmp/ipa-stage/Payload
+          cp -R "$APP_PATH" /tmp/ipa-stage/Payload/MCSOA.app
+          (cd /tmp/ipa-stage && zip -qr "${GITHUB_WORKSPACE}/mcsoa-ios.ipa" Payload)
+
+          # 2. TrollStore .tipa with extended entitlements (more RAM + JIT + dynamic-codesigning)
+          rm -rf /tmp/tipa-stage
+          mkdir -p /tmp/tipa-stage/Payload
+          cp -R "$APP_PATH" /tmp/tipa-stage/Payload/MCSOA.app
+          ldid -Sios/MCSOA/MCSOA-TrollStore.entitlements /tmp/tipa-stage/Payload/MCSOA.app/MCSOA
+          (cd /tmp/tipa-stage && zip -qr "${GITHUB_WORKSPACE}/mcsoa-trollstore.tipa" Payload)
+
+          ls -lh mcsoa-ios.ipa mcsoa-trollstore.tipa
+
+      - name: Upload iOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcsoa-ios-packages
+          path: |
+            mcsoa-ios.ipa
+            mcsoa-trollstore.tipa
+
+      - name: Publish iOS Release, Update Manifest & AltStore Source JSON
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IPA_CHANGELOG: ${{ github.event.inputs.changelog }}
+        run: |
+          set -euo pipefail
+          BN="${{ steps.ver.outputs.build_number }}"
+          VN="${{ steps.ver.outputs.version_name }}"
+          TAG="ipa-v${VN}"
+          REPO="${{ github.repository }}"
+          IPA_SHA256=$(shasum -a 256 mcsoa-ios.ipa | awk '{print $1}')
+          IPA_SIZE=$(stat -f%z mcsoa-ios.ipa)
+          IPA_URL="https://github.com/${REPO}/releases/download/${TAG}/mcsoa-ios.ipa"
+          TIPA_URL="https://github.com/${REPO}/releases/download/${TAG}/mcsoa-trollstore.tipa"
+          NOTES="${IPA_CHANGELOG:-MCSOA iOS release v${VN}.}"
+          TODAY=$(date -u +%Y-%m-%d)
+
+          PRERELEASE_FLAG=""
+          TITLE="MCSOA iOS App v${VN}"
+          if [[ "$VN" == 0.* ]] || [[ "$VN" == *-beta* ]]; then
+            PRERELEASE_FLAG="--prerelease"
+            TITLE="MCSOA iOS App v${VN} (Beta)"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" mcsoa-ios.ipa mcsoa-trollstore.tipa --clobber
+          else
+            gh release create "$TAG" mcsoa-ios.ipa mcsoa-trollstore.tipa \
+              $PRERELEASE_FLAG \
+              --title "${TITLE}" \
+              --notes "${NOTES}"
+          fi
+
+          # Update iOS fields inside core-latest/update-manifest.json
+          if gh release download core-latest -p update-manifest.json -O manifest.json 2>/dev/null; then
+            jq \
+              --arg ipaVersion "$VN" \
+              --argjson ipaBuildNumber "$BN" \
+              --arg ipaUrl "$IPA_URL" \
+              --arg ipaSha256 "$IPA_SHA256" \
+              --arg tipaUrl "$TIPA_URL" \
+              --arg ipaChangelog "$NOTES" \
+              '.ipaVersion = $ipaVersion | .ipaBuildNumber = $ipaBuildNumber | .ipaUrl = $ipaUrl | .ipaSha256 = $ipaSha256 | .tipaUrl = $tipaUrl | .ipaChangelog = $ipaChangelog' \
+              manifest.json > updated-manifest.json
+            mv updated-manifest.json update-manifest.json
+            gh release upload core-latest update-manifest.json --clobber
+          fi
+
+          # Update docs/altstore-source.json for AltStore / SideStore v2
+          if [ -f docs/altstore-source.json ]; then
+            jq \
+              --arg version "$VN" \
+              --arg date "$TODAY" \
+              --arg desc "$NOTES" \
+              --arg url "$IPA_URL" \
+              --argjson size "$IPA_SIZE" \
+              '.apps[0].version = $version
+               | .apps[0].versionDate = $date
+               | .apps[0].versionDescription = $desc
+               | .apps[0].downloadURL = $url
+               | .apps[0].size = $size
+               | .apps[0].versions = ([{
+                   version: $version,
+                   date: $date,
+                   localizedDescription: $desc,
+                   downloadURL: $url,
+                   size: $size,
+                   minOSVersion: "15.0"
+                 }] + (.apps[0].versions // [] | map(select(.version != $version))) | .[0:10])' \
+              docs/altstore-source.json > /tmp/altstore-source.json
+            mv /tmp/altstore-source.json docs/altstore-source.json
+
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            if ! git diff --quiet docs/altstore-source.json; then
+              git add docs/altstore-source.json
+              git commit -m "chore(ios): update AltStore source for v${VN} [skip ci]"
+              git push origin HEAD:main || true
+            fi
+          fi

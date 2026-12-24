@@ -144,3 +144,14 @@ tourTabs.forEach((tab) => {
     tourDesc.textContent = data.desc;
   });
 });
+
+// Wire AltStore & SideStore 1-click source URLs dynamically to current Vercel origin
+const altstoreSourceUrl = `${window.location.origin}/altstore-source.json`;
+const btnAltStore = document.getElementById('btn-altstore');
+const btnSideStore = document.getElementById('btn-sidestore');
+if (btnAltStore) {
+  btnAltStore.href = `altstore://source?url=${encodeURIComponent(altstoreSourceUrl)}`;
+}
+if (btnSideStore) {
+  btnSideStore.href = `sidestore://source?url=${encodeURIComponent(altstoreSourceUrl)}`;
+}

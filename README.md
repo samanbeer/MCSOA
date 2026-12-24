@@ -66,7 +66,15 @@ No monthly fees, no port forwarding, and no complicated setup.
 
 ---
 
-### 🐧 2. Linux PC / VPS / Raspberry Pi
+### 🍎 2. iPhone & iPad — AltStore / SideStore / TrollStore (Beta)
+
+1. Download **`mcsoa-ios.ipa`** (for AltStore / SideStore) or **`mcsoa-trollstore.tipa`** (for TrollStore — native JIT + more RAM) from **[GitHub Releases](https://github.com/samanbeer/MCSOA/releases)**.
+2. Or add the official AltStore / SideStore source from our landing page for 1-tap updates.
+3. Core updates (new Minecraft versions, modpack fixes, UI) arrive automatically **OTA** inside the app without re-signing.
+
+---
+
+### 🐧 3. Linux PC / VPS / Raspberry Pi
 
 Run this single command in your terminal:
 
@@ -78,7 +86,7 @@ Once finished, open `http://<your-ip>:3000/server` in your browser.
 
 ---
 
-### 💻 3. Android via Termux (Optional)
+### 💻 4. Android via Termux (Optional)
 
 <details>
 <summary>Prefer installing from the terminal? Click to expand Termux instructions</summary>

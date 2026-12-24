@@ -1,0 +1,55 @@
+name: MCSOA
+options:
+  bundleIdPrefix: com.samanbeer
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "15.0"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTED_PLATFORMS: "iphoneos"
+    ARCHS: "arm64"
+    ENABLE_BITCODE: NO
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+    MARKETING_VERSION: "0.1.0-beta"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  MCSOA:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: MCSOA
+        excludes:
+          - "**/*.entitlements"
+    resources:
+      - path: Resources
+        optional: true
+        buildPhase: resources
+    dependencies:
+      - framework: Frameworks/NodeMobile.xcframework
+        embed: true
+      - sdk: libz.tbd
+      - sdk: AVFoundation.framework
+      - sdk: AVKit.framework
+      - sdk: Network.framework
+      - sdk: WebKit.framework
+      - sdk: CoreMedia.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.samanbeer.mcsoa
+        PRODUCT_NAME: MCSOA
+        INFOPLIST_FILE: MCSOA/Info.plist
+        CODE_SIGN_ENTITLEMENTS: MCSOA/MCSOA.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: MCSOA/MCSOA-Bridging-Header.h
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-ObjC"

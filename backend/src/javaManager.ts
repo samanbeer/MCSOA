@@ -139,6 +139,38 @@ export async function ensureJavaRuntime(
   requiredMajor: number,
   onProgress?: (percent: number, message: string) => void
 ): Promise<JavaResolution> {
+  // 0. iOS In-Process JVM Bridge (NodeMobile + bundled ARM64 iOS OpenJDK)
+  const iosBridge = process.env.MCSOA_IOS_JVM_BRIDGE;
+  if (iosBridge) {
+    onProgress?.(50, 'Connecting to bundled iOS OpenJDK runtime...');
+    try {
+      const res = await fetch(`${iosBridge}/status`);
+      if (res.ok) {
+        const data = (await res.json()) as { bundledJava?: number[] };
+        const versions = data.bundledJava ?? [21];
+        const picked =
+          versions.find((v) => v === requiredMajor) ??
+          versions.find((v) => v >= requiredMajor) ??
+          versions[0] ??
+          21;
+        setSystemJavaVersionCache(picked);
+        onProgress?.(100, `Using bundled iOS OpenJDK ${picked}`);
+        return {
+          javaPath: 'ios-in-process-jvm',
+          majorVersion: picked,
+          source: 'system',
+        };
+      }
+    } catch {
+      // Fallback to default bundled version label
+    }
+    return {
+      javaPath: 'ios-in-process-jvm',
+      majorVersion: requiredMajor <= 17 ? 17 : 21,
+      source: 'system',
+    };
+  }
+
   // 1. Check system Java first
   const sysJava = await detectSystemJava();
   if (sysJava && isJavaCompatible(sysJava.majorVersion, requiredMajor)) {

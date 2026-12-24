@@ -1,0 +1,49 @@
+{
+  "name": "MCSOA — Minecraft Server On Anything",
+  "subtitle": "Self-hosted Minecraft server manager for iPhone & iPad",
+  "description": "Official AltStore & SideStore source for MCSOA. Host Vanilla, Paper, Fabric, and Forge Minecraft servers directly on iOS with a free global tunnel, Java + Bedrock crossplay, and instant OTA core updates.",
+  "iconURL": "https://raw.githubusercontent.com/samanbeer/MCSOA/main/docs/icon-192.png",
+  "website": "https://github.com/samanbeer/MCSOA",
+  "tintColor": "#26b832",
+  "apps": [
+    {
+      "name": "MCSOA",
+      "bundleIdentifier": "com.samanbeer.mcsoa",
+      "developerName": "samanbeer",
+      "subtitle": "Minecraft Server On Anything",
+      "localizedDescription": "Run Minecraft Java & Bedrock crossplay servers directly on your iPhone or iPad with an Exaroton-inspired web panel, free built-in global tunnel, automatic modpack setup, background keep-alive, and instant OTA updates.",
+      "iconURL": "https://raw.githubusercontent.com/samanbeer/MCSOA/main/docs/icon-192.png",
+      "tintColor": "#26b832",
+      "category": "utilities",
+      "screenshotURLs": [
+        "https://raw.githubusercontent.com/samanbeer/MCSOA/main/docs/screenshots/dashboard.png",
+        "https://raw.githubusercontent.com/samanbeer/MCSOA/main/docs/screenshots/software.png",
+        "https://raw.githubusercontent.com/samanbeer/MCSOA/main/docs/screenshots/taskmanager.png"
+      ],
+      "version": "0.1.0-beta",
+      "versionDate": "2026-12-24",
+      "versionDescription": "Initial iOS beta release with NodeMobile backend, in-process OpenJDK JVM bridge, JIT detection, background keep-alive, and instant OTA core updates.",
+      "downloadURL": "https://github.com/samanbeer/MCSOA/releases/latest/download/mcsoa-ios.ipa",
+      "size": 0,
+      "versions": [
+        {
+          "version": "0.1.0-beta",
+          "date": "2026-12-24",
+          "localizedDescription": "Initial iOS beta release with NodeMobile backend, in-process OpenJDK JVM bridge, JIT detection, background keep-alive, and instant OTA core updates.",
+          "downloadURL": "https://github.com/samanbeer/MCSOA/releases/latest/download/mcsoa-ios.ipa",
+          "size": 0,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.developer.kernel.increased-memory-limit"
+        ],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "Hosts your Minecraft server and web panel on your local Wi-Fi network."
+        }
+      }
+    }
+  ],
+  "news": []
+}

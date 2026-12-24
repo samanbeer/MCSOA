@@ -34,6 +34,8 @@ type EventListener = (event: WsEvent) => void;
 class ServerManager {
   private states = new Map<string, ServerRuntimeState>();
   private processes = new Map<string, ChildProcessWithoutNullStreams>();
+  private bridgeActive = new Set<string>();
+  private bridgePollers = new Map<string, NodeJS.Timeout>();
   private consoles = new Map<string, ConsoleLine[]>();
   private tpsHistories = new Map<string, TpsSample[]>();
   private tpsTimers = new Map<string, NodeJS.Timeout>();
@@ -122,16 +124,25 @@ class ServerManager {
     this.stopTpsPoller(id);
     const poll = () => {
       const child = this.processes.get(id);
+      const isBridge = this.bridgeActive.has(id);
       const cfg = store.get(id);
       const state = this.getOrInitState(id);
-      if (!child || !cfg || state.status !== 'online') return;
+      if ((!child && !isBridge) || !cfg || state.status !== 'online') return;
       this.suppressTpsUntil.set(id, Date.now() + 1800);
-      try {
-        if (cfg.software === 'paper') {
-          child.stdin.write('tps\n');
-        } else {
-          child.stdin.write('tick query\n');
+      const tpsCmd = cfg.software === 'paper' ? 'tps' : 'tick query';
+      if (isBridge) {
+        const bridgeUrl = process.env.MCSOA_IOS_JVM_BRIDGE;
+        if (bridgeUrl) {
+          void fetch(`${bridgeUrl}/command`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ serverId: id, command: tpsCmd }),
+          }).catch(() => {});
         }
+        return;
+      }
+      try {
+        child!.stdin.write(`${tpsCmd}\n`);
       } catch {
         // ignore write failure
       }
@@ -649,6 +660,11 @@ class ServerManager {
       `Starting ${freshCfg.name} (${freshCfg.software} ${freshCfg.version}) with Java ${javaRes.majorVersion} (${javaRes.source}) — ${freshCfg.memoryMb} MB RAM`
     );
 
+    const iosBridge = process.env.MCSOA_IOS_JVM_BRIDGE;
+    if (iosBridge) {
+      return this.startViaIosJvmBridge(id, freshCfg, dir, args, javaRes, iosBridge);
+    }
+
     const child = spawn(javaRes.javaPath, args, {
       cwd: dir,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -816,7 +832,140 @@ class ServerManager {
     return false;
   }
 
+  private async startViaIosJvmBridge(
+    id: string,
+    cfg: ServerConfig,
+    dir: string,
+    args: string[],
+    javaRes: { javaPath: string; majorVersion: number },
+    bridgeUrl: string
+  ): Promise<ServerView> {
+    const startResp = await fetch(`${bridgeUrl}/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        serverId: id,
+        cwd: dir,
+        args,
+        requiredJava: cfg.requiredJava,
+      }),
+    });
+
+    const startData = (await startResp.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+      javaVersion?: number;
+      javaPath?: string;
+    };
+
+    if (!startResp.ok || !startData.ok) {
+      const msg = startData.error ?? `iOS JVM Bridge failed (HTTP ${startResp.status})`;
+      this.appendConsole(id, 'stderr', msg);
+      this.updateState(id, {
+        status: 'crashed',
+        installProgress: null,
+        lastError: msg,
+      });
+      throw new Error(msg);
+    }
+
+    this.bridgeActive.add(id);
+    this.updateState(id, {
+      status: 'starting',
+      pid: process.pid,
+      startedAt: Date.now(),
+      javaPath: startData.javaPath ?? javaRes.javaPath,
+      javaVersion: startData.javaVersion ?? javaRes.majorVersion,
+      installProgress: null,
+    });
+
+    let lastSeq = 0;
+    const pollBridge = async () => {
+      try {
+        const resp = await fetch(`${bridgeUrl}/logs?since=${lastSeq}`);
+        if (!resp.ok) return;
+        const data = (await resp.json()) as {
+          lines?: Array<{ seq: number; stream: 'stdout' | 'stderr'; text: string }>;
+          running?: boolean;
+          exitCode?: number | null;
+        };
+        for (const item of data.lines ?? []) {
+          if (item.seq > lastSeq) lastSeq = item.seq;
+          const suppressed = this.parseServerLine(id, item.text);
+          if (!suppressed) {
+            this.appendConsole(id, item.stream === 'stderr' ? 'stderr' : 'stdout', item.text);
+          }
+        }
+        if (data.running === false) {
+          this.stopBridgePoller(id);
+          this.stopTpsPoller(id);
+          this.bridgeActive.delete(id);
+          const curr = this.getOrInitState(id);
+          const wasStopping = curr.status === 'stopping';
+          const code = data.exitCode ?? 0;
+          const diagnosis = wasStopping
+            ? null
+            : analyzeCrash(this.getConsoleHistory(id), dir);
+          const cleanExit = wasStopping || (code === 0 && !diagnosis);
+          this.appendConsole(
+            id,
+            cleanExit ? 'system' : 'stderr',
+            `iOS JVM exited (code=${code}).`
+          );
+          this.updateState(id, {
+            status: cleanExit ? 'offline' : 'crashed',
+            pid: null,
+            startedAt: null,
+            playersOnline: 0,
+            playerNames: [],
+            tps: null,
+            mspt: null,
+            crashDiagnosis: cleanExit ? null : diagnosis,
+            lastError: cleanExit
+              ? null
+              : diagnosis?.title ?? `Server exited unexpectedly with code ${code}`,
+          });
+        }
+      } catch {
+        // Transient loopback hiccup — retry on next tick
+      }
+    };
+
+    const timer = setInterval(() => {
+      void pollBridge();
+    }, 250);
+    this.bridgePollers.set(id, timer);
+
+    return this.getServerView(cfg);
+  }
+
+  private stopBridgePoller(id: string): void {
+    const t = this.bridgePollers.get(id);
+    if (t) {
+      clearInterval(t);
+      this.bridgePollers.delete(id);
+    }
+  }
+
   async stopServer(id: string): Promise<void> {
+    if (this.bridgeActive.has(id)) {
+      const bridgeUrl = process.env.MCSOA_IOS_JVM_BRIDGE;
+      this.updateState(id, { status: 'stopping' });
+      this.appendConsole(id, 'system', 'Sending stop command to iOS JVM...');
+      if (bridgeUrl) {
+        await fetch(`${bridgeUrl}/stop`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ serverId: id }),
+        }).catch(() => {});
+      }
+      const deadline = Date.now() + 20_000;
+      while (this.bridgeActive.has(id) && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      return;
+    }
+
     const child = this.processes.get(id);
     if (!child) {
       this.updateState(id, { status: 'offline', pid: null, startedAt: null });
@@ -858,17 +1007,28 @@ class ServerManager {
   }
 
   async restartServer(id: string): Promise<ServerView> {
-    if (this.processes.has(id)) {
+    if (this.processes.has(id) || this.bridgeActive.has(id)) {
       await this.stopServer(id);
     }
     return this.startServer(id);
   }
 
   sendCommand(id: string, command: string): boolean {
-    const child = this.processes.get(id);
-    if (!child) return false;
     const trimmed = command.trim();
     if (!trimmed) return false;
+    if (this.bridgeActive.has(id)) {
+      const bridgeUrl = process.env.MCSOA_IOS_JVM_BRIDGE;
+      if (!bridgeUrl) return false;
+      this.appendConsole(id, 'system', `> ${trimmed}`);
+      void fetch(`${bridgeUrl}/command`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serverId: id, command: trimmed }),
+      }).catch(() => {});
+      return true;
+    }
+    const child = this.processes.get(id);
+    if (!child) return false;
     this.appendConsole(id, 'system', `> ${trimmed}`);
     child.stdin.write(`${trimmed}\n`);
     return true;
@@ -876,9 +1036,10 @@ class ServerManager {
 
   async deleteServer(id: string): Promise<boolean> {
     relayClient.disconnect(id);
-    if (this.processes.has(id)) {
+    if (this.processes.has(id) || this.bridgeActive.has(id)) {
       await this.stopServer(id);
     }
+    this.stopBridgePoller(id);
     this.states.delete(id);
     this.consoles.delete(id);
     const deleted = store.delete(id);
@@ -898,7 +1059,9 @@ class ServerManager {
   }
 
   async stopAll(): Promise<void> {
-    const ids = Array.from(this.processes.keys());
+    const ids = Array.from(
+      new Set([...this.processes.keys(), ...this.bridgeActive.values()])
+    );
     await Promise.all(ids.map((id) => this.stopServer(id)));
   }
 }

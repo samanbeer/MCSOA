@@ -95,28 +95,28 @@ class RootChrootEngine(
             if [ -n "${'$'}UNSHARE_BIN" ]; then
                 exec "${'$'}UNSHARE_BIN" -m /system/bin/sh -c '
                     set -e
-                    ROOTFS="$1"
-                    PORT="$2"
+                    ROOTFS="${'$'}1"
+                    PORT="${'$'}2"
                     mount --make-rslave / 2>/dev/null || mount --make-rprivate / 2>/dev/null || true
-                    mount --bind "$ROOTFS" "$ROOTFS"
-                    mount --make-private "$ROOTFS" 2>/dev/null || true
-                    mount -t proc proc "$ROOTFS/proc"
-                    mount -t sysfs sysfs "$ROOTFS/sys"
-                    mount --bind /dev "$ROOTFS/dev"
-                    mount --make-private "$ROOTFS/dev" 2>/dev/null || true
-                    mount --bind /dev/pts "$ROOTFS/dev/pts"
-                    mount --make-private "$ROOTFS/dev/pts" 2>/dev/null || true
-                    exec chroot "$ROOTFS" /usr/bin/env -i \
+                    mount --bind "${'$'}ROOTFS" "${'$'}ROOTFS"
+                    mount --make-private "${'$'}ROOTFS" 2>/dev/null || true
+                    mount -t proc proc "${'$'}ROOTFS/proc"
+                    mount -t sysfs sysfs "${'$'}ROOTFS/sys"
+                    mount --bind /dev "${'$'}ROOTFS/dev"
+                    mount --make-private "${'$'}ROOTFS/dev" 2>/dev/null || true
+                    mount --bind /dev/pts "${'$'}ROOTFS/dev/pts"
+                    mount --make-private "${'$'}ROOTFS/dev/pts" 2>/dev/null || true
+                    exec chroot "${'$'}ROOTFS" /usr/bin/env -i \
                       HOME=/root \
                       TERM=xterm-256color \
-                      PORT="$PORT" \
+                      PORT="${'$'}PORT" \
                       PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
                       /bin/bash /opt/mcsoa/start.sh
                 ' -- "${'$'}ROOTFS" "$port"
             else
                 # Fallback when unshare is unavailable: guard every mount with /proc/mounts
                 # and mark every bind-mount private so it never propagates across /data peers.
-                is_mounted() { grep -Fq " $1 " /proc/mounts 2>/dev/null; }
+                is_mounted() { grep -Fq " ${'$'}1 " /proc/mounts 2>/dev/null; }
                 if ! is_mounted "${'$'}ROOTFS"; then
                     mount --bind "${'$'}ROOTFS" "${'$'}ROOTFS"
                     mount --make-private "${'$'}ROOTFS" 2>/dev/null || true

@@ -256,10 +256,47 @@ export function DashboardPage({
       {/* Hero Address & Status Bar */}
       <div className="hero-card">
         <div className="hero-address">{server.address}</div>
-        <button className="connect-pill" onClick={() => setConnectOpen(true)}>
-          <Plug size={14} />
-          Connect
-        </button>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+            marginTop: 4,
+          }}
+        >
+          <button className="connect-pill" onClick={() => setConnectOpen(true)}>
+            <Plug size={14} />
+            Connect
+          </button>
+          {!server.publicDomain && (
+            <button
+              className="connect-pill"
+              style={{
+                background: '#0ea5e9',
+                color: '#ffffff',
+                borderColor: '#0ea5e9',
+              }}
+              onClick={() => onNavigate('tunnels')}
+            >
+              <Globe size={14} />
+              Get free worldwide IP
+            </button>
+          )}
+        </div>
+        {!server.publicDomain && (
+          <div
+            style={{
+              marginTop: 8,
+              fontSize: 12.5,
+              color: '#9ca3af',
+              fontWeight: 500,
+            }}
+          >
+            so your friends can join from anywhere
+          </div>
+        )}
       </div>
 
       <div className={`status-banner ${server.status}`}>
@@ -314,29 +351,12 @@ export function DashboardPage({
           <Plug size={13} />
           Address
         </div>
-        <div className="ex-info-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <div className="ex-info-bar">
           <span className="ex-info-value">{server.address}</span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {!server.publicDomain && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  className="btn-green"
-                  style={{ background: '#0ea5e9' }}
-                  onClick={() => onNavigate('tunnels')}
-                >
-                  <Globe size={14} />
-                  Get free worldwide IP
-                </button>
-                <span style={{ fontSize: 12.5, color: '#9ca3af', fontWeight: 500 }}>
-                  — so your friends can join from anywhere
-                </span>
-              </div>
-            )}
-            <button className="btn-green" onClick={handleCopy}>
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-          </div>
+          <button className="btn-green" onClick={handleCopy}>
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
         </div>
       </div>
 

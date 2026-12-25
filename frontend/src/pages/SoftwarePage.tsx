@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import type {
   ContentHit,
+  NavTab,
   ServerView,
   SoftwareId,
   SoftwareInfo,
@@ -22,6 +23,7 @@ interface SoftwarePageProps {
   server: ServerView;
   initialTab?: 'modpacks' | null;
   onInitialTabConsumed?: () => void;
+  onNavigate?: (tab: NavTab) => void;
   onServerUpdated: (server: ServerView) => void;
 }
 
@@ -31,6 +33,7 @@ export function SoftwarePage({
   server,
   initialTab,
   onInitialTabConsumed,
+  onNavigate,
   onServerUpdated,
 }: SoftwarePageProps) {
   const [catalog, setCatalog] = useState<SoftwareInfo[]>([]);
@@ -177,6 +180,19 @@ export function SoftwarePage({
     setInstallLog([`Starting installation of "${hit.title}"...`]);
     setError(null);
     setNotice(null);
+
+    // Immediately show installing state and redirect to the Server Dashboard
+    onServerUpdated({
+      ...server,
+      status: 'installing',
+      installProgress: {
+        stage: 'archive',
+        percent: 2,
+        message: `Starting installation of "${hit.title}"...`,
+      },
+    });
+    onNavigate?.('server');
+
     try {
       const res = await api.installContent(
         server.id,
@@ -186,20 +202,14 @@ export function SoftwarePage({
         true
       );
       if (res.server) onServerUpdated(res.server);
-      const loaderText =
-        res.detectedSoftware && res.detectedVersion
-          ? ` Auto-installed ${res.detectedSoftware.toUpperCase()} ${res.detectedVersion}!`
-          : '';
-      const disabledText =
-        res.disabledClientMods && res.disabledClientMods > 0
-          ? ` Disabled ${res.disabledClientMods} client-only mod(s) automatically.`
-          : '';
-      setNotice(
-        `${res.note ?? `Installed ${hit.title}`} (${res.installedFiles ?? 0} mods).${loaderText}${disabledText}`
-      );
       setInstalledPackIds((prev) => new Set(prev).add(hit.projectId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      onServerUpdated({
+        ...server,
+        status: 'offline',
+        installProgress: null,
+        lastError: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       setInstallingPackId(null);
       setInstallingPackTitle(null);
@@ -214,22 +224,28 @@ export function SoftwarePage({
     setInstallLog([`Uploading "${file.name}"...`]);
     setError(null);
     setNotice(null);
+
+    onServerUpdated({
+      ...server,
+      status: 'installing',
+      installProgress: {
+        stage: 'archive',
+        percent: 3,
+        message: `Uploading "${file.name}"...`,
+      },
+    });
+    onNavigate?.('server');
+
     try {
       const res = await api.uploadModpackZip(server.id, file, true);
       if (res.server) onServerUpdated(res.server);
-      const loaderText =
-        res.detectedSoftware && res.detectedVersion
-          ? ` Auto-installed ${res.detectedSoftware.toUpperCase()} ${res.detectedVersion}!`
-          : '';
-      const disabledText =
-        res.disabledClientMods && res.disabledClientMods > 0
-          ? ` Disabled ${res.disabledClientMods} client-only mod(s) automatically.`
-          : '';
-      setNotice(
-        `${res.note ?? `Installed ${file.name}`} (${res.installedFiles} mods).${loaderText}${disabledText}`
-      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      onServerUpdated({
+        ...server,
+        status: 'offline',
+        installProgress: null,
+        lastError: err instanceof Error ? err.message : String(err),
+      });
     } finally {
       setUploadingPack(false);
       setInstallingPackTitle(null);

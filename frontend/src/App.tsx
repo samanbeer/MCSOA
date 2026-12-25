@@ -455,6 +455,7 @@ export default function App() {
             server={selectedServer}
             initialTab={softwareInitialTab}
             onInitialTabConsumed={() => setSoftwareInitialTab(null)}
+            onNavigate={navigateTab}
             onServerUpdated={handleServerUpdated}
           />
         );

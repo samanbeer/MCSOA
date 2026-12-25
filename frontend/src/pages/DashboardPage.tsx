@@ -1,4 +1,5 @@
 import {
+  Activity,
   AlertTriangle,
   Check,
   Cog,
@@ -13,6 +14,7 @@ import {
   Smartphone,
   Square,
   Tag,
+  Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api';
@@ -356,6 +358,94 @@ export function DashboardPage({
           <button className="btn-green" onClick={handleCopy}>
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+      </div>
+
+      {/* Online Players Info Bar */}
+      <div className="ex-info-group">
+        <div className="ex-info-tab">
+          <Users size={13} />
+          Online Players
+        </div>
+        <div className="ex-info-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span className="ex-info-value">
+              {server.playersOnline} / {server.playersMax}
+            </span>
+            {server.status === 'online' ? (
+              server.playerNames.length > 0 ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  {server.playerNames.map((name) => (
+                    <span
+                      key={name}
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        background: 'rgba(38, 184, 50, 0.18)',
+                        color: '#4ade80',
+                      }}
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <span style={{ fontSize: 12.5, color: '#9ca3af', fontWeight: 500 }}>
+                  No players online
+                </span>
+              )
+            ) : (
+              <span style={{ fontSize: 12.5, color: '#9ca3af', fontWeight: 500 }}>
+                Server offline
+              </span>
+            )}
+          </div>
+          <button className="btn-green" onClick={() => onNavigate('players')}>
+            <Users size={14} />
+            Players
+          </button>
+        </div>
+      </div>
+
+      {/* Performance (TPS) Info Bar */}
+      <div className="ex-info-group">
+        <div className="ex-info-tab">
+          <Activity size={13} />
+          Performance (TPS)
+        </div>
+        <div className="ex-info-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span
+              className="ex-info-value"
+              style={{
+                color:
+                  server.status !== 'online' || server.tps === null
+                    ? undefined
+                    : server.tps >= 18
+                    ? '#4ade80'
+                    : server.tps >= 15
+                    ? '#fbbf24'
+                    : '#f87171',
+              }}
+            >
+              {server.status === 'online'
+                ? server.tps !== null
+                  ? `${server.tps.toFixed(1)} TPS`
+                  : 'Measuring...'
+                : 'Offline'}
+            </span>
+            {server.status === 'online' && server.mspt !== null && (
+              <span style={{ fontSize: 12.5, color: '#9ca3af', fontWeight: 600 }}>
+                ({server.mspt.toFixed(1)} ms MSPT)
+              </span>
+            )}
+          </div>
+          <button className="btn-green" onClick={() => onNavigate('taskmanager')}>
+            <Activity size={14} />
+            Task Manager
           </button>
         </div>
       </div>

@@ -230,5 +230,14 @@ window.addEventListener('DOMContentLoaded', async () => {
   } else {
     hydrateManager(state);
     showView('manager');
+    // Always check for Core & MCSOA.exe updates on startup
+    void (async () => {
+      try {
+        const res = await window.go.main.App.CheckForUpdates();
+        if (res && (res.coreUpdateAvailable || res.exeUpdateAvailable)) {
+          showUpdateBanner(res);
+        }
+      } catch {}
+    })();
   }
 });

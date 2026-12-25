@@ -46,11 +46,14 @@ var httpClient = &http.Client{
 }
 
 func FetchManifest() (*UpdateManifest, error) {
-	req, err := http.NewRequest("GET", ManifestURL, nil)
+	url := fmt.Sprintf("%s?t=%d", ManifestURL, time.Now().Unix())
+	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "MCSOA-Desktop/0.1")
+	req.Header.Set("Cache-Control", "no-cache, no-store")
+	req.Header.Set("Pragma", "no-cache")
 
 	resp, err := httpClient.Do(req)
 	if err != nil {

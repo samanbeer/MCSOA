@@ -103,7 +103,10 @@ async function extractZip(archivePath: string, destDir: string): Promise<void> {
 async function installExtractedModpack(
   extractDir: string,
   serverDir: string,
-  options?: { cleanOldMods?: boolean }
+  options?: {
+    cleanOldMods?: boolean;
+    onProgress?: (stage: string, percent: number, message: string) => void;
+  }
 ): Promise<{
   format: 'mrpack' | 'curseforge-server' | 'curseforge-manifest';
   installedFiles: number;
@@ -153,6 +156,7 @@ async function installExtractedModpack(
       ? 'forge'
       : null;
 
+    options?.onProgress?.('overrides', 16, `Applying overrides for "${index.name ?? 'modpack'}"...`);
     for (const ov of ['overrides', 'server-overrides']) {
       const ovDir = path.join(root, ov);
       if (fs.existsSync(ovDir)) {
@@ -162,6 +166,7 @@ async function installExtractedModpack(
 
     const files = index.files ?? [];
     let installed = 0;
+    let processed = 0;
     let skipped = 0;
     const queue = files.filter((f) => {
       if (f.env?.server === 'unsupported') {
@@ -170,6 +175,8 @@ async function installExtractedModpack(
       }
       return Boolean(f.downloads?.[0]);
     });
+
+    options?.onProgress?.('mods', 20, `Downloading ${queue.length} mod(s)...`);
 
     for (let i = 0; i < queue.length; i += 5) {
       const batch = queue.slice(i, i + 5);
@@ -183,11 +190,21 @@ async function installExtractedModpack(
             installed++;
           } catch {
             // Skip individual failed download
+          } finally {
+            processed++;
+            const pct =
+              queue.length > 0 ? 20 + Math.round((processed / queue.length) * 58) : 78;
+            options?.onProgress?.(
+              'mods',
+              pct,
+              `Downloading mods (${processed}/${queue.length}): ${path.basename(safeRel)}`
+            );
           }
         })
       );
     }
 
+    options?.onProgress?.('scan', 80, 'Scanning for incompatible client-only mods...');
     const disabledClientMods = disableKnownClientOnlyMods(path.join(serverDir, 'mods'));
 
     return {
@@ -204,6 +221,7 @@ async function installExtractedModpack(
   // Case 2: CurseForge Server Pack (already has mods/ folder)
   const modsDir = path.join(root, 'mods');
   if (fs.existsSync(modsDir) && fs.statSync(modsDir).isDirectory()) {
+    options?.onProgress?.('mods', 35, 'Copying server pack mods & configs...');
     const copyDirs = ['mods', 'config', 'defaultconfigs', 'kubejs', 'scripts', 'datapacks'];
     for (const d of copyDirs) {
       const src = path.join(root, d);
@@ -211,6 +229,7 @@ async function installExtractedModpack(
         fs.cpSync(src, path.join(serverDir, d), { recursive: true, force: true });
       }
     }
+    options?.onProgress?.('scan', 78, 'Detecting mod loader & scanning client-only mods...');
 
     // Try to detect loader & MC version from manifest.json (if bundled) or mod filenames
     let detectedSoftware: SoftwareId | null = null;
@@ -302,13 +321,16 @@ async function installExtractedModpack(
     }
 
     let installed = 0;
+    let processed = 0;
     const destModsDir = path.join(serverDir, 'mods');
     fs.mkdirSync(destModsDir, { recursive: true });
+    options?.onProgress?.('mods', 20, `Downloading ${cfFiles.length} CurseForge mod(s)...`);
 
     for (let i = 0; i < cfFiles.length; i += 5) {
       const batch = cfFiles.slice(i, i + 5);
       await Promise.all(
         batch.map(async (f) => {
+          let label = `project ${f.projectID}`;
           try {
             const res = await fetch(
               `${CURSEFORGE_API}/mods/${f.projectID}/files/${f.fileID}`,
@@ -321,16 +343,27 @@ async function installExtractedModpack(
             const dlUrl = info.data?.downloadUrl;
             const fileName = info.data?.fileName;
             if (dlUrl && fileName) {
-              await downloadFileTo(dlUrl, path.join(destModsDir, path.basename(fileName)));
+              label = path.basename(fileName);
+              await downloadFileTo(dlUrl, path.join(destModsDir, label));
               installed++;
             }
           } catch {
             // Skip mods that block 3rd-party distribution
+          } finally {
+            processed++;
+            const pct =
+              cfFiles.length > 0 ? 20 + Math.round((processed / cfFiles.length) * 58) : 78;
+            options?.onProgress?.(
+              'mods',
+              pct,
+              `Downloading mods (${processed}/${cfFiles.length}): ${label}`
+            );
           }
         })
       );
     }
 
+    options?.onProgress?.('scan', 80, 'Scanning for incompatible client-only mods...');
     const disabledClientMods = disableKnownClientOnlyMods(destModsDir);
 
     return {
@@ -664,18 +697,38 @@ contentRoutes.post('/:id/content/install', async (c) => {
         const tmpZip = path.join(os.tmpdir(), `cf_pack_${Date.now()}.zip`);
         const tmpDir = path.join(os.tmpdir(), `cf_pack_ext_${Date.now()}`);
         try {
+          serverManager.setInstallProgress(id, {
+            stage: 'archive',
+            percent: 5,
+            message: `Downloading modpack "${dlName}"...`,
+          });
           await downloadFileTo(dlUrl, tmpZip);
+          serverManager.setInstallProgress(id, {
+            stage: 'archive',
+            percent: 12,
+            message: 'Extracting modpack archive...',
+          });
           await extractZip(tmpZip, tmpDir);
           const result = await installExtractedModpack(tmpDir, serverDir, {
             cleanOldMods: autoSetup,
+            onProgress: (stage, percent, message) =>
+              serverManager.setInstallProgress(id, { stage, percent, message }),
           });
           let serverView = serverManager.getServerViewById(id);
           if (autoSetup && result.detectedSoftware && result.detectedVersion) {
+            serverManager.setInstallProgress(id, {
+              stage: 'software',
+              percent: 85,
+              message: `Installing ${result.detectedSoftware.toUpperCase()} ${result.detectedVersion}...`,
+            });
             serverView = await serverManager.installSoftware(
               id,
               result.detectedSoftware,
               result.detectedVersion
             );
+          } else {
+            serverManager.setInstallProgress(id, null);
+            serverView = serverManager.getServerViewById(id);
           }
           return c.json({
             ok: true,
@@ -684,6 +737,9 @@ contentRoutes.post('/:id/content/install', async (c) => {
             server: serverView,
             ...result,
           });
+        } catch (err) {
+          serverManager.setInstallProgress(id, null);
+          throw err;
         } finally {
           fs.rmSync(tmpZip, { force: true });
           fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -740,18 +796,38 @@ contentRoutes.post('/:id/content/install', async (c) => {
       const tmpPack = path.join(os.tmpdir(), `mrpack_${Date.now()}.zip`);
       const tmpDir = path.join(os.tmpdir(), `mrpack_ext_${Date.now()}`);
       try {
+        serverManager.setInstallProgress(id, {
+          stage: 'archive',
+          percent: 5,
+          message: `Downloading "${file.filename}"...`,
+        });
         await downloadFileTo(file.url, tmpPack);
+        serverManager.setInstallProgress(id, {
+          stage: 'archive',
+          percent: 12,
+          message: 'Extracting Modrinth modpack...',
+        });
         await extractZip(tmpPack, tmpDir);
         const result = await installExtractedModpack(tmpDir, serverDir, {
           cleanOldMods: autoSetup,
+          onProgress: (stage, percent, message) =>
+            serverManager.setInstallProgress(id, { stage, percent, message }),
         });
         let serverView = serverManager.getServerViewById(id);
         if (autoSetup && result.detectedSoftware && result.detectedVersion) {
+          serverManager.setInstallProgress(id, {
+            stage: 'software',
+            percent: 85,
+            message: `Installing ${result.detectedSoftware.toUpperCase()} ${result.detectedVersion}...`,
+          });
           serverView = await serverManager.installSoftware(
             id,
             result.detectedSoftware,
             result.detectedVersion
           );
+        } else {
+          serverManager.setInstallProgress(id, null);
+          serverView = serverManager.getServerViewById(id);
         }
         return c.json({
           ok: true,
@@ -760,6 +836,9 @@ contentRoutes.post('/:id/content/install', async (c) => {
           server: serverView,
           ...result,
         });
+      } catch (err) {
+        serverManager.setInstallProgress(id, null);
+        throw err;
       } finally {
         fs.rmSync(tmpPack, { force: true });
         fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -799,22 +878,38 @@ contentRoutes.post('/:id/content/upload-modpack', async (c) => {
   const tmpDir = path.join(os.tmpdir(), `upload_pack_ext_${Date.now()}`);
 
   try {
+    serverManager.setInstallProgress(id, {
+      stage: 'archive',
+      percent: 8,
+      message: `Extracting uploaded "${file.name}"...`,
+    });
     fs.writeFileSync(tmpZip, Buffer.from(await file.arrayBuffer()));
     await extractZip(tmpZip, tmpDir);
     const autoSetup = String(formData.get('autoSetupLoader') ?? 'true') !== 'false';
     const result = await installExtractedModpack(tmpDir, getServerDir(id), {
       cleanOldMods: autoSetup,
+      onProgress: (stage, percent, message) =>
+        serverManager.setInstallProgress(id, { stage, percent, message }),
     });
     let serverView = serverManager.getServerViewById(id);
     if (autoSetup && result.detectedSoftware && result.detectedVersion) {
+      serverManager.setInstallProgress(id, {
+        stage: 'software',
+        percent: 85,
+        message: `Installing ${result.detectedSoftware.toUpperCase()} ${result.detectedVersion}...`,
+      });
       serverView = await serverManager.installSoftware(
         id,
         result.detectedSoftware,
         result.detectedVersion
       );
+    } else {
+      serverManager.setInstallProgress(id, null);
+      serverView = serverManager.getServerViewById(id);
     }
     return c.json({ ok: true, filename: file.name, server: serverView, ...result });
   } catch (err) {
+    serverManager.setInstallProgress(id, null);
     return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
   } finally {
     fs.rmSync(tmpZip, { force: true });

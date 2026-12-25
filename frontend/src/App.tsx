@@ -415,7 +415,16 @@ export default function App() {
     }
 
     if (activeTab === 'access') {
-      return <AccessPage />;
+      return (
+        <AccessPage
+          onLoginRequired={() => {
+            setLoginUser('');
+            setLoginPass('');
+            setLoginError(null);
+            setAuthRequired(true);
+          }}
+        />
+      );
     }
 
     if (activeTab === 'servers' || !selectedServer) {

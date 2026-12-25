@@ -3,7 +3,11 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { AuthUser } from '../types';
 
-export function AccessPage() {
+interface AccessPageProps {
+  onLoginRequired?: () => void;
+}
+
+export function AccessPage({ onLoginRequired }: AccessPageProps) {
   const [enabled, setEnabled] = useState(false);
   const [allowLanAccess, setAllowLanAccess] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
@@ -49,6 +53,10 @@ export function AccessPage() {
     try {
       const res = await api.toggleAuth(!enabled);
       setEnabled(res.enabled);
+      if (res.enabled) {
+        await api.logout().catch(() => {});
+        onLoginRequired?.();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -61,9 +69,14 @@ export function AccessPage() {
       return;
     }
     try {
+      const wasEnabled = enabled;
       const res = await api.toggleLanAccess(!allowLanAccess);
       setAllowLanAccess(res.allowLanAccess);
       setEnabled(res.enabled);
+      if (!wasEnabled && res.enabled) {
+        await api.logout().catch(() => {});
+        onLoginRequired?.();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }

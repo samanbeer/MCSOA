@@ -250,40 +250,116 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
         </div>
       )}
 
-      {server.status === 'installing' && server.installProgress && (
-        <div
-          style={{
-            background: '#1c1e21',
-            color: '#fff',
-            borderRadius: 8,
-            padding: 16,
-            marginBottom: 20,
-          }}
-        >
+      {server.status === 'installing' && server.installProgress && (() => {
+        const stage = server.installProgress.stage;
+        const pct = Math.max(0, Math.min(100, server.installProgress.percent));
+        const isModpackFlow =
+          stage === 'archive' || stage === 'overrides' || stage === 'mods' || stage === 'scan' || Boolean(installingPackId) || uploadingPack;
+        const steps = [
+          { key: 'archive', label: '1. Archive' },
+          { key: 'mods', label: '2. Mods' },
+          { key: 'scan', label: '3. Scan & Config' },
+          { key: 'software', label: '4. Mod Loader' },
+        ];
+        const stageRank = (s: string) => {
+          if (s === 'archive') return 0;
+          if (s === 'overrides' || s === 'mods') return 1;
+          if (s === 'scan') return 2;
+          return 3;
+        };
+        const currentRank = stageRank(stage);
+
+        return (
           <div
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: 8,
-              fontSize: 14,
-              fontWeight: 700,
+              background: '#181b20',
+              color: '#fff',
+              borderRadius: 10,
+              padding: 18,
+              marginBottom: 20,
+              border: '1px solid rgba(38,184,50,0.35)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
             }}
           >
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Loader2 size={16} className="spin" color="#26b832" />
-              {server.installProgress.message}
-            </span>
-            <span>{server.installProgress.percent}%</span>
-          </div>
-          <div className="progress-track">
             <div
-              className="progress-fill"
-              style={{ width: `${server.installProgress.percent}%` }}
-            />
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 10,
+                gap: 12,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                <Loader2 size={18} className="spin" color="#26b832" style={{ flexShrink: 0 }} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#4ade80', fontWeight: 700 }}>
+                    {isModpackFlow ? 'Installing Modpack' : 'Installing Server Software'}
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#f3f4f6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {server.installProgress.message}
+                  </div>
+                </div>
+              </div>
+              <span style={{ fontSize: 18, fontWeight: 800, color: '#4ade80', flexShrink: 0 }}>
+                {pct}%
+              </span>
+            </div>
+
+            <div className="progress-track" style={{ height: 10, borderRadius: 999, overflow: 'hidden' }}>
+              <div
+                className="progress-fill"
+                style={{ width: `${pct}%`, transition: 'width 220ms ease' }}
+              />
+            </div>
+
+            {isModpackFlow && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                  gap: 8,
+                  marginTop: 14,
+                }}
+              >
+                {steps.map((st, idx) => {
+                  const done = idx < currentRank;
+                  const active = idx === currentRank;
+                  return (
+                    <div
+                      key={st.key}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
+                        padding: '6px 8px',
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        background: done
+                          ? 'rgba(38,184,50,0.18)'
+                          : active
+                          ? 'rgba(14,165,233,0.18)'
+                          : 'rgba(255,255,255,0.05)',
+                        color: done ? '#4ade80' : active ? '#38bdf8' : '#9ca3af',
+                        border: active ? '1px solid rgba(56,189,248,0.45)' : '1px solid transparent',
+                      }}
+                    >
+                      {done ? (
+                        <Check size={13} />
+                      ) : active ? (
+                        <Loader2 size={13} className="spin" />
+                      ) : null}
+                      <span>{st.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {locked && server.status !== 'installing' && (
         <div

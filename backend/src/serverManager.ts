@@ -1049,6 +1049,25 @@ class ServerManager {
     return deleted;
   }
 
+  setInstallProgress(
+    id: string,
+    progress: { stage: string; percent: number; message: string } | null
+  ): void {
+    if (!store.has(id)) return;
+    if (progress) {
+      this.updateState(id, {
+        status: 'installing',
+        installProgress: progress,
+      });
+    } else {
+      const curr = this.getOrInitState(id);
+      this.updateState(id, {
+        status: curr.status === 'installing' ? 'offline' : curr.status,
+        installProgress: null,
+      });
+    }
+  }
+
   refreshServer(id: string): void {
     const cfg = store.get(id);
     if (!cfg) return;

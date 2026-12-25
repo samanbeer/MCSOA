@@ -1,6 +1,7 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { analyzeCrash } from './crashAnalyzer.js';
@@ -30,6 +31,43 @@ const MAX_CONSOLE_LINES = 500;
 const MAX_TPS_SAMPLES = 60;
 
 type EventListener = (event: WsEvent) => void;
+
+const execFileAsync = promisify(execFile);
+
+async function readProcessMemoryMb(pid: number): Promise<number | null> {
+  try {
+    if (process.platform === 'linux') {
+      const status = fs.readFileSync(`/proc/${pid}/status`, 'utf-8');
+      const match = status.match(/^VmRSS:\s+(\d+)\s+kB/m);
+      if (match) return Math.round(Number(match[1]) / 1024);
+      return null;
+    }
+    if (process.platform === 'darwin') {
+      const { stdout } = await execFileAsync('ps', ['-o', 'rss=', '-p', String(pid)], {
+        timeout: 2000,
+      });
+      const kb = Number(stdout.trim());
+      return Number.isFinite(kb) && kb > 0 ? Math.round(kb / 1024) : null;
+    }
+    if (process.platform === 'win32') {
+      const { stdout } = await execFileAsync(
+        'tasklist',
+        ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'],
+        { timeout: 3000 }
+      );
+      const cols = stdout.trim().split('","');
+      if (cols.length >= 5) {
+        const digits = cols[4].replace(/[^\d]/g, '');
+        const kb = Number(digits);
+        if (Number.isFinite(kb) && kb > 0) return Math.round(kb / 1024);
+      }
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 class ServerManager {
   private states = new Map<string, ServerRuntimeState>();
@@ -79,6 +117,7 @@ class ServerManager {
         crashDiagnosis: null,
         tps: null,
         mspt: null,
+        memoryUsedMb: null,
       };
       this.states.set(id, state);
     }
@@ -145,6 +184,13 @@ class ServerManager {
         child!.stdin.write(`${tpsCmd}\n`);
       } catch {
         // ignore write failure
+      }
+      if (child?.pid) {
+        void readProcessMemoryMb(child.pid).then((mb) => {
+          if (mb !== null && this.getOrInitState(id).status === 'online') {
+            this.updateState(id, { memoryUsedMb: mb });
+          }
+        });
       }
     };
     // Initial sample shortly after coming online, then every 8 seconds
@@ -734,6 +780,7 @@ class ServerManager {
         playerNames: [],
         tps: null,
         mspt: null,
+        memoryUsedMb: null,
         crashDiagnosis: cleanExit ? null : diagnosis,
         lastError: cleanExit
           ? null

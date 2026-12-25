@@ -353,10 +353,14 @@ export function DashboardPage({
 
       {/* Exaroton-style 4 Live Stat Widgets */}
       {(() => {
+        const memUsedMb =
+          server.status === 'online' && typeof server.memoryUsedMb === 'number'
+            ? server.memoryUsedMb
+            : null;
         const ramPct =
-          system && system.memTotalMb > 0
-            ? (system.memUsedMb / system.memTotalMb) * 100
-            : 0;
+          memUsedMb !== null && server.memoryMb > 0
+            ? Math.min(100, (memUsedMb / server.memoryMb) * 100)
+            : null;
         const cpuPct = system ? system.cpuPercent : 0;
         const tpsVal = server.status === 'online' ? server.tps : null;
         const tpsColor =
@@ -367,7 +371,14 @@ export function DashboardPage({
             : tpsVal >= 15
             ? '#e69100'
             : '#e5242b';
-        const ramColor = ramPct >= 90 ? '#e5242b' : ramPct >= 80 ? '#e69100' : undefined;
+        const ramColor =
+          ramPct === null
+            ? undefined
+            : ramPct >= 92
+            ? '#e5242b'
+            : ramPct >= 80
+            ? '#e69100'
+            : undefined;
         const cpuColor = cpuPct >= 90 ? '#e5242b' : cpuPct >= 80 ? '#e69100' : undefined;
 
         return (
@@ -396,14 +407,20 @@ export function DashboardPage({
               className="ex-stat-widget"
               style={ramColor ? { background: ramColor } : undefined}
               onClick={() => onNavigate('taskmanager')}
-              title="Open Task Manager"
+              title={
+                memUsedMb !== null
+                  ? `Server process: ${memUsedMb} MB / ${server.memoryMb} MB allocated`
+                  : `Allocated RAM: ${server.memoryMb} MB`
+              }
             >
               <div className="ex-stat-copy">
-                <div className="ex-stat-label">
-                  {system ? `${system.memTotalMb} MB RAM` : `${server.memoryMb} MB RAM`}
-                </div>
+                <div className="ex-stat-label">{server.memoryMb} MB RAM</div>
                 <div className="ex-stat-value">
-                  {system ? `${ramPct.toFixed(2)}%` : '—'}
+                  {server.status === 'online'
+                    ? ramPct !== null
+                      ? `${ramPct.toFixed(2)}%`
+                      : '...'
+                    : '—'}
                 </div>
               </div>
               <MemoryStick size={34} strokeWidth={2} className="ex-stat-icon" />

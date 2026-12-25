@@ -62,6 +62,7 @@ export interface ServerRuntimeState {
   crashDiagnosis: CrashDiagnosis | null;
   tps: number | null;
   mspt: number | null;
+  memoryUsedMb: number | null;
 }
 
 export interface ServerView extends ServerConfig, ServerRuntimeState {

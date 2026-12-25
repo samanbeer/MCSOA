@@ -55,6 +55,7 @@ export interface ServerView {
   crashDiagnosis?: CrashDiagnosis | null;
   tps: number | null;
   mspt: number | null;
+  memoryUsedMb?: number | null;
   address: string;
   lanAddress?: string;
   publicDomain?: string | null;

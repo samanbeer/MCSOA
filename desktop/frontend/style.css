@@ -59,7 +59,9 @@ body {
   position: relative;
   z-index: 1;
   padding: 18px 18px 16px;
+  min-height: 100vh;
   height: 100vh;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
 }
@@ -68,7 +70,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: 100%;
+  flex: 1 0 auto;
   animation: fadeIn 220ms ease;
 }
 
@@ -476,9 +478,13 @@ body {
   user-select: text;
 }
 
-/* 4-line Auto-Scroll Log Terminal */
+/* 4-line Auto-Scroll Log Terminal (grows cleanly when window is enlarged) */
 .log-card {
   padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 128px;
 }
 
 .log-header {
@@ -489,6 +495,7 @@ body {
   font-weight: 700;
   color: var(--text-muted);
   margin-bottom: 7px;
+  flex-shrink: 0;
 }
 
 .log-title {
@@ -515,8 +522,9 @@ body {
   font-family: 'Cascadia Mono', Consolas, monospace;
   font-size: 11.5px;
   line-height: 18px;
-  /* Exactly 4 visible lines + padding */
-  height: 88px;
+  /* Minimum 4 visible lines; expands smoothly when user enlarges the window */
+  flex: 1 1 88px;
+  min-height: 88px;
   overflow-y: auto;
   color: #cbd5e1;
   user-select: text;

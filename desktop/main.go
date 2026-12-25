@@ -22,9 +22,9 @@ func main() {
 	err := wails.Run(&options.App{
 		Title:             "MCSOA Manager",
 		Width:             520,
-		Height:            610,
-		MinWidth:          480,
-		MinHeight:         560,
+		Height:            650,
+		MinWidth:          500,
+		MinHeight:         620,
 		DisableResize:     false,
 		HideWindowOnClose: true,
 		BackgroundColour:  &options.RGBA{R: 20, G: 22, B: 25, A: 255},

@@ -31,4 +31,8 @@ func OpenFolder(path string) {
 	}
 }
 
+func RelaunchDelayed(exePath string) error {
+	return exec.Command(exePath).Start()
+}
+
 func CleanupOldExe() {}

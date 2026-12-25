@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
+	"time"
 )
 
 const (
@@ -73,11 +74,27 @@ func OpenFolder(path string) {
 	_ = cmd.Start()
 }
 
+func RelaunchDelayed(exePath string) error {
+	// Wait 2 seconds for old process to exit and release SingleInstanceLock, then start updated exe
+	cmd := exec.Command("cmd", "/C", fmt.Sprintf(`ping -n 3 127.0.0.1 >nul && start "" "%s"`, exePath))
+	HideWindow(cmd)
+	return cmd.Start()
+}
+
 func CleanupOldExe() {
 	exe, err := os.Executable()
 	if err != nil {
 		return
 	}
-	_ = os.Remove(exe + ".old")
-	_ = os.Remove(exe + ".new")
+	go func() {
+		// Retry for a few seconds until the previous process fully releases the .old file handle
+		for i := 0; i < 8; i++ {
+			errOld := os.Remove(exe + ".old")
+			_ = os.Remove(exe + ".new")
+			if errOld == nil || os.IsNotExist(errOld) {
+				return
+			}
+			time.Sleep(1 * time.Second)
+		}
+	}()
 }

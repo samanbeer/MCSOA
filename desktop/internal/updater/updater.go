@@ -11,12 +11,12 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/samanbeer/mcsoa-desktop/internal/paths"
+	"github.com/samanbeer/mcsoa-desktop/internal/platform"
 )
 
 const ManifestURL = "https://github.com/samanbeer/MCSOA/releases/download/core-latest/update-manifest.json"
@@ -355,8 +355,9 @@ func ApplyExeSelfUpdate(manifest *UpdateManifest, onProgress func(int, string)) 
 		return fmt.Errorf("could not move updated executable: %w", err)
 	}
 
-	cmd := exec.Command(exePath)
-	if err := cmd.Start(); err != nil {
+	// Launch the updated exe after a short delay so the old process exits cleanly
+	// and releases its SingleInstanceLock + file lock before the new version starts.
+	if err := platform.RelaunchDelayed(exePath); err != nil {
 		return err
 	}
 	onProgress(100, "Restarting into updated MCSOA...")

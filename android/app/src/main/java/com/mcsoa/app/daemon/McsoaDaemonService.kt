@@ -48,6 +48,7 @@ class McsoaDaemonService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var engine: RuntimeEngine? = null
     private var healthJob: Job? = null
+    private var statsNotifJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
 
@@ -106,6 +107,7 @@ class McsoaDaemonService : Service() {
 
     override fun onDestroy() {
         healthJob?.cancel()
+        statsNotifJob?.cancel()
         releaseLocks()
         scope.cancel()
         super.onDestroy()
@@ -130,7 +132,7 @@ class McsoaDaemonService : Service() {
             val lanIp = detectLanIp() ?: "127.0.0.1"
             appendLog("=== Attached to running MCSOA instance on port $activePort ===")
             updateState(DaemonState.RUNNING, "Online at http://$lanIp:$activePort")
-            updateNotification("${activeMode.label} • http://$lanIp:$activePort")
+            startLiveStatsNotificationLoop()
             return
         }
 
@@ -156,7 +158,7 @@ class McsoaDaemonService : Service() {
                 if (probeHealth(healthUrl)) {
                     val lanIp = detectLanIp() ?: "127.0.0.1"
                     updateState(DaemonState.RUNNING, "Online at http://$lanIp:$activePort")
-                    updateNotification("${activeMode.label} • http://$lanIp:$activePort")
+                    startLiveStatsNotificationLoop()
                     return@launch
                 }
                 delay(1000)
@@ -186,6 +188,7 @@ class McsoaDaemonService : Service() {
 
     private suspend fun stopEngineGracefully() {
         healthJob?.cancel()
+        statsNotifJob?.cancel()
         updateState(DaemonState.STOPPING, "Stopping Minecraft servers safely...")
         updateNotification("Saving worlds & stopping...")
 
@@ -317,12 +320,134 @@ class McsoaDaemonService : Service() {
         }
     }
 
-    private fun updateNotification(text: String) {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIF_ID, buildNotification(text))
+    private fun startLiveStatsNotificationLoop() {
+        statsNotifJob?.cancel()
+        statsNotifJob = scope.launch {
+            while (currentState == DaemonState.RUNNING) {
+                try {
+                    refreshLiveStatsNotification()
+                } catch (_: Exception) {
+                }
+                delay(10_000)
+            }
+        }
     }
 
-    private fun buildNotification(contentText: String): Notification {
+    private fun refreshLiveStatsNotification() {
+        val serversJson = httpGetText("http://127.0.0.1:$activePort/api/servers") ?: return
+        val systemJson = httpGetText("http://127.0.0.1:$activePort/api/system")
+
+        val arr = if (serversJson.trimStart().startsWith("{")) {
+            JSONObject(serversJson).optJSONArray("servers") ?: JSONArray()
+        } else {
+            JSONArray(serversJson)
+        }
+
+        val upServers = mutableListOf<JSONObject>()
+        for (i in 0 until arr.length()) {
+            val srv = arr.getJSONObject(i)
+            val st = srv.optString("status")
+            if (st == "online" || st == "starting") {
+                upServers.add(srv)
+            }
+        }
+
+        if (upServers.isEmpty()) {
+            updateNotification(
+                title = "MCSOA • No server running",
+                text = "Idle • Tap Open to start a server"
+            )
+            return
+        }
+
+        var totalOnline = 0
+        var totalMax = 0
+        var earliestStartMs = Long.MAX_VALUE
+        var serverMemUsedMb = -1
+        var serverMemLimitMb = 0
+
+        for (srv in upServers) {
+            totalOnline += srv.optInt("playersOnline", 0)
+            totalMax += srv.optInt("playersMax", 20)
+            val started = srv.optLong("startedAt", 0L)
+            if (started > 0L && started < earliestStartMs) earliestStartMs = started
+            if (!srv.isNull("memoryUsedMb")) {
+                val used = srv.optInt("memoryUsedMb", -1)
+                if (used >= 0) {
+                    if (serverMemUsedMb < 0) serverMemUsedMb = 0
+                    serverMemUsedMb += used
+                }
+            }
+            serverMemLimitMb += srv.optInt("memoryMb", 0)
+        }
+
+        var cpuPct = 0
+        var sysRamPct = 0
+        if (systemJson != null) {
+            runCatching {
+                val sys = JSONObject(systemJson)
+                cpuPct = sys.optDouble("cpuPercent", 0.0).toInt().coerceIn(0, 100)
+                val used = sys.optDouble("memUsedMb", 0.0)
+                val total = sys.optDouble("memTotalMb", 0.0)
+                if (total > 0) sysRamPct = ((used / total) * 100.0).toInt().coerceIn(0, 100)
+            }
+        }
+
+        val ramPct = if (serverMemUsedMb >= 0 && serverMemLimitMb > 0) {
+            ((serverMemUsedMb.toDouble() / serverMemLimitMb.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+        } else {
+            sysRamPct
+        }
+
+        val uptimeStr = if (earliestStartMs < Long.MAX_VALUE) {
+            formatUptime(System.currentTimeMillis() - earliestStartMs)
+        } else {
+            "starting"
+        }
+
+        val title = if (upServers.size == 1) {
+            val first = upServers[0]
+            val name = first.optString("name", "Server")
+            val st = if (first.optString("status") == "starting") "Starting" else "Online"
+            "$name • $st ($totalOnline/$totalMax)"
+        } else {
+            "${upServers.size} servers UP • $totalOnline/$totalMax players"
+        }
+
+        val body = "CPU $cpuPct% • RAM $ramPct% • Players $totalOnline/$totalMax • Up $uptimeStr"
+        updateNotification(title = title, text = body)
+    }
+
+    private fun httpGetText(url: String): String? {
+        return try {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            conn.connectTimeout = 1500
+            conn.readTimeout = 2000
+            if (conn.responseCode != 200) return null
+            conn.inputStream.bufferedReader().readText()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun formatUptime(ms: Long): String {
+        val totalSec = (ms / 1000L).coerceAtLeast(0L)
+        val days = totalSec / 86400
+        val hours = (totalSec % 86400) / 3600
+        val mins = (totalSec % 3600) / 60
+        return when {
+            days > 0 -> "${days}d ${hours}h"
+            hours > 0 -> "${hours}h ${mins}m"
+            else -> "${mins}m"
+        }
+    }
+
+    private fun updateNotification(text: String, title: String = "MCSOA is running") {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIF_ID, buildNotification(text, title))
+    }
+
+    private fun buildNotification(contentText: String, title: String = "MCSOA is running"): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -341,8 +466,9 @@ class McsoaDaemonService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("MCSOA is running")
+            .setContentTitle(title)
             .setContentText(contentText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openPending)

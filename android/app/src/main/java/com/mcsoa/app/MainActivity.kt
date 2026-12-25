@@ -525,20 +525,36 @@ class MainActivity : AppCompatActivity() {
                 return@launch
             }
 
-            pendingUpdate = result
-            val label = when {
-                result.apkUpdateAvailable -> "New MCSOA App v${result.manifest.apkVersionName} available"
-                else -> "MCSOA Core ${result.manifest.coreVersion} available"
+            // Respect user's "Skip this version" choice on automatic checks (newer versions still notify & jump directly)
+            val cfg = AppConfig.load(this@MainActivity)
+            val effectiveApk = result.apkUpdateAvailable &&
+                (force || result.manifest.apkVersionCode > cfg.skippedApkVersionCode)
+            val effectiveCore = result.coreUpdateAvailable &&
+                (force || result.manifest.coreVersion != cfg.skippedCoreVersion)
+
+            if (!effectiveApk && !effectiveCore) {
+                updateBanner.visibility = View.GONE
+                return@launch
             }
 
-            if (result.runningServers > 0) {
+            val filteredResult = result.copy(
+                apkUpdateAvailable = effectiveApk,
+                coreUpdateAvailable = effectiveCore
+            )
+            pendingUpdate = filteredResult
+            val label = when {
+                filteredResult.apkUpdateAvailable -> "New MCSOA App v${filteredResult.manifest.apkVersionName} available"
+                else -> "MCSOA Core ${filteredResult.manifest.coreVersion} available"
+            }
+
+            if (filteredResult.runningServers > 0) {
                 // NEVER kick players mid-game: show non-intrusive banner with What's New
                 updateBannerText.text = "$label (server online — tap for What's New)"
                 updateBanner.visibility = View.VISIBLE
             } else {
                 updateBanner.visibility = View.VISIBLE
                 updateBannerText.text = label
-                showUpdateDialog(result)
+                showUpdateDialog(filteredResult)
             }
         }
     }
@@ -573,6 +589,17 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     performCoreOtaUpdate(result)
                 }
+            }
+            .setNeutralButton("Skip version") { _, _ ->
+                val cfg = AppConfig.load(this)
+                val updated = if (isApk) {
+                    cfg.copy(skippedApkVersionCode = m.apkVersionCode)
+                } else {
+                    cfg.copy(skippedCoreVersion = m.coreVersion)
+                }
+                AppConfig.save(this, updated)
+                updateBanner.visibility = View.GONE
+                pendingUpdate = null
             }
             .setNegativeButton("Later", null)
             .show()

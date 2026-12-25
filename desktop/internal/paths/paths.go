@@ -8,10 +8,12 @@ import (
 )
 
 type ManagerSettings struct {
-	AutoOpenBrowser bool `json:"autoOpenBrowser"`
-	StartWithOS     bool `json:"startWithOS"`
-	PreventSleep    bool `json:"preventSleep"`
-	Port            int  `json:"port"`
+	AutoOpenBrowser     bool   `json:"autoOpenBrowser"`
+	StartWithOS         bool   `json:"startWithOS"`
+	PreventSleep        bool   `json:"preventSleep"`
+	Port                int    `json:"port"`
+	SkippedCoreVersion  string `json:"skippedCoreVersion,omitempty"`
+	SkippedAppCode      int    `json:"skippedAppCode,omitempty"`
 }
 
 func DefaultSettings() ManagerSettings {

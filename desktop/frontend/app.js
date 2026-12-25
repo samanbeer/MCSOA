@@ -207,6 +207,22 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  $('btnSkipUpdate').addEventListener('click', async () => {
+    if (!pendingUpdate || !currentState) return;
+    const m = pendingUpdate.manifest;
+    const isMac = navigator.platform.toLowerCase().includes('mac');
+    const updated = { ...currentState.settings };
+    if (pendingUpdate.exeUpdateAvailable) {
+      updated.skippedAppCode = isMac ? m.macosVersionCode : m.windowsVersionCode;
+    } else {
+      updated.skippedCoreVersion = m.coreVersion;
+    }
+    currentState.settings = updated;
+    await window.go.main.App.UpdateSettings(updated);
+    pendingUpdate = null;
+    $('updateBanner').classList.add('hidden');
+  });
+
   $('btnApplyUpdate').addEventListener('click', async () => {
     if (!pendingUpdate) return;
     $('updateBanner').classList.add('hidden');
@@ -233,12 +249,18 @@ window.addEventListener('DOMContentLoaded', async () => {
   } else {
     hydrateManager(state);
     showView('manager');
-    // Always check for Core & MCSOA.exe updates on startup
+    // Always check for Core & App updates on startup (respecting skipped versions; newer versions jump directly)
     void (async () => {
       try {
         const res = await window.go.main.App.CheckForUpdates();
-        if (res && (res.coreUpdateAvailable || res.exeUpdateAvailable)) {
-          showUpdateBanner(res);
+        if (!res) return;
+        const m = res.manifest;
+        const isMac = navigator.platform.toLowerCase().includes('mac');
+        const remoteAppCode = isMac ? m.macosVersionCode : m.windowsVersionCode;
+        const effExe = res.exeUpdateAvailable && remoteAppCode > (state.settings.skippedAppCode || 0);
+        const effCore = res.coreUpdateAvailable && m.coreVersion !== (state.settings.skippedCoreVersion || '');
+        if (effExe || effCore) {
+          showUpdateBanner({ ...res, exeUpdateAvailable: effExe, coreUpdateAvailable: effCore });
         }
       } catch {}
     })();

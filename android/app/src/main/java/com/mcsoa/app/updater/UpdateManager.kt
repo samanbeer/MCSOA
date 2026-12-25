@@ -40,7 +40,8 @@ data class UpdateCheckResult(
 object UpdateManager {
 
     fun fetchManifest(): UpdateManifest {
-        val conn = openFollowRedirects(BuildConfig.UPDATE_MANIFEST_URL)
+        val bustUrl = "${BuildConfig.UPDATE_MANIFEST_URL}?t=${System.currentTimeMillis() / 1000}"
+        val conn = openFollowRedirects(bustUrl)
         val text = conn.inputStream.bufferedReader().readText()
         val json = JSONObject(text)
 

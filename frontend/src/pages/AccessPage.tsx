@@ -1,10 +1,13 @@
-import { KeyRound, Plus, Shield, Trash2 } from 'lucide-react';
+import { KeyRound, Plus, Shield, Trash2, Wifi } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { AuthUser } from '../types';
 
 export function AccessPage() {
   const [enabled, setEnabled] = useState(false);
+  const [allowLanAccess, setAllowLanAccess] = useState(true);
+  const [isMobile, setIsMobile] = useState(false);
+  const [lanIp, setLanIp] = useState('');
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -15,6 +18,9 @@ export function AccessPage() {
     try {
       const res = await api.listUsers();
       setEnabled(res.enabled);
+      setAllowLanAccess(res.allowLanAccess);
+      setIsMobile(res.isMobile);
+      setLanIp(res.lanIp);
       setUsers(res.users);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -48,6 +54,16 @@ export function AccessPage() {
     }
   };
 
+  const handleToggleLan = async () => {
+    setError(null);
+    try {
+      const res = await api.toggleLanAccess(!allowLanAccess);
+      setAllowLanAccess(res.allowLanAccess);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleDelete = async (id: string) => {
     if (!window.confirm('Delete this user?')) return;
     try {
@@ -67,6 +83,27 @@ export function AccessPage() {
       {error && <div className="alert-error">{error}</div>}
 
       <div className="options-section">
+        <div className="option-card" style={{ marginBottom: 10 }}>
+          <div>
+            <div className="option-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Wifi size={18} color={allowLanAccess ? '#26b832' : '#6b7280'} />
+              Allow Local Network (LAN) Dashboard Access
+            </div>
+            <div className="option-desc">
+              {allowLanAccess
+                ? `Other devices on your Wi-Fi can open this panel at http://${lanIp || 'this-device'}:${window.location.port || '3000'}.`
+                : isMobile
+                ? 'Private by default on mobile — dashboard is accessible only on this device. Your Minecraft server still accepts players normally.'
+                : 'Dashboard is accessible only from this device (localhost).'}
+            </div>
+          </div>
+          <button
+            type="button"
+            className={`toggle-switch ${allowLanAccess ? 'on' : ''}`}
+            onClick={() => void handleToggleLan()}
+          />
+        </div>
+
         <div className="option-card">
           <div>
             <div className="option-label" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

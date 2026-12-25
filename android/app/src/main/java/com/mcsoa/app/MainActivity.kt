@@ -37,6 +37,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.mcsoa.app.bootstrap.RootfsInstaller
 import com.mcsoa.app.daemon.DaemonContract
 import com.mcsoa.app.daemon.DaemonState
@@ -637,31 +638,61 @@ class MainActivity : AppCompatActivity() {
     private fun showNativeSettingsDialog() {
         val config = AppConfig.load(this)
         val coreVer = AppConfig.readInstalledCoreVersion(this)
-        val items = arrayOf(
-            "Mode: ${config.mode.label} (Switch)",
-            "Check for Updates (Core: $coreVer • App: ${BuildConfig.VERSION_NAME})",
-            "Battery Optimization Exemption",
-            "View App Logs",
-            "Restart MCSOA",
-            "Stop & Exit"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("MCSOA Settings")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> toggleExecutionMode()
-                    1 -> checkForUpdatesIfNeeded(force = true)
-                    2 -> ensureBatteryOptimizationExempt(forcePrompt = true)
-                    3 -> showLogsDialog()
-                    4 -> restartDaemonService()
-                    5 -> {
-                        stopDaemonService()
-                        finish()
-                    }
-                }
-            }
-            .setNegativeButton("Close", null)
-            .show()
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val batteryExempt = pm.isIgnoringBatteryOptimizations(packageName)
+
+        val dialog = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.dialog_settings, null)
+        dialog.setContentView(view)
+
+        view.findViewById<TextView>(R.id.tvSettingsVersions).text =
+            "App v${BuildConfig.VERSION_NAME}  •  Core $coreVer"
+        view.findViewById<TextView>(R.id.tvSettingsModeValue).text = config.mode.label
+
+        val tvBatteryStatus = view.findViewById<TextView>(R.id.tvSettingsBatteryStatus)
+        val tvBatteryBadge = view.findViewById<TextView>(R.id.tvSettingsBatteryBadge)
+        if (batteryExempt) {
+            tvBatteryStatus.text = "Unrestricted background hosting active"
+            tvBatteryBadge.text = "Allowed"
+            tvBatteryBadge.setTextColor(0xFF4ADE80.toInt())
+            tvBatteryBadge.setBackgroundColor(0xFF1E3A2F.toInt())
+        } else {
+            tvBatteryStatus.text = "Tap to prevent Android from sleeping your server"
+            tvBatteryBadge.text = "Enable"
+            tvBatteryBadge.setTextColor(0xFFFBBF24.toInt())
+            tvBatteryBadge.setBackgroundColor(0xFF3F2E14.toInt())
+        }
+
+        view.findViewById<View>(R.id.btnCloseSettings).setOnClickListener {
+            dialog.dismiss()
+        }
+        view.findViewById<View>(R.id.rowSwitchMode).setOnClickListener {
+            dialog.dismiss()
+            toggleExecutionMode()
+        }
+        view.findViewById<View>(R.id.rowBattery).setOnClickListener {
+            dialog.dismiss()
+            ensureBatteryOptimizationExempt(forcePrompt = true)
+        }
+        view.findViewById<View>(R.id.btnSettingsCheckUpdate).setOnClickListener {
+            dialog.dismiss()
+            checkForUpdatesIfNeeded(force = true)
+        }
+        view.findViewById<View>(R.id.btnSettingsLogs).setOnClickListener {
+            dialog.dismiss()
+            showLogsDialog()
+        }
+        view.findViewById<View>(R.id.btnSettingsRestart).setOnClickListener {
+            dialog.dismiss()
+            restartDaemonService()
+        }
+        view.findViewById<View>(R.id.btnSettingsStop).setOnClickListener {
+            dialog.dismiss()
+            stopDaemonService()
+            finish()
+        }
+
+        dialog.show()
     }
 
     private fun toggleExecutionMode() {

@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import { DATA_DIR, ensureDataDirs } from '../store.js';
+import { detectLanIp } from '../system.js';
 
 export type UserRole = 'admin' | 'operator' | 'viewer';
 
@@ -18,17 +19,29 @@ export interface StoredUser {
 
 interface AuthConfig {
   enabled: boolean;
+  allowLanAccess?: boolean;
   secret: string;
   users: StoredUser[];
+}
+
+export function isMobileEnvironment(): boolean {
+  if (process.env.MCSOA_MOBILE === '1' || process.env.MCSOA_MOBILE === 'true') {
+    return true;
+  }
+  if (process.cwd().includes('com.mcsoa.app')) return true;
+  if (fs.existsSync('/system/build.prop')) return true;
+  return false;
 }
 
 const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
 
 function loadAuth(): AuthConfig {
   ensureDataDirs();
+  const defaultLan = !isMobileEnvironment();
   if (!fs.existsSync(AUTH_FILE)) {
     const fresh: AuthConfig = {
       enabled: false,
+      allowLanAccess: defaultLan,
       secret: crypto.randomBytes(32).toString('hex'),
       users: [],
     };
@@ -36,10 +49,15 @@ function loadAuth(): AuthConfig {
     return fresh;
   }
   try {
-    return JSON.parse(fs.readFileSync(AUTH_FILE, 'utf-8')) as AuthConfig;
+    const parsed = JSON.parse(fs.readFileSync(AUTH_FILE, 'utf-8')) as AuthConfig;
+    if (typeof parsed.allowLanAccess !== 'boolean') {
+      parsed.allowLanAccess = defaultLan;
+    }
+    return parsed;
   } catch {
     return {
       enabled: false,
+      allowLanAccess: defaultLan,
       secret: crypto.randomBytes(32).toString('hex'),
       users: [],
     };
@@ -47,6 +65,16 @@ function loadAuth(): AuthConfig {
 }
 
 let authConfig = loadAuth();
+
+export function isLanAccessAllowed(): boolean {
+  return authConfig.allowLanAccess ?? !isMobileEnvironment();
+}
+
+export function isLoopbackIp(rawIp: string | null | undefined): boolean {
+  if (!rawIp) return true;
+  const ip = rawIp.trim();
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1' || ip === 'localhost';
+}
 
 function saveAuth(): void {
   ensureDataDirs();
@@ -172,6 +200,9 @@ accessRoutes.post('/logout', (c) => {
 accessRoutes.get('/users', (c) => {
   return c.json({
     enabled: authConfig.enabled,
+    allowLanAccess: isLanAccessAllowed(),
+    isMobile: isMobileEnvironment(),
+    lanIp: detectLanIp(),
     users: authConfig.users.map((u) => ({
       id: u.id,
       username: u.username,
@@ -179,6 +210,13 @@ accessRoutes.get('/users', (c) => {
       createdAt: u.createdAt,
     })),
   });
+});
+
+accessRoutes.patch('/lan', async (c) => {
+  const body = (await c.req.json()) as { allowLanAccess?: boolean };
+  authConfig.allowLanAccess = Boolean(body.allowLanAccess);
+  saveAuth();
+  return c.json({ allowLanAccess: authConfig.allowLanAccess });
 });
 
 accessRoutes.post('/users', async (c) => {

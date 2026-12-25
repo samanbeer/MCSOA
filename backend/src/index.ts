@@ -4,7 +4,12 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { detectSystemJava } from './javaManager.js';
 import { relayClient } from './relayClient.js';
-import { accessRoutes, authMiddleware } from './routes/access.js';
+import {
+  accessRoutes,
+  authMiddleware,
+  isLanAccessAllowed,
+  isLoopbackIp,
+} from './routes/access.js';
 import { backupsRoutes } from './routes/backups.js';
 import { contentRoutes } from './routes/content.js';
 import { filesRoutes } from './routes/files.js';
@@ -189,7 +194,10 @@ async function startServer(): Promise<void> {
           port: number;
           fetch: (
             req: Request,
-            server: { upgrade: (req: Request) => boolean }
+            server: {
+              upgrade: (req: Request) => boolean;
+              requestIP?: (req: Request) => { address: string } | null;
+            }
           ) => Response | Promise<Response> | undefined;
           websocket: {
             open: (ws: WsClient) => void;
@@ -206,6 +214,13 @@ async function startServer(): Promise<void> {
       hostname: HOST,
       port: PORT,
       fetch(req, server) {
+        const clientIp = server.requestIP?.(req)?.address;
+        if (!isLanAccessAllowed() && !isLoopbackIp(clientIp)) {
+          return new Response(
+            'MCSOA Dashboard LAN access is disabled on this device. Enable "Allow LAN Dashboard Access" in MCSOA -> Access.',
+            { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+          );
+        }
         const url = new URL(req.url);
         if (url.pathname === '/ws') {
           if (server.upgrade(req)) {
@@ -259,7 +274,17 @@ async function startServer(): Promise<void> {
     const { WebSocketServer } = await import('ws');
 
     const httpServer = serve({
-      fetch: app.fetch,
+      fetch: (req, env) => {
+        const incoming = (env as { incoming?: { socket?: { remoteAddress?: string } } })?.incoming;
+        const clientIp = incoming?.socket?.remoteAddress;
+        if (!isLanAccessAllowed() && !isLoopbackIp(clientIp)) {
+          return new Response(
+            'MCSOA Dashboard LAN access is disabled on this device. Enable "Allow LAN Dashboard Access" in MCSOA -> Access.',
+            { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+          );
+        }
+        return app.fetch(req, env);
+      },
       hostname: HOST,
       port: PORT,
     });
@@ -269,7 +294,11 @@ async function startServer(): Promise<void> {
       path: '/ws',
     });
 
-    wss.on('connection', (ws) => {
+    wss.on('connection', (ws, req) => {
+      if (!isLanAccessAllowed() && !isLoopbackIp(req.socket.remoteAddress)) {
+        ws.close(4003, 'LAN dashboard access is disabled');
+        return;
+      }
       const client: WsClient = {
         send: (data: string) => {
           if (ws.readyState === ws.OPEN) {

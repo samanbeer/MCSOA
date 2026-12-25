@@ -51,7 +51,18 @@ export const api = {
     }),
   logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
   listUsers: () =>
-    request<{ enabled: boolean; users: AuthUser[] }>('/api/auth/users'),
+    request<{
+      enabled: boolean;
+      allowLanAccess: boolean;
+      isMobile: boolean;
+      lanIp: string;
+      users: AuthUser[];
+    }>('/api/auth/users'),
+  toggleLanAccess: (allowLanAccess: boolean) =>
+    request<{ allowLanAccess: boolean }>('/api/auth/lan', {
+      method: 'PATCH',
+      body: JSON.stringify({ allowLanAccess }),
+    }),
   createUser: (username: string, password: string, role: AuthUser['role']) =>
     request<{ user: AuthUser }>('/api/auth/users', {
       method: 'POST',

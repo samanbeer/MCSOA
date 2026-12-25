@@ -63,6 +63,7 @@ class ProotEngine(
             "HOME=/root",
             "TERM=xterm-256color",
             "PORT=$port",
+            "MCSOA_MOBILE=1",
             "PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "/bin/bash", "/opt/mcsoa/start.sh"
         )

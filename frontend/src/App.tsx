@@ -443,6 +443,7 @@ export default function App() {
         return (
           <DashboardPage
             server={selectedServer}
+            system={system}
             onNavigate={navigateTab}
             onServerUpdated={handleServerUpdated}
           />

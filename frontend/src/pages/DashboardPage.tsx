@@ -1,11 +1,13 @@
 import {
-  Activity,
   AlertTriangle,
   Check,
   Cog,
   Copy,
+  Cpu,
+  Gauge,
   Globe,
   Loader2,
+  MemoryStick,
   Plug,
   Power,
   RotateCw,
@@ -20,10 +22,11 @@ import { useState } from 'react';
 import { api } from '../api';
 import { ConnectModal } from '../components/ConnectModal';
 import { EulaModal } from '../components/EulaModal';
-import type { NavTab, ServerView } from '../types';
+import type { NavTab, ServerView, SystemStats } from '../types';
 
 interface DashboardPageProps {
   server: ServerView;
+  system: SystemStats | null;
   onNavigate: (tab: NavTab) => void;
   onServerUpdated: (server: ServerView) => void;
 }
@@ -37,6 +40,7 @@ const SOFTWARE_LABELS: Record<string, string> = {
 
 export function DashboardPage({
   server,
+  system,
   onNavigate,
   onServerUpdated,
 }: DashboardPageProps) {
@@ -347,6 +351,111 @@ export function DashboardPage({
         )}
       </div>
 
+      {/* Exaroton-style 4 Live Stat Widgets */}
+      {(() => {
+        const ramPct =
+          system && system.memTotalMb > 0
+            ? (system.memUsedMb / system.memTotalMb) * 100
+            : 0;
+        const cpuPct = system ? system.cpuPercent : 0;
+        const tpsVal = server.status === 'online' ? server.tps : null;
+        const tpsColor =
+          tpsVal === null
+            ? undefined
+            : tpsVal >= 18
+            ? undefined
+            : tpsVal >= 15
+            ? '#e69100'
+            : '#e5242b';
+        const ramColor = ramPct >= 90 ? '#e5242b' : ramPct >= 80 ? '#e69100' : undefined;
+        const cpuColor = cpuPct >= 90 ? '#e5242b' : cpuPct >= 80 ? '#e69100' : undefined;
+
+        return (
+          <div className="ex-stat-widgets">
+            <button
+              type="button"
+              className="ex-stat-widget"
+              onClick={() => onNavigate('players')}
+              title={
+                server.playerNames.length > 0
+                  ? `Online: ${server.playerNames.join(', ')}`
+                  : 'Manage players'
+              }
+            >
+              <div className="ex-stat-copy">
+                <div className="ex-stat-label">Players</div>
+                <div className="ex-stat-value">
+                  {server.playersOnline}/{server.playersMax}
+                </div>
+              </div>
+              <Users size={34} strokeWidth={2} className="ex-stat-icon" />
+            </button>
+
+            <button
+              type="button"
+              className="ex-stat-widget"
+              style={ramColor ? { background: ramColor } : undefined}
+              onClick={() => onNavigate('taskmanager')}
+              title="Open Task Manager"
+            >
+              <div className="ex-stat-copy">
+                <div className="ex-stat-label">
+                  {system ? `${system.memTotalMb} MB RAM` : `${server.memoryMb} MB RAM`}
+                </div>
+                <div className="ex-stat-value">
+                  {system ? `${ramPct.toFixed(2)}%` : '—'}
+                </div>
+              </div>
+              <MemoryStick size={34} strokeWidth={2} className="ex-stat-icon" />
+            </button>
+
+            <button
+              type="button"
+              className="ex-stat-widget"
+              style={cpuColor ? { background: cpuColor } : undefined}
+              onClick={() => onNavigate('taskmanager')}
+              title="Open Task Manager"
+            >
+              <div className="ex-stat-copy">
+                <div className="ex-stat-label">
+                  {system ? `${system.cpuCores} CPU cores` : 'CPU'}
+                </div>
+                <div className="ex-stat-value">
+                  {system ? `${cpuPct.toFixed(2)}%` : '—'}
+                </div>
+              </div>
+              <Cpu size={34} strokeWidth={2} className="ex-stat-icon" />
+            </button>
+
+            <button
+              type="button"
+              className="ex-stat-widget"
+              style={tpsColor ? { background: tpsColor } : undefined}
+              onClick={() => onNavigate('taskmanager')}
+              title={
+                server.mspt !== null && server.status === 'online'
+                  ? `MSPT: ${server.mspt.toFixed(1)} ms`
+                  : 'Server TPS'
+              }
+            >
+              <div className="ex-stat-copy">
+                <div className="ex-stat-label">TPS</div>
+                <div className="ex-stat-value">
+                  {server.status === 'online'
+                    ? tpsVal !== null
+                      ? Number.isInteger(tpsVal)
+                        ? String(tpsVal)
+                        : tpsVal.toFixed(1)
+                      : '...'
+                    : '—'}
+                </div>
+              </div>
+              <Gauge size={34} strokeWidth={2} className="ex-stat-icon" />
+            </button>
+          </div>
+        );
+      })()}
+
       {/* Address Info Bar */}
       <div className="ex-info-group">
         <div className="ex-info-tab">
@@ -358,94 +467,6 @@ export function DashboardPage({
           <button className="btn-green" onClick={handleCopy}>
             {copied ? <Check size={14} /> : <Copy size={14} />}
             {copied ? 'Copied' : 'Copy'}
-          </button>
-        </div>
-      </div>
-
-      {/* Online Players Info Bar */}
-      <div className="ex-info-group">
-        <div className="ex-info-tab">
-          <Users size={13} />
-          Online Players
-        </div>
-        <div className="ex-info-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="ex-info-value">
-              {server.playersOnline} / {server.playersMax}
-            </span>
-            {server.status === 'online' ? (
-              server.playerNames.length > 0 ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  {server.playerNames.map((name) => (
-                    <span
-                      key={name}
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 700,
-                        padding: '2px 8px',
-                        borderRadius: 4,
-                        background: 'rgba(38, 184, 50, 0.18)',
-                        color: '#4ade80',
-                      }}
-                    >
-                      {name}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <span style={{ fontSize: 12.5, color: '#9ca3af', fontWeight: 500 }}>
-                  No players online
-                </span>
-              )
-            ) : (
-              <span style={{ fontSize: 12.5, color: '#9ca3af', fontWeight: 500 }}>
-                Server offline
-              </span>
-            )}
-          </div>
-          <button className="btn-green" onClick={() => onNavigate('players')}>
-            <Users size={14} />
-            Players
-          </button>
-        </div>
-      </div>
-
-      {/* Performance (TPS) Info Bar */}
-      <div className="ex-info-group">
-        <div className="ex-info-tab">
-          <Activity size={13} />
-          Performance (TPS)
-        </div>
-        <div className="ex-info-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span
-              className="ex-info-value"
-              style={{
-                color:
-                  server.status !== 'online' || server.tps === null
-                    ? undefined
-                    : server.tps >= 18
-                    ? '#4ade80'
-                    : server.tps >= 15
-                    ? '#fbbf24'
-                    : '#f87171',
-              }}
-            >
-              {server.status === 'online'
-                ? server.tps !== null
-                  ? `${server.tps.toFixed(1)} TPS`
-                  : 'Measuring...'
-                : 'Offline'}
-            </span>
-            {server.status === 'online' && server.mspt !== null && (
-              <span style={{ fontSize: 12.5, color: '#9ca3af', fontWeight: 600 }}>
-                ({server.mspt.toFixed(1)} ms MSPT)
-              </span>
-            )}
-          </div>
-          <button className="btn-green" onClick={() => onNavigate('taskmanager')}>
-            <Activity size={14} />
-            Task Manager
           </button>
         </div>
       </div>

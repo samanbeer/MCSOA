@@ -1,7 +1,6 @@
 const MAX_LOGS = 150;
 let currentState = null;
 let pendingUpdate = null;
-let logCount = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,13 +16,13 @@ function updateSetupStep(upd) {
     const icon = row.querySelector('.check-icon');
     if (upd.status === 'active') {
       row.classList.add('active');
-      icon.textContent = '◌';
+      icon.innerHTML = '◌';
     } else if (upd.status === 'done') {
       row.classList.add('done');
-      icon.textContent = '✓';
+      icon.innerHTML = '✓';
     } else if (upd.status === 'error') {
       row.classList.add('error');
-      icon.textContent = '!';
+      icon.innerHTML = '!';
     }
     const sub = $(`sub-${upd.stepId}`);
     if (sub && upd.message) sub.textContent = upd.message;
@@ -35,16 +34,19 @@ function updateSetupStep(upd) {
 
 function applyEngineStatus(st) {
   if (!st) return;
+  document.body.dataset.state = st.state || 'stopped';
+
   const pill = $('statusPill');
   pill.className = `status-pill ${st.state}`;
-  pill.textContent = st.state;
+  $('statusText').textContent = st.state === 'running' ? 'Online' : st.state;
 
   const btnPower = $('btnPower');
+  const label = $('btnPowerLabel');
   const isUp = st.state === 'running' || st.state === 'starting';
   const isBusy = st.state === 'starting' || st.state === 'stopping';
   btnPower.disabled = isBusy;
   btnPower.className = `btn btn-power ${isUp ? 'stop' : 'start'}`;
-  btnPower.textContent = st.state === 'stopping'
+  label.textContent = st.state === 'stopping'
     ? 'Stopping...'
     : st.state === 'starting'
     ? 'Starting...'
@@ -57,7 +59,7 @@ function applyEngineStatus(st) {
     $('dashboardUrl').textContent = st.dashboardUrl;
   }
   if (st.coreVersion && currentState) {
-    $('versionMeta').textContent = `App v${currentState.appVersion} • Core ${st.coreVersion}`;
+    $('versionMeta').textContent = `App v${currentState.appVersion}  •  Core ${st.coreVersion}`;
   }
 }
 
@@ -65,16 +67,21 @@ function appendLogLine(line) {
   const vp = $('logViewport');
   const div = document.createElement('div');
   div.className = 'log-line';
+  const lower = line.toLowerCase();
+  if (lower.includes('[error]') || lower.includes('error:') || lower.includes('failed')) {
+    div.classList.add('log-err');
+  } else if (lower.includes('http://') || lower.includes('online') || lower.includes('saved cleanly')) {
+    div.classList.add('log-ok');
+  } else if (line.startsWith('[MCSOA]')) {
+    div.classList.add('log-sys');
+  }
   div.textContent = line;
   vp.appendChild(div);
-  logCount++;
 
   while (vp.children.length > MAX_LOGS) {
     vp.removeChild(vp.firstChild);
-    logCount = vp.children.length;
   }
   $('logCounter').textContent = `${vp.children.length} / ${MAX_LOGS}`;
-  // Auto-scroll to bottom
   vp.scrollTop = vp.scrollHeight;
 }
 
@@ -94,12 +101,14 @@ function showUpdateBanner(res) {
 
 async function runSetupFlow() {
   $('setupErrorBox').classList.add('hidden');
+  document.body.dataset.state = 'starting';
   try {
     await window.go.main.App.RunFirstTimeSetup();
     const fresh = await window.go.main.App.GetInitialState();
     hydrateManager(fresh);
     showView('manager');
   } catch (err) {
+    document.body.dataset.state = 'error';
     $('setupErrorText').textContent = String(err);
     $('setupErrorBox').classList.remove('hidden');
   }
@@ -107,13 +116,12 @@ async function runSetupFlow() {
 
 function hydrateManager(state) {
   currentState = state;
-  $('versionMeta').textContent = `App v${state.appVersion} • Core ${state.coreVersion}`;
+  $('versionMeta').textContent = `App v${state.appVersion}  •  Core ${state.coreVersion}`;
   $('chkAutoOpen').checked = Boolean(state.settings.autoOpenBrowser);
   $('chkStartOS').checked = Boolean(state.settings.startWithOS);
   $('chkPreventSleep').checked = Boolean(state.settings.preventSleep);
 
   $('logViewport').innerHTML = '';
-  logCount = 0;
   for (const line of state.logs || []) {
     appendLogLine(line);
   }
@@ -133,7 +141,6 @@ async function saveToggles() {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
-  // Subscribe to Wails backend events
   if (window.runtime && window.runtime.EventsOn) {
     window.runtime.EventsOn('setup:progress', updateSetupStep);
     window.runtime.EventsOn('engine:status', applyEngineStatus);
@@ -166,7 +173,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     const url = $('dashboardUrl').textContent;
     try {
       await navigator.clipboard.writeText(url);
-      $('btnCopyUrl').textContent = 'Copied!';
+      $('btnCopyUrl').textContent = 'Copied ✓';
       setTimeout(() => { $('btnCopyUrl').textContent = 'Copy'; }, 1400);
     } catch {}
   });
@@ -176,21 +183,24 @@ window.addEventListener('DOMContentLoaded', async () => {
   $('chkPreventSleep').addEventListener('change', saveToggles);
 
   $('btnCheckUpdates').addEventListener('click', async () => {
-    $('btnCheckUpdates').disabled = true;
-    $('btnCheckUpdates').textContent = 'Checking...';
+    const btn = $('btnCheckUpdates');
+    const lbl = $('btnCheckUpdatesLabel');
+    btn.disabled = true;
+    lbl.textContent = 'Checking...';
     try {
       const res = await window.go.main.App.CheckForUpdates();
       if (res && (res.coreUpdateAvailable || res.exeUpdateAvailable)) {
         showUpdateBanner(res);
+        lbl.textContent = 'Check Updates';
       } else {
-        $('btnCheckUpdates').textContent = 'Up to date!';
-        setTimeout(() => { $('btnCheckUpdates').textContent = 'Check Updates'; }, 1800);
+        lbl.textContent = 'Up to date ✓';
+        setTimeout(() => { lbl.textContent = 'Check Updates'; }, 1800);
       }
     } catch {
-      $('btnCheckUpdates').textContent = 'Check failed';
-      setTimeout(() => { $('btnCheckUpdates').textContent = 'Check Updates'; }, 1800);
+      lbl.textContent = 'Check failed';
+      setTimeout(() => { lbl.textContent = 'Check Updates'; }, 1800);
     } finally {
-      $('btnCheckUpdates').disabled = false;
+      btn.disabled = false;
     }
   });
 
@@ -213,7 +223,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Boot UI
   const state = await window.go.main.App.GetInitialState();
   if (!state.bootstrapped) {
     showView('setup');

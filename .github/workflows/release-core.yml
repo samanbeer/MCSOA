@@ -98,6 +98,11 @@ jobs:
           WIN_URL=""
           WIN_SHA256=""
           WIN_CHANGELOG="Initial Windows MCSOA.exe release."
+          MAC_VERSION_CODE=1
+          MAC_VERSION_NAME="0.1.0-beta"
+          MAC_URL=""
+          MAC_SHA256=""
+          MAC_CHANGELOG="Initial Universal macOS release."
 
           if gh release download core-latest -p update-manifest.json -O prev-manifest.json 2>/dev/null; then
             APK_VERSION_CODE=$(jq -r '.apkVersionCode // 1' prev-manifest.json)
@@ -116,6 +121,11 @@ jobs:
             WIN_URL=$(jq -r '.windowsUrl // ""' prev-manifest.json)
             WIN_SHA256=$(jq -r '.windowsSha256 // ""' prev-manifest.json)
             WIN_CHANGELOG=$(jq -r '.windowsChangelog // "Windows MCSOA.exe updates."' prev-manifest.json)
+            MAC_VERSION_CODE=$(jq -r '.macosVersionCode // 1' prev-manifest.json)
+            MAC_VERSION_NAME=$(jq -r '.macosVersionName // "0.1.0-beta"' prev-manifest.json)
+            MAC_URL=$(jq -r '.macosUrl // ""' prev-manifest.json)
+            MAC_SHA256=$(jq -r '.macosSha256 // ""' prev-manifest.json)
+            MAC_CHANGELOG=$(jq -r '.macosChangelog // "macOS Universal app updates."' prev-manifest.json)
           fi
 
           if [ -n "$INPUT_CHANGELOG" ]; then
@@ -145,11 +155,18 @@ jobs:
             --arg windowsUrl "$WIN_URL" \
             --arg windowsSha256 "$WIN_SHA256" \
             --arg windowsChangelog "$WIN_CHANGELOG" \
+            --argjson macosVersionCode "$MAC_VERSION_CODE" \
+            --arg macosVersionName "$MAC_VERSION_NAME" \
+            --arg macosUrl "$MAC_URL" \
+            --arg macosSha256 "$MAC_SHA256" \
+            --arg macosChangelog "$MAC_CHANGELOG" \
             --arg rootfsArm64 "https://github.com/${REPO}/releases/download/rootfs-v1/debian-rootfs-arm64.tar.gz" \
             --arg rootfsX64 "https://github.com/${REPO}/releases/download/rootfs-v1/debian-rootfs-x86_64.tar.gz" \
             --arg bunArm64 "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip" \
             --arg bunX64 "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64.zip" \
             --arg bunWinX64 "https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip" \
+            --arg bunMacArm64 "https://github.com/oven-sh/bun/releases/latest/download/bun-darwin-aarch64.zip" \
+            --arg bunMacX64 "https://github.com/oven-sh/bun/releases/latest/download/bun-darwin-x64.zip" \
             '{
               coreVersion: $coreVersion,
               coreUrl: $coreUrl,
@@ -171,6 +188,11 @@ jobs:
               windowsUrl: $windowsUrl,
               windowsSha256: $windowsSha256,
               windowsChangelog: $windowsChangelog,
+              macosVersionCode: $macosVersionCode,
+              macosVersionName: $macosVersionName,
+              macosUrl: $macosUrl,
+              macosSha256: $macosSha256,
+              macosChangelog: $macosChangelog,
               rootfsUrls: {
                 "arm64-v8a": $rootfsArm64,
                 "x86_64": $rootfsX64
@@ -178,7 +200,9 @@ jobs:
               bunUrls: {
                 "arm64-v8a": $bunArm64,
                 "x86_64": $bunX64,
-                "windows-x64": $bunWinX64
+                "windows-x64": $bunWinX64,
+                "darwin-arm64": $bunMacArm64,
+                "darwin-x64": $bunMacX64
               }
             }' > update-manifest.json
 

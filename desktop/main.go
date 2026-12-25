@@ -6,6 +6,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -44,6 +45,16 @@ func main() {
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
 			Theme:                windows.Dark,
+		},
+		Mac: &mac.Options{
+			TitleBar:             mac.TitleBarDefault(),
+			Appearance:           mac.NSAppearanceNameDarkAqua,
+			WebviewIsTransparent: false,
+			WindowIsTranslucent:  false,
+			About: &mac.AboutInfo{
+				Title:   "MCSOA",
+				Message: "Minecraft Server On Anything\nCopyright (C) 2026 Tomáš Pachomov (samanbeer)",
+			},
 		},
 		OnStartup:     app.startup,
 		OnBeforeClose: app.beforeClose,

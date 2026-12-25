@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -31,6 +32,11 @@ type UpdateManifest struct {
 	WindowsURL         string            `json:"windowsUrl"`
 	WindowsSHA256      string            `json:"windowsSha256"`
 	WindowsChangelog   string            `json:"windowsChangelog"`
+	MacOSVersionCode   int               `json:"macosVersionCode"`
+	MacOSVersionName   string            `json:"macosVersionName"`
+	MacOSURL           string            `json:"macosUrl"`
+	MacOSSHA256        string            `json:"macosSha256"`
+	MacOSChangelog     string            `json:"macosChangelog"`
 	BunURLs            map[string]string `json:"bunUrls"`
 }
 
@@ -93,7 +99,12 @@ func CheckForUpdates(currentExeCode int, port int) (*UpdateCheckResult, error) {
 	}
 	installedCore := paths.ReadInstalledCoreVersion()
 	coreAvail := m.CoreURL != "" && m.CoreVersion != "" && m.CoreVersion != "dev" && m.CoreVersion != installedCore
-	exeAvail := m.WindowsURL != "" && m.WindowsVersionCode > currentExeCode
+	exeAvail := false
+	if runtime.GOOS == "darwin" {
+		exeAvail = m.MacOSURL != "" && m.MacOSVersionCode > currentExeCode
+	} else {
+		exeAvail = m.WindowsURL != "" && m.WindowsVersionCode > currentExeCode
+	}
 	return &UpdateCheckResult{
 		Manifest:            *m,
 		CoreUpdateAvailable: coreAvail,
@@ -317,6 +328,13 @@ func ApplyCoreUpdate(manifest *UpdateManifest, onProgress func(int, string)) err
 }
 
 func ApplyExeSelfUpdate(manifest *UpdateManifest, onProgress func(int, string)) error {
+	if runtime.GOOS == "darwin" {
+		// On macOS, open the DMG download URL directly so Gatekeeper/Finder handles drag-to-Applications cleanly
+		onProgress(100, "Opening macOS update download...")
+		platform.OpenBrowser(manifest.MacOSURL)
+		return nil
+	}
+
 	exePath, err := os.Executable()
 	if err != nil {
 		return err

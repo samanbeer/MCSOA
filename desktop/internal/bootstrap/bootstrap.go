@@ -10,7 +10,11 @@ import (
 	"github.com/samanbeer/mcsoa-desktop/internal/updater"
 )
 
-const fallbackBunWinX64 = "https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip"
+const (
+	fallbackBunWinX64    = "https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip"
+	fallbackBunMacArm64  = "https://github.com/oven-sh/bun/releases/latest/download/bun-darwin-aarch64.zip"
+	fallbackBunMacX64    = "https://github.com/oven-sh/bun/releases/latest/download/bun-darwin-x64.zip"
+)
 
 type StepUpdate struct {
 	StepID  string `json:"stepId"`
@@ -61,7 +65,14 @@ func RunFirstTimeSetup(emit func(StepUpdate)) error {
 		}
 		bunURL := manifest.BunURLs[bunKey]
 		if bunURL == "" {
-			bunURL = fallbackBunWinX64
+			switch bunKey {
+			case "darwin-arm64":
+				bunURL = fallbackBunMacArm64
+			case "darwin-x64":
+				bunURL = fallbackBunMacX64
+			default:
+				bunURL = fallbackBunWinX64
+			}
 		}
 
 		emit(StepUpdate{StepID: "bun", Status: "active", Message: "Downloading Bun runtime...", Percent: 15})

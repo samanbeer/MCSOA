@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/energye/systray"
 	"github.com/samanbeer/mcsoa-desktop/internal/bootstrap"
 	"github.com/samanbeer/mcsoa-desktop/internal/engine"
 	"github.com/samanbeer/mcsoa-desktop/internal/paths"
@@ -68,7 +67,7 @@ func NewApp(iconBytes []byte) *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	platform.CleanupOldExe()
-	go a.initSystemTray()
+	a.startSystemTray()
 
 	// If already bootstrapped, start MCSOA automatically & open dashboard in browser
 	if bootstrap.IsBootstrapped() {
@@ -87,7 +86,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 	q := a.quitting
 	a.mu.Unlock()
 	if !q {
-		// Hide to System Tray so Minecraft keeps running in background
+		// Hide window so Minecraft keeps running in background
 		runtime.WindowHide(ctx)
 		return true
 	}
@@ -96,50 +95,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 
 func (a *App) shutdown(ctx context.Context) {
 	a.supervisor.Stop()
-	systray.Quit()
-}
-
-func (a *App) initSystemTray() {
-	systray.Run(func() {
-		if len(a.iconBytes) > 0 {
-			systray.SetIcon(a.iconBytes)
-		}
-		systray.SetTitle("MCSOA")
-		systray.SetTooltip("MCSOA — Minecraft Server On Anything")
-
-		mShow := systray.AddMenuItem("Show MCSOA Manager", "Open manager window")
-		mDash := systray.AddMenuItem("Open Dashboard in Browser", "Open web panel")
-		systray.AddSeparator()
-		mStart := systray.AddMenuItem("Start MCSOA", "Start MCSOA engine")
-		mStop := systray.AddMenuItem("Stop MCSOA", "Stop MCSOA engine")
-		systray.AddSeparator()
-		mQuit := systray.AddMenuItem("Quit & Save Worlds", "Stop servers and exit")
-
-		mShow.Click(func() {
-			if a.ctx != nil {
-				runtime.WindowShow(a.ctx)
-				runtime.WindowUnminimise(a.ctx)
-			}
-		})
-		mDash.Click(func() {
-			platform.OpenBrowser(a.supervisor.Snapshot().DashboardURL)
-		})
-		mStart.Click(func() {
-			go func() { _ = a.supervisor.Start(paths.LoadSettings()) }()
-		})
-		mStop.Click(func() {
-			go a.supervisor.Stop()
-		})
-		mQuit.Click(func() {
-			a.QuitApp()
-		})
-		systray.SetOnClick(func(menu systray.IMenu) {
-			if a.ctx != nil {
-				runtime.WindowShow(a.ctx)
-				runtime.WindowUnminimise(a.ctx)
-			}
-		})
-	}, func() {})
+	a.stopSystemTray()
 }
 
 // === Bound methods exposed to frontend ===
@@ -292,7 +248,7 @@ func (a *App) QuitApp() {
 	a.quitting = true
 	a.mu.Unlock()
 	a.supervisor.Stop()
-	systray.Quit()
+	a.stopSystemTray()
 	if a.ctx != nil {
 		runtime.Quit(a.ctx)
 	}

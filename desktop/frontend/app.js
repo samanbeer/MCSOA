@@ -89,11 +89,14 @@ function showUpdateBanner(res) {
   pendingUpdate = res;
   const m = res.manifest;
   const isExe = res.exeUpdateAvailable;
+  const isMac = navigator.platform.toLowerCase().includes('mac');
   $('updateTitle').textContent = isExe
-    ? `New MCSOA.exe v${m.windowsVersionName} available`
+    ? isMac
+      ? `New MCSOA macOS v${m.macosVersionName} available`
+      : `New MCSOA.exe v${m.windowsVersionName} available`
     : `MCSOA Core ${m.coreVersion} available`;
   $('updateNotes').textContent = isExe
-    ? (m.windowsChangelog || 'Desktop app improvements')
+    ? (isMac ? (m.macosChangelog || 'macOS app improvements') : (m.windowsChangelog || 'Desktop app improvements'))
     : (m.coreChangelog || 'Dashboard & Engine improvements');
   $('btnApplyUpdate').textContent = res.runningServers > 0 ? 'Restart & Update' : 'Update Now';
   $('updateBanner').classList.remove('hidden');

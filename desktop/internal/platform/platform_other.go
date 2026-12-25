@@ -1,11 +1,8 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package platform
 
-import (
-	"os/exec"
-	"runtime"
-)
+import "os/exec"
 
 func HideWindow(cmd *exec.Cmd) {}
 
@@ -16,19 +13,11 @@ func SetAutoStart(enabled bool, exePath string) error {
 }
 
 func OpenBrowser(url string) {
-	if runtime.GOOS == "darwin" {
-		_ = exec.Command("open", url).Start()
-	} else {
-		_ = exec.Command("xdg-open", url).Start()
-	}
+	_ = exec.Command("xdg-open", url).Start()
 }
 
 func OpenFolder(path string) {
-	if runtime.GOOS == "darwin" {
-		_ = exec.Command("open", path).Start()
-	} else {
-		_ = exec.Command("xdg-open", path).Start()
-	}
+	_ = exec.Command("xdg-open", path).Start()
 }
 
 func RelaunchDelayed(exePath string) error {

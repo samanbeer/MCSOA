@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCSOA Manager</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- ==================== FIRST-RUN SETUP VIEW ==================== -->
+    <section id="setupView" class="view hidden">
+      <div class="brand-center">
+        <div class="logo-cube">
+          <svg viewBox="0 0 108 108" width="52" height="52">
+            <path fill="#1DB954" d="M54,18 L86,36 L86,72 L54,90 L22,72 L22,36 Z"/>
+            <path fill="#27E069" d="M54,18 L86,36 L54,54 L22,36 Z"/>
+            <path fill="#148A3D" d="M54,54 L86,36 L86,72 L54,90 Z"/>
+          </svg>
+        </div>
+        <h1>Setting up things...</h1>
+        <p class="subtitle">Preparing MCSOA on your PC (one-time setup)</p>
+      </div>
+
+      <div class="card checklist">
+        <div class="check-item" data-step="dirs">
+          <span class="check-icon">○</span>
+          <div class="check-text">
+            <div class="check-title">Prepare Folders</div>
+            <div class="check-sub" id="sub-dirs">Create %USERPROFILE%\MCSOA\config &amp; binaries</div>
+          </div>
+        </div>
+        <div class="check-item" data-step="bun">
+          <span class="check-icon">○</span>
+          <div class="check-text">
+            <div class="check-title">Download Bun Runtime</div>
+            <div class="check-sub" id="sub-bun">Fast JavaScript engine for MCSOA</div>
+          </div>
+        </div>
+        <div class="check-item" data-step="core">
+          <span class="check-icon">○</span>
+          <div class="check-text">
+            <div class="check-title">Install Dashboard &amp; Engine</div>
+            <div class="check-sub" id="sub-core">Download prebuilt MCSOA Core</div>
+          </div>
+        </div>
+        <div class="check-item" data-step="start">
+          <span class="check-icon">○</span>
+          <div class="check-text">
+            <div class="check-title">Start MCSOA</div>
+            <div class="check-sub" id="sub-start">Launch server manager &amp; open dashboard</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-bar-bg">
+          <div id="setupProgressFill" class="progress-bar-fill" style="width: 0%"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="setupStatusText">Starting setup...</span>
+          <span id="setupPercentText">0%</span>
+        </div>
+      </div>
+
+      <div id="setupErrorBox" class="error-box hidden">
+        <span id="setupErrorText"></span>
+        <button id="btnRetrySetup" class="btn btn-green">Retry Setup</button>
+      </div>
+    </section>
+
+    <!-- ==================== MCSOA MANAGER VIEW ==================== -->
+    <section id="managerView" class="view hidden">
+      <header class="mgr-header">
+        <div class="mgr-brand">
+          <svg viewBox="0 0 108 108" width="30" height="30">
+            <path fill="#1DB954" d="M54,18 L86,36 L86,72 L54,90 L22,72 L22,36 Z"/>
+            <path fill="#27E069" d="M54,18 L86,36 L54,54 L22,36 Z"/>
+            <path fill="#148A3D" d="M54,54 L86,36 L86,72 L54,90 Z"/>
+          </svg>
+          <div>
+            <div class="mgr-title">MCSOA Manager</div>
+            <div id="versionMeta" class="mgr-meta">v0.1.0-beta</div>
+          </div>
+        </div>
+        <span id="statusPill" class="status-pill stopped">Stopped</span>
+      </header>
+
+      <!-- OTA Update Banner -->
+      <div id="updateBanner" class="update-banner hidden">
+        <div class="update-info">
+          <div id="updateTitle" class="update-title">Update available</div>
+          <div id="updateNotes" class="update-notes"></div>
+        </div>
+        <button id="btnApplyUpdate" class="btn btn-dark-sm">Update</button>
+      </div>
+
+      <!-- Update Progress Bar (shown only during OTA) -->
+      <div id="updateProgressBox" class="card hidden">
+        <div class="progress-meta" style="margin-bottom: 6px;">
+          <span id="updateProgressMsg">Updating...</span>
+          <span id="updateProgressPct">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="updateProgressFill" class="progress-bar-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Power + Dashboard URL Card -->
+      <div class="card">
+        <div class="power-row">
+          <button id="btnPower" class="btn btn-power start">Start MCSOA</button>
+          <button id="btnOpenDash" class="btn btn-blue">Open Dashboard</button>
+        </div>
+
+        <div class="url-box">
+          <div class="url-label">Dashboard Address (create &amp; manage servers here)</div>
+          <div class="url-row">
+            <code id="dashboardUrl">http://localhost:3000/server</code>
+            <button id="btnCopyUrl" class="btn btn-subtle">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact 4-line Auto-Scroll Log Viewer (150-line ring buffer) -->
+      <div class="card log-card">
+        <div class="log-header">
+          <span>Engine Logs</span>
+          <span id="logCounter" class="log-counter">0 / 150</span>
+        </div>
+        <div id="logViewport" class="log-viewport"></div>
+      </div>
+
+      <!-- Settings Toggles -->
+      <div class="card toggles-card">
+        <label class="toggle-row">
+          <span>Auto-open dashboard in browser</span>
+          <input type="checkbox" id="chkAutoOpen" />
+        </label>
+        <label class="toggle-row">
+          <span>Start MCSOA with Windows</span>
+          <input type="checkbox" id="chkStartOS" />
+        </label>
+        <label class="toggle-row">
+          <span>Prevent PC sleep while running</span>
+          <input type="checkbox" id="chkPreventSleep" />
+        </label>
+      </div>
+
+      <!-- Footer Actions -->
+      <footer class="mgr-footer">
+        <button id="btnOpenConfig" class="btn btn-subtle">Config Folder</button>
+        <button id="btnCheckUpdates" class="btn btn-subtle">Check Updates</button>
+        <button id="btnQuit" class="btn btn-danger-subtle">Quit</button>
+      </footer>
+    </section>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

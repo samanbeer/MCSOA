@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/github/stars/samanbeer/MCSOA?style=flat&label=Stars&color=26b832&labelColor=1a1a1a" alt="GitHub Stars" />
   <img src="https://img.shields.io/github/forks/samanbeer/MCSOA?style=flat&label=Forks&color=26b832&labelColor=1a1a1a" alt="GitHub Forks" />
   <a href="https://github.com/samanbeer/MCSOA/releases"><img src="https://img.shields.io/github/v/release/samanbeer/MCSOA?include_prereleases&style=flat&label=Release&color=26b832&labelColor=1a1a1a" alt="Latest Release" /></a>
+  <a href="https://github.com/samanbeer/MCSOA/releases"><img src="https://img.shields.io/badge/Windows-MCSOA.exe-26b832?style=flat&labelColor=1a1a1a" alt="Windows EXE" /></a>
   <a href="https://github.com/samanbeer/MCSOA/releases"><img src="https://img.shields.io/badge/Android-Universal%20APK-26b832?style=flat&labelColor=1a1a1a" alt="Android APK" /></a>
   <a href="#iphone-and-ipad-ios"><img src="https://img.shields.io/badge/iOS-AltStore%20%7C%20TrollStore-26b832?style=flat&labelColor=1a1a1a" alt="iOS Beta" /></a>
 </p>
@@ -35,6 +36,7 @@ Think of it as a free, self-hosted exaroton running on your own hardware.
 
 | Platform | Install Method | Status | Notes |
 | --- | --- | --- | --- |
+| Windows 10 / 11 (x64) | Single portable `MCSOA.exe` | Beta | Zero-install desktop manager, System Tray, auto-setup, and OTA updates. |
 | Android (Non-Root & Root) | Universal APK (`mcsoa-universal.apk`) | Supported (Primary) | Recommended. Automatic setup, background daemon, and OTA updates. |
 | iPhone & iPad (iOS 15+) | AltStore / SideStore (`.ipa`) & TrollStore (`.tipa`) | Beta (Untested) | iPhone variants were not tested properly — please report any issues. |
 | Linux PC / VPS (x64 & ARM64) | Single install command | Supported | Optional auto-start service on boot. |

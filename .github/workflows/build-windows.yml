@@ -1,0 +1,139 @@
+name: Build Windows Desktop App (MCSOA.exe)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Integer Windows versionCode (bump to trigger MCSOA.exe self-update)"
+        required: false
+        default: ""
+      version_name:
+        description: "Human-readable versionName (e.g. 0.1.1-beta or 1.0.0)"
+        required: false
+        default: ""
+      changelog:
+        description: "What's New notes for MCSOA.exe"
+        required: false
+        default: "Portable single-file MCSOA.exe with setup checklist, MCSOA Manager, system tray, and OTA updates."
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-windows.yml"
+    tags:
+      - "win-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go 1.23
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+
+      - name: Install Wails v2 CLI
+        shell: pwsh
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.9.2
+          $goBin = (go env GOPATH) + "\bin"
+          echo $goBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Determine versionCode and versionName
+        id: ver
+        shell: pwsh
+        run: |
+          $vc = "${{ github.event.inputs.version_code }}"
+          if (-not $vc) { $vc = "${{ github.run_number }}" }
+
+          $vn = "${{ github.event.inputs.version_name }}"
+          if (-not $vn) {
+            if ("${{ github.ref }}".StartsWith("refs/tags/win-v")) {
+              $vn = "${{ github.ref }}".Substring("refs/tags/win-v".Length)
+            } else {
+              $vn = "0.1.${{ github.run_number }}-beta"
+            }
+          }
+          "version_code=$vc" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "version_name=$vn" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          Write-Host "Building MCSOA.exe v$vn (code $vc)"
+
+      - name: Build portable MCSOA.exe
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          go mod tidy
+          $vc = "${{ steps.ver.outputs.version_code }}"
+          $vn = "${{ steps.ver.outputs.version_name }}"
+          wails build -clean -platform windows/amd64 -ldflags "-s -w -X main.AppVersionCodeStr=$vc -X main.AppVersionName=$vn"
+          Copy-Item "build\bin\MCSOA.exe" "..\MCSOA.exe" -Force
+          Get-Item "..\MCSOA.exe" | Select-Object Name, Length
+
+      - name: Upload MCSOA.exe Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcsoa-windows-exe
+          path: MCSOA.exe
+
+      - name: Publish Windows Release, Mirror to Latest & Update OTA Manifest
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WIN_CHANGELOG: ${{ github.event.inputs.changelog }}
+        run: |
+          $vc = [int]"${{ steps.ver.outputs.version_code }}"
+          $vn = "${{ steps.ver.outputs.version_name }}"
+          $tag = "win-v$vn"
+          $repo = "${{ github.repository }}"
+          $sha = (Get-FileHash -Algorithm SHA256 MCSOA.exe).Hash.ToLower()
+          $url = "https://github.com/$repo/releases/download/$tag/MCSOA.exe"
+          $notes = if ($env:WIN_CHANGELOG) { $env:WIN_CHANGELOG } else { "MCSOA Windows Desktop App v$vn." }
+
+          $isBeta = $vn.StartsWith("0.") -or $vn.Contains("-beta")
+          $title = if ($isBeta) { "MCSOA Windows App v$vn (Beta)" } else { "MCSOA Windows App v$vn" }
+
+          $exists = $false
+          try { gh release view $tag *> $null; if ($LASTEXITCODE -eq 0) { $exists = $true } } catch {}
+
+          if ($exists) {
+            gh release upload $tag MCSOA.exe --clobber
+          } else {
+            if ($isBeta) {
+              gh release create $tag MCSOA.exe --prerelease --title $title --notes $notes
+            } else {
+              gh release create $tag MCSOA.exe --title $title --notes $notes
+            }
+          }
+
+          # Mirror MCSOA.exe into the unified all-platforms "latest" release
+          $latestExists = $false
+          try { gh release view latest *> $null; if ($LASTEXITCODE -eq 0) { $latestExists = $true } } catch {}
+          if ($latestExists) {
+            gh release upload latest MCSOA.exe --clobber
+            gh release edit latest --latest
+          } else {
+            gh release create latest MCSOA.exe --latest --title "MCSOA — Latest Release (All Platforms • Beta)" --notes "Latest MCSOA installers for Windows, Android, iPhone/iPad, and Linux."
+          }
+
+          # Update Windows fields inside core-latest/update-manifest.json
+          try {
+            gh release download core-latest -p update-manifest.json -O manifest.json --clobber
+            if (Test-Path manifest.json) {
+              $obj = Get-Content manifest.json -Raw | ConvertFrom-Json
+              $obj | Add-Member -NotePropertyName windowsVersionCode -NotePropertyValue $vc -Force
+              $obj | Add-Member -NotePropertyName windowsVersionName -NotePropertyValue $vn -Force
+              $obj | Add-Member -NotePropertyName windowsUrl -NotePropertyValue $url -Force
+              $obj | Add-Member -NotePropertyName windowsSha256 -NotePropertyValue $sha -Force
+              $obj | Add-Member -NotePropertyName windowsChangelog -NotePropertyValue $notes -Force
+              $obj | ConvertTo-Json -Depth 10 | Set-Content -Path update-manifest.json -Encoding utf8
+              gh release upload core-latest update-manifest.json --clobber
+            }
+          } catch {
+            Write-Warning "Could not update core-latest manifest: $_"
+          }

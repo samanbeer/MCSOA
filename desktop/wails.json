@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "MCSOA",
+  "outputfilename": "MCSOA",
+  "frontend:install": "",
+  "frontend:build": "",
+  "wailsjsdir": "./frontend",
+  "author": {
+    "name": "Tomáš Pachomov (samanbeer)",
+    "email": ""
+  },
+  "info": {
+    "companyName": "MCSOA",
+    "productName": "MCSOA — Minecraft Server On Anything",
+    "productVersion": "0.1.0",
+    "copyright": "Copyright (C) 2026 Tomáš Pachomov (samanbeer)",
+    "comments": "Self-hosted Minecraft Server Manager"
+  }
+}

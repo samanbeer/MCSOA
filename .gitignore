@@ -13,6 +13,8 @@ ios/Frameworks/
 ios/Resources/java_runtimes/
 ios/MCSOA.xcodeproj/
 ios/build/
+desktop/build/bin/
+desktop/*.exe
 *.apk
 *.ipa
 *.tipa

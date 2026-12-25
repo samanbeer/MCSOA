@@ -56,9 +56,14 @@ export function AccessPage() {
 
   const handleToggleLan = async () => {
     setError(null);
+    if (!allowLanAccess && users.length === 0) {
+      setError('Set a dashboard username & password below first — login is required when LAN access is enabled.');
+      return;
+    }
     try {
       const res = await api.toggleLanAccess(!allowLanAccess);
       setAllowLanAccess(res.allowLanAccess);
+      setEnabled(res.enabled);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -91,10 +96,10 @@ export function AccessPage() {
             </div>
             <div className="option-desc">
               {allowLanAccess
-                ? `Other devices on your Wi-Fi can open this panel at http://${lanIp || 'this-device'}:${window.location.port || '3000'}.`
+                ? `Other devices on your Wi-Fi can open this panel at http://${lanIp || 'this-device'}:${window.location.port || '3000'} (password login is enforced).`
                 : isMobile
-                ? 'Private by default on mobile — dashboard is accessible only on this device. Your Minecraft server still accepts players normally.'
-                : 'Dashboard is accessible only from this device (localhost).'}
+                ? 'Private by default on mobile — dashboard is accessible only on this device. Enabling LAN access requires a dashboard password below.'
+                : 'Dashboard is accessible only from this device (localhost). Enabling LAN access requires a dashboard password below.'}
             </div>
           </div>
           <button

@@ -214,9 +214,26 @@ accessRoutes.get('/users', (c) => {
 
 accessRoutes.patch('/lan', async (c) => {
   const body = (await c.req.json()) as { allowLanAccess?: boolean };
-  authConfig.allowLanAccess = Boolean(body.allowLanAccess);
+  const enableLan = Boolean(body.allowLanAccess);
+  if (enableLan && authConfig.users.length === 0) {
+    return c.json(
+      {
+        error:
+          'Create a dashboard user with a password below before enabling LAN access.',
+      },
+      400
+    );
+  }
+  authConfig.allowLanAccess = enableLan;
+  if (enableLan) {
+    // Require login automatically whenever LAN dashboard access is enabled
+    authConfig.enabled = true;
+  }
   saveAuth();
-  return c.json({ allowLanAccess: authConfig.allowLanAccess });
+  return c.json({
+    allowLanAccess: authConfig.allowLanAccess,
+    enabled: authConfig.enabled,
+  });
 });
 
 accessRoutes.post('/users', async (c) => {
@@ -261,15 +278,29 @@ accessRoutes.delete('/users/:id', (c) => {
   authConfig.users = authConfig.users.filter((u) => u.id !== id);
   if (authConfig.users.length === 0) {
     authConfig.enabled = false;
+    authConfig.allowLanAccess = false;
   }
   saveAuth();
-  return c.json({ ok: authConfig.users.length < before, enabled: authConfig.enabled });
+  return c.json({
+    ok: authConfig.users.length < before,
+    enabled: authConfig.enabled,
+    allowLanAccess: authConfig.allowLanAccess,
+  });
 });
 
 accessRoutes.patch('/toggle', async (c) => {
   const body = (await c.req.json()) as { enabled?: boolean };
   if (body.enabled && authConfig.users.length === 0) {
     return c.json({ error: 'Create at least one Admin user before enabling authentication' }, 400);
+  }
+  if (!body.enabled && isLanAccessAllowed()) {
+    return c.json(
+      {
+        error:
+          'Disable LAN Dashboard Access first — a password is required while LAN access is enabled.',
+      },
+      400
+    );
   }
   authConfig.enabled = Boolean(body.enabled);
   saveAuth();

@@ -59,7 +59,7 @@ export const api = {
       users: AuthUser[];
     }>('/api/auth/users'),
   toggleLanAccess: (allowLanAccess: boolean) =>
-    request<{ allowLanAccess: boolean }>('/api/auth/lan', {
+    request<{ allowLanAccess: boolean; enabled: boolean }>('/api/auth/lan', {
       method: 'PATCH',
       body: JSON.stringify({ allowLanAccess }),
     }),

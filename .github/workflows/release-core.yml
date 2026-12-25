@@ -13,7 +13,6 @@ on:
       - "backend/**"
       - "frontend/**"
       - "start.sh"
-      - ".github/workflows/release-core.yml"
 
 permissions:
   contents: write
@@ -44,8 +43,8 @@ jobs:
         id: pkg
         run: |
           set -euo pipefail
-          SHORT_SHA="${GITHUB_SHA::7}"
-          CORE_VERSION="$(date -u +%Y.%m.%d)-${SHORT_SHA}"
+          CORE_SHA=$(git log -n 1 --format=%h -- backend frontend start.sh || echo "${GITHUB_SHA::7}")
+          CORE_VERSION="$(date -u +%Y.%m.%d)-${CORE_SHA}"
           echo "core_version=${CORE_VERSION}" >> "$GITHUB_OUTPUT"
 
           mkdir -p staging/backend staging/frontend

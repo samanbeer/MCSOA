@@ -551,17 +551,23 @@ contentRoutes.get('/:id/content/search', async (c) => {
 
   // Modrinth Search
   const category = (c.req.query('category') ?? '').trim().toLowerCase();
-  const facets: string[][] = [[`project_type:${kind}`]];
-  if (kind !== 'modpack' && meta) {
-    facets.push([`categories:${meta.loader}`]);
-  } else if (kind === 'modpack' && meta && (meta.loader === 'fabric' || meta.loader === 'forge')) {
-    facets.push([`categories:${meta.loader}`]);
+  // Always require server-compatible projects (filters out client-only packs like Fabulously Optimized & client-only mods)
+  const facets: string[][] = [
+    [`project_type:${kind}`],
+    ['server_side:required', 'server_side:optional'],
+  ];
+  // Only filter by current server loader & MC version for individual plugins/mods.
+  // Modpacks auto-install their own Forge/Fabric loader and Minecraft version, so search ALL server-compatible modpacks!
+  if (kind !== 'modpack') {
+    if (meta) {
+      facets.push([`categories:${meta.loader}`]);
+    }
+    if (cfg.version) {
+      facets.push([`versions:${cfg.version}`]);
+    }
   }
   if (category && category !== 'all') {
     facets.push([`categories:${category}`]);
-  }
-  if (cfg.version) {
-    facets.push([`versions:${cfg.version}`]);
   }
 
   const doModrinthSearch = async (f: string[][]) => {
@@ -761,6 +767,13 @@ contentRoutes.post('/:id/content/install', async (c) => {
     }
 
     // Modrinth Install
+    if (kind === 'modpack') {
+      serverManager.setInstallProgress(id, {
+        stage: 'archive',
+        percent: 2,
+        message: 'Fetching modpack versions from Modrinth...',
+      });
+    }
     const loaderQuery =
       kind !== 'modpack' && meta
         ? `?loaders=${encodeURIComponent(JSON.stringify([meta.loader]))}`
@@ -770,6 +783,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
       { headers: { 'User-Agent': USER_AGENT } }
     );
     if (!verRes.ok) {
+      if (kind === 'modpack') serverManager.setInstallProgress(id, null);
       return c.json(
         { error: `Failed to fetch Modrinth versions (HTTP ${verRes.status})` },
         502
@@ -784,13 +798,19 @@ contentRoutes.post('/:id/content/install', async (c) => {
     }>;
 
     if (!versions.length) {
+      if (kind === 'modpack') serverManager.setInstallProgress(id, null);
       return c.json({ error: 'No compatible builds found on Modrinth' }, 404);
     }
 
     const chosen =
-      versions.find((v) => v.game_versions.includes(cfg.version)) ?? versions[0];
+      kind === 'modpack'
+        ? versions[0]
+        : versions.find((v) => v.game_versions.includes(cfg.version)) ?? versions[0];
     const file = chosen.files.find((f) => f.primary) ?? chosen.files[0];
-    if (!file?.url) return c.json({ error: 'No downloadable file found' }, 404);
+    if (!file?.url) {
+      if (kind === 'modpack') serverManager.setInstallProgress(id, null);
+      return c.json({ error: 'No downloadable file found' }, 404);
+    }
 
     if (kind === 'modpack' || file.filename.endsWith('.mrpack')) {
       const tmpPack = path.join(os.tmpdir(), `mrpack_${Date.now()}.zip`);

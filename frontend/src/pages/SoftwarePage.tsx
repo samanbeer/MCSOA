@@ -46,6 +46,8 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
   const [packHits, setPackHits] = useState<ContentHit[]>([]);
   const [packSearching, setPackSearching] = useState(false);
   const [installingPackId, setInstallingPackId] = useState<string | null>(null);
+  const [installingPackTitle, setInstallingPackTitle] = useState<string | null>(null);
+  const [installLog, setInstallLog] = useState<string[]>([]);
   const [uploadingPack, setUploadingPack] = useState(false);
   const [needsCfKey, setNeedsCfKey] = useState(false);
   const [cfKeyMsg, setCfKeyMsg] = useState<string | null>(null);
@@ -141,9 +143,21 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
     }
   };
 
+  useEffect(() => {
+    const msg = server.installProgress?.message;
+    if (!msg) return;
+    setInstallLog((prev) => {
+      if (prev[prev.length - 1] === msg) return prev;
+      const next = [...prev, msg];
+      return next.length > 8 ? next.slice(next.length - 8) : next;
+    });
+  }, [server.installProgress?.message]);
+
   const handleInstallModpack = async (hit: ContentHit) => {
     if (locked) return;
     setInstallingPackId(hit.projectId);
+    setInstallingPackTitle(hit.title);
+    setInstallLog([`Starting installation of "${hit.title}"...`]);
     setError(null);
     setNotice(null);
     try {
@@ -170,6 +184,7 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setInstallingPackId(null);
+      setInstallingPackTitle(null);
     }
   };
 
@@ -177,6 +192,8 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingPack(true);
+    setInstallingPackTitle(file.name);
+    setInstallLog([`Uploading "${file.name}"...`]);
     setError(null);
     setNotice(null);
     try {
@@ -197,6 +214,7 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setUploadingPack(false);
+      setInstallingPackTitle(null);
       e.target.value = '';
     }
   };
@@ -249,6 +267,176 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
           <Check size={16} /> {notice}
         </div>
       )}
+
+      {/* Live Modpack Installation Modal (always visible even when scrolled down) */}
+      {(Boolean(installingPackId) || uploadingPack) && (() => {
+        const prog = server.installProgress;
+        const stage = prog?.stage ?? 'archive';
+        const pct = Math.max(2, Math.min(100, prog?.percent ?? 3));
+        const currentMsg =
+          prog?.message ??
+          (uploadingPack
+            ? `Uploading "${installingPackTitle ?? 'modpack'}"...`
+            : `Connecting & preparing "${installingPackTitle ?? 'modpack'}"...`);
+        const steps = [
+          { key: 'archive', label: '1. Archive' },
+          { key: 'mods', label: '2. Mods' },
+          { key: 'scan', label: '3. Scan & Config' },
+          { key: 'software', label: '4. Mod Loader' },
+        ];
+        const rank =
+          stage === 'archive'
+            ? 0
+            : stage === 'overrides' || stage === 'mods'
+            ? 1
+            : stage === 'scan'
+            ? 2
+            : 3;
+
+        return (
+          <div className="modal-backdrop" style={{ zIndex: 1200 }}>
+            <div
+              className="modal-card"
+              style={{
+                maxWidth: 540,
+                width: '92vw',
+                background: '#181b20',
+                color: '#f3f4f6',
+                border: '1px solid rgba(38,184,50,0.4)',
+                padding: 22,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  marginBottom: 14,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  <Loader2 size={22} className="spin" color="#26b832" style={{ flexShrink: 0 }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: 11.5,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.07em',
+                        color: '#4ade80',
+                        fontWeight: 800,
+                      }}
+                    >
+                      Installing Modpack
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 16,
+                        fontWeight: 800,
+                        color: '#ffffff',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {installingPackTitle ?? 'Modpack'}
+                    </div>
+                  </div>
+                </div>
+                <span style={{ fontSize: 22, fontWeight: 800, color: '#4ade80' }}>
+                  {pct}%
+                </span>
+              </div>
+
+              <div
+                className="progress-track"
+                style={{ height: 10, borderRadius: 999, overflow: 'hidden', marginBottom: 14 }}
+              >
+                <div
+                  className="progress-fill"
+                  style={{ width: `${pct}%`, transition: 'width 200ms ease' }}
+                />
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+                  gap: 6,
+                  marginBottom: 14,
+                }}
+              >
+                {steps.map((st, idx) => {
+                  const done = idx < rank;
+                  const active = idx === rank;
+                  return (
+                    <div
+                      key={st.key}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 5,
+                        padding: '6px 6px',
+                        borderRadius: 6,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        background: done
+                          ? 'rgba(38,184,50,0.2)'
+                          : active
+                          ? 'rgba(14,165,233,0.22)'
+                          : 'rgba(255,255,255,0.05)',
+                        color: done ? '#4ade80' : active ? '#38bdf8' : '#9ca3af',
+                        border: active
+                          ? '1px solid rgba(56,189,248,0.5)'
+                          : '1px solid transparent',
+                      }}
+                    >
+                      {done ? (
+                        <Check size={12} />
+                      ) : active ? (
+                        <Loader2 size={12} className="spin" />
+                      ) : null}
+                      <span>{st.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div
+                style={{
+                  background: '#101216',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  borderRadius: 8,
+                  padding: '10px 12px',
+                  fontFamily: 'Consolas, monospace',
+                  fontSize: 12,
+                  lineHeight: 1.55,
+                  color: '#cbd5e1',
+                  maxHeight: 150,
+                  overflowY: 'auto',
+                }}
+              >
+                <div style={{ color: '#4ade80', fontWeight: 700, marginBottom: 4 }}>
+                  ▶ {currentMsg}
+                </div>
+                {installLog
+                  .filter((l) => l !== currentMsg)
+                  .slice(-5)
+                  .map((line, i) => (
+                    <div key={i} style={{ color: '#9ca3af', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      ✓ {line}
+                    </div>
+                  ))}
+              </div>
+
+              <div style={{ marginTop: 10, fontSize: 12, color: '#9ca3af', textAlign: 'center' }}>
+                MCSOA will automatically install the matching Forge/Fabric loader &amp; disable client-only mods.
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {server.status === 'installing' && server.installProgress && (() => {
         const stage = server.installProgress.stage;

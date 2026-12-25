@@ -305,117 +305,29 @@ export function DashboardPage({
         )}
       </div>
 
-      <div className={`status-banner ${server.status}`}>
-        {renderStatusText()}
-      </div>
-
-      {server.installProgress && (() => {
-        const prog = server.installProgress;
-        const stage = prog.stage;
-        const pct = Math.max(0, Math.min(100, prog.percent));
-        const isModpackStage =
-          stage === 'archive' || stage === 'overrides' || stage === 'mods' || stage === 'scan';
-        const steps = [
-          { key: 'archive', label: '1. Archive' },
-          { key: 'mods', label: '2. Mods' },
-          { key: 'scan', label: '3. Scan & Config' },
-          { key: 'software', label: '4. Mod Loader' },
-        ];
-        const rank =
-          stage === 'archive'
-            ? 0
-            : stage === 'overrides' || stage === 'mods'
-            ? 1
-            : stage === 'scan'
-            ? 2
-            : 3;
-
+      {(() => {
+        const installPct = server.installProgress
+          ? Math.max(0, Math.min(100, server.installProgress.percent))
+          : null;
         return (
           <div
-            style={{
-              background: '#181b20',
-              color: '#ffffff',
-              borderRadius: 8,
-              padding: '14px 16px',
-              marginTop: 12,
-              border: '1px solid rgba(38,184,50,0.35)',
-            }}
+            className={`status-banner ${server.status}${
+              installPct !== null ? ' has-progress' : ''
+            }`}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                marginBottom: 8,
-              }}
-            >
-              <span
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  fontSize: 13.5,
-                  fontWeight: 700,
-                  minWidth: 0,
-                }}
-              >
-                <Loader2 size={15} className="spin" color="#26b832" style={{ flexShrink: 0 }} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {prog.message}
-                </span>
-              </span>
-              <span style={{ fontSize: 15, fontWeight: 800, color: '#4ade80', flexShrink: 0 }}>
-                {pct}%
-              </span>
-            </div>
-
-            <div className="progress-track" style={{ height: 9, borderRadius: 999, overflow: 'hidden', margin: 0 }}>
+            {installPct !== null && (
               <div
-                className="progress-fill"
-                style={{ width: `${pct}%`, transition: 'width 200ms ease' }}
+                className="status-banner-progress"
+                style={{ width: `${installPct}%` }}
+                aria-hidden="true"
               />
-            </div>
-
-            {isModpackStage && (
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                  gap: 6,
-                  marginTop: 10,
-                }}
-              >
-                {steps.map((st, idx) => {
-                  const done = idx < rank;
-                  const active = idx === rank;
-                  return (
-                    <div
-                      key={st.key}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 5,
-                        padding: '5px 6px',
-                        borderRadius: 5,
-                        fontSize: 11.5,
-                        fontWeight: 700,
-                        background: done
-                          ? 'rgba(38,184,50,0.2)'
-                          : active
-                          ? 'rgba(14,165,233,0.2)'
-                          : 'rgba(255,255,255,0.05)',
-                        color: done ? '#4ade80' : active ? '#38bdf8' : '#9ca3af',
-                      }}
-                    >
-                      {done ? <Check size={12} /> : active ? <Loader2 size={12} className="spin" /> : null}
-                      <span>{st.label}</span>
-                    </div>
-                  );
-                })}
-              </div>
             )}
+            <span className="status-banner-content">
+              {renderStatusText()}
+              {installPct !== null && (
+                <span className="status-banner-pct">{installPct}%</span>
+              )}
+            </span>
           </div>
         );
       })()}

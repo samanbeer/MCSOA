@@ -557,6 +557,8 @@ input[type='range']::-webkit-slider-thumb:hover {
 }
 
 .status-banner {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -595,6 +597,54 @@ input[type='range']::-webkit-slider-thumb:hover {
   );
   background-size: 40px 40px;
   animation: stripeMove 1s linear infinite;
+}
+
+.status-banner.has-progress {
+  background: #613a00;
+  animation: none;
+}
+
+.status-banner-progress {
+  position: absolute;
+  inset: 0 auto 0 0;
+  height: 100%;
+  background: linear-gradient(
+    -45deg,
+    #d98400 25%,
+    #f5a017 25%,
+    #f5a017 50%,
+    #d98400 50%,
+    #d98400 75%,
+    #f5a017 75%,
+    #f5a017
+  );
+  background-size: 40px 40px;
+  animation: stripeMove 1s linear infinite;
+  transition: width 240ms var(--ease-out-expo);
+  box-shadow: inset -2px 0 0 rgba(255, 255, 255, 0.3);
+}
+
+.status-banner-content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 100%;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.status-banner-pct {
+  font-size: 14.5px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 .progress-track {

@@ -71,7 +71,7 @@ export function Sidebar({
       dividerBefore: true,
     },
     { id: 'access', label: 'Access', icon: <Shield size={17} /> },
-    { id: 'tunnels', label: 'Tunnels', icon: <Radio size={17} /> },
+    { id: 'tunnels', label: 'Public IP', icon: <Radio size={17} /> },
     {
       id: 'files',
       label: 'Files',

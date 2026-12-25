@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity() {
     private var webView: WebView? = null
     private var lastLoadedUrl: String? = null
     private var currentDaemonState: DaemonState = DaemonState.STOPPED
+    private var isApplyingCoreUpdate: Boolean = false
     private var currentLanUrl: String = ""
     private var pendingUpdate: UpdateCheckResult? = null
     private var lastUpdateCheckMs: Long = 0L
@@ -123,8 +124,6 @@ class MainActivity : AppCompatActivity() {
             showFirstRunSetup()
         } else {
             ensureBatteryOptimizationExempt()
-            // Open directly into main menu if already running; otherwise start quietly in background
-            openMainMenuOrStart(config)
         }
     }
 
@@ -139,7 +138,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val config = AppConfig.load(this)
-        if (config.bootstrapped) {
+        if (config.bootstrapped && !isApplyingCoreUpdate) {
             openMainMenuOrStart(config)
             checkForUpdatesIfNeeded()
         }
@@ -356,6 +355,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun onDaemonStateChanged(state: DaemonState, message: String, localUrl: String) {
         currentDaemonState = state
+        if (isApplyingCoreUpdate && (state == DaemonState.STOPPING || state == DaemonState.STOPPED)) {
+            return
+        }
         when (state) {
             DaemonState.RUNNING -> {
                 overlayContainer.visibility = View.GONE
@@ -576,6 +578,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun performCoreOtaUpdate(result: UpdateCheckResult) {
+        isApplyingCoreUpdate = true
         updateBanner.visibility = View.GONE
         destroyWebViewToFreeRam()
         showLoadingOverlay("Preparing MCSOA update...", indeterminate = false)
@@ -583,8 +586,13 @@ class MainActivity : AppCompatActivity() {
         scope.launch {
             try {
                 stopDaemonService()
-                // Wait briefly for graceful MC server shutdown & unmount
-                delay(2500)
+                // Wait cleanly until the background service finishes stopping (up to 15s)
+                var waitedMs = 0
+                while (currentDaemonState != DaemonState.STOPPED && waitedMs < 15_000) {
+                    delay(250)
+                    waitedMs += 250
+                }
+                delay(300)
                 withContext(Dispatchers.IO) {
                     UpdateManager.applyCoreUpdate(this@MainActivity, result.manifest) { pct, msg ->
                         runOnUiThread {
@@ -595,9 +603,11 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 pendingUpdate = null
-                showLoadingOverlay("Restarting MCSOA...", indeterminate = true)
+                isApplyingCoreUpdate = false
+                showLoadingOverlay("Starting updated MCSOA...", indeterminate = true)
                 startDaemonService()
             } catch (e: Exception) {
+                isApplyingCoreUpdate = false
                 Toast.makeText(this@MainActivity, "Update failed: ${e.message}", Toast.LENGTH_LONG).show()
                 startDaemonService()
             }

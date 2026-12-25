@@ -318,14 +318,19 @@ export function DashboardPage({
           <span className="ex-info-value">{server.address}</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {!server.publicDomain && (
-              <button
-                className="btn-green"
-                style={{ background: '#0ea5e9' }}
-                onClick={() => onNavigate('tunnels')}
-              >
-                <Globe size={14} />
-                Get free worldwide tunnel
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <button
+                  className="btn-green"
+                  style={{ background: '#0ea5e9' }}
+                  onClick={() => onNavigate('tunnels')}
+                >
+                  <Globe size={14} />
+                  Get free worldwide IP
+                </button>
+                <span style={{ fontSize: 12.5, color: '#9ca3af', fontWeight: 500 }}>
+                  — so your friends can join from anywhere
+                </span>
+              </div>
             )}
             <button className="btn-green" onClick={handleCopy}>
               {copied ? <Check size={14} /> : <Copy size={14} />}

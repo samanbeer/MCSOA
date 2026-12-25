@@ -54,6 +54,8 @@ class McsoaDaemonService : Service() {
     @Volatile
     private var currentState: DaemonState = DaemonState.STOPPED
     @Volatile
+    private var pendingStartAfterStop: Boolean = false
+    @Volatile
     private var statusMessage: String = "Stopped"
     @Volatile
     private var activeMode: ExecutionMode = ExecutionMode.PROOT
@@ -73,9 +75,12 @@ class McsoaDaemonService : Service() {
                 broadcastState()
             }
             DaemonContract.ACTION_STOP -> {
+                pendingStartAfterStop = false
                 stopDaemonAndSelf()
             }
             DaemonContract.ACTION_RESTART -> {
+                pendingStartAfterStop = false
+                startForegroundNow("Restarting MCSOA...")
                 scope.launch {
                     stopEngineGracefully()
                     delay(800)
@@ -84,8 +89,13 @@ class McsoaDaemonService : Service() {
             }
             DaemonContract.ACTION_START, null -> {
                 if (currentState == DaemonState.STOPPED || currentState == DaemonState.ERROR) {
+                    pendingStartAfterStop = false
                     startForegroundNow("Starting MCSOA...")
                     scope.launch { startEngine() }
+                } else if (currentState == DaemonState.STOPPING) {
+                    // Queue immediate restart as soon as shutdown completes (prevents post-update STOPPED race)
+                    pendingStartAfterStop = true
+                    startForegroundNow("Restarting MCSOA...")
                 } else {
                     broadcastState()
                 }
@@ -162,6 +172,12 @@ class McsoaDaemonService : Service() {
         if (currentState == DaemonState.STOPPING) return
         scope.launch {
             stopEngineGracefully()
+            if (pendingStartAfterStop) {
+                pendingStartAfterStop = false
+                delay(400)
+                startEngine()
+                return@launch
+            }
             releaseLocks()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()

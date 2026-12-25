@@ -80,7 +80,7 @@ export function TunnelsPage({ server, onServerUpdated }: TunnelsPageProps) {
     <div className="page-container">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Tunnels</h1>
+          <h1 className="page-title">Public IP</h1>
           <div style={{ fontSize: 13.5, color: '#5d6673', fontWeight: 600, marginTop: 2 }}>
             Share your server worldwide with a free <strong>*.{baseDomain}</strong> domain — no port forwarding or VPN needed.
           </div>
@@ -204,7 +204,7 @@ export function TunnelsPage({ server, onServerUpdated }: TunnelsPageProps) {
               onClick={() => void handleSave(false)}
             >
               <Square size={13} fill="currentColor" />
-              Disable Tunnel
+              Disable Public IP
             </button>
           )}
 

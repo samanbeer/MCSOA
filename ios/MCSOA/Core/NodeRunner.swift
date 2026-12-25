@@ -23,6 +23,7 @@ final class NodeRunner: ObservableObject {
         setenv("PORT", "\(port)", 1)
         setenv("HOST", "0.0.0.0", 1)
         setenv("MCSOA_ROOT", mcsoaRoot.path, 1)
+        setenv("MCSOA_MOBILE", "1", 1)
         setenv("MCSOA_IOS_JVM_BRIDGE", bridgeURL, 1)
         setenv("MCSOA_IOS_MAX_RAM_MB", "\(maxRamMb)", 1)
         setenv("NODE_ENV", "production", 1)

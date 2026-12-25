@@ -25,7 +25,11 @@ interface AuthConfig {
 }
 
 export function isMobileEnvironment(): boolean {
-  if (process.env.MCSOA_MOBILE === '1' || process.env.MCSOA_MOBILE === 'true') {
+  if (
+    process.env.MCSOA_MOBILE === '1' ||
+    process.env.MCSOA_MOBILE === 'true' ||
+    Boolean(process.env.MCSOA_IOS_JVM_BRIDGE)
+  ) {
     return true;
   }
   if (process.cwd().includes('com.mcsoa.app')) return true;

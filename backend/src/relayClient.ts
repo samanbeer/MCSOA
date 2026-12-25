@@ -147,7 +147,7 @@ class RelayClientManager {
     const bedrockParam = cfg.bedrockCrossplay ? '&bedrock=1' : '';
     const url = `${proto}${relayHost}/tunnel?subdomain=${encodeURIComponent(
       cfg.tunnelSubdomain
-    )}&token=${encodeURIComponent(cfg.tunnelToken)}${bedrockParam}`;
+    )}${bedrockParam}`;
 
     entry.runtime = {
       status: 'connecting',
@@ -157,7 +157,12 @@ class RelayClientManager {
     };
     this.onChange?.(entry.serverId);
 
-    const ws = new WebSocket(url, { handshakeTimeout: 8000 });
+    const ws = new WebSocket(url, {
+      handshakeTimeout: 8000,
+      headers: {
+        'X-MCSOA-Token': cfg.tunnelToken,
+      },
+    });
     entry.ws = ws;
 
     ws.on('message', (data, isBinary) => {
@@ -269,12 +274,16 @@ class RelayClientManager {
       if (entry.stopped) return;
 
       const reason = reasonBuf?.toString('utf-8') || '';
-      if (code === 4009) {
+      if (code === 4009 || code === 4001 || code === 4029) {
         entry.runtime = {
           status: 'error',
           publicDomain: null,
           bedrockPort: null,
-          error: reason || 'Subdomain is already taken by another server',
+          error:
+            reason ||
+            (code === 4029
+              ? 'Relay rate limit or tunnel limit reached'
+              : 'Subdomain is already taken or invalid'),
         };
         this.onChange?.(entry.serverId);
         return;

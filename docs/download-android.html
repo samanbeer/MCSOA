@@ -59,7 +59,7 @@
             <a
               id="direct-apk-link"
               class="btn btn-primary"
-              href="https://github.com/samanbeer/MCSOA/releases/download/apk-v0.1.7-beta/mcsoa-universal.apk"
+              href="https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-universal.apk"
               download="mcsoa-universal.apk"
             >
               Download mcsoa-universal.apk
@@ -129,7 +129,7 @@
               <a
                 id="direct-apk-link-bottom"
                 class="btn btn-primary"
-                href="https://github.com/samanbeer/MCSOA/releases/download/apk-v0.1.7-beta/mcsoa-universal.apk"
+                href="https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-universal.apk"
                 download="mcsoa-universal.apk"
               >
                 Click here to download mcsoa-universal.apk
@@ -161,13 +161,13 @@
     <script>
       (async function () {
         const FALLBACK_APK =
-          'https://github.com/samanbeer/MCSOA/releases/download/apk-v0.1.7-beta/mcsoa-universal.apk';
+          'https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-universal.apk';
         const topLink = document.getElementById('direct-apk-link');
         const bottomLink = document.getElementById('direct-apk-link-bottom');
         const pill = document.getElementById('apk-version-pill');
 
         let apkUrl = FALLBACK_APK;
-        let apkTag = 'apk-v0.1.7-beta';
+        let apkTag = 'latest';
 
         try {
           const res = await fetch(

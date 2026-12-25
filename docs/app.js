@@ -1,17 +1,35 @@
 const INSTALL_COMMANDS = {
   apk: {
-    mode: 'apk',
+    mode: 'download',
+    file: 'mcsoa-universal.apk',
+    sub: 'arm64-v8a & x86_64 · Non-Root PRoot & Root Chroot · OTA Updates',
+    btnLabel: 'Download APK',
+    href: 'download-android.html',
+    download: false,
     note: 'Primary Android install: one tap sets up Debian, Bun, and MCSOA with an isolated background server daemon.',
+  },
+  windows: {
+    mode: 'download',
+    file: 'MCSOA.exe',
+    sub: 'Windows 10 / 11 · Portable Desktop Manager · System Tray · Auto-Update',
+    btnLabel: 'Download .exe',
+    href: 'https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA.exe',
+    download: true,
+    note: 'Portable Windows app with setup checklist, live logs, and automatic OTA Core + self-updates.',
+  },
+  macos: {
+    mode: 'download',
+    file: 'MCSOA-macOS-universal.dmg',
+    sub: 'Apple Silicon (M1–M4) & Intel · LaunchAgent · Sleep Prevention',
+    btnLabel: 'Download .dmg',
+    href: 'https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA-macOS-universal.dmg',
+    download: true,
+    note: 'Universal macOS desktop app with LaunchAgent auto-start, caffeinate sleep guard, and OTA updates.',
   },
   linux: {
     mode: 'cmd',
     cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux',
     note: 'Installs Bun, builds backend + React web panel, and optionally registers a systemd service.',
-  },
-  termux: {
-    mode: 'cmd',
-    cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux',
-    note: 'Optional CLI install inside Termux (use --termux-root on rooted devices for native chroot speed).',
   },
 };
 
@@ -19,12 +37,17 @@ const TOUR_SCREENS = {
   dashboard: {
     src: 'screenshots/dashboard.png',
     title: 'Server Dashboard',
-    desc: 'Control server power, copy the LAN address in one click, inspect allocated RAM and active Java version, and see automatic crash diagnostics when a mod misbehaves.',
+    desc: 'Control server power, claim a free worldwide IP in one click, inspect allocated RAM and active Java version, and see automatic crash diagnostics.',
+  },
+  publicip: {
+    src: 'screenshots/publicip.png',
+    title: 'Free Worldwide Public IP (*.mcsoa.party)',
+    desc: 'Choose a custom subdomain and share your server globally with zero router port forwarding, no VPN, and full Java + Bedrock support.',
   },
   software: {
     src: 'screenshots/software.png',
     title: 'Software & Auto-Setup Modpacks',
-    desc: 'Switch between Vanilla, Paper, Fabric, and Forge, or install any Modrinth, CurseForge, or uploaded .zip / .mrpack modpack with automatic loader and version matching.',
+    desc: 'Switch between Vanilla, Paper, Fabric, and Forge, or install any Modrinth, CurseForge, or uploaded .zip / .mrpack modpack with 4-step progress and automatic loader matching.',
   },
   content: {
     src: 'screenshots/content.png',
@@ -34,7 +57,7 @@ const TOUR_SCREENS = {
   taskmanager: {
     src: 'screenshots/taskmanager.png',
     title: 'Task Manager & Live TPS Graphs',
-    desc: 'Inspect full host specifications and live SVG telemetry charts for CPU, RAM, Disk, Qualcomm Adreno / Mali / DRM GPU load, CPU temperature, and Minecraft TPS / MSPT.',
+    desc: 'Inspect full host specifications and live SVG telemetry charts for CPU, RAM, Disk, GPU load, CPU temperature, and Minecraft TPS / MSPT.',
   },
 };
 
@@ -42,6 +65,9 @@ const TOUR_SCREENS = {
 const qiTabs = document.querySelectorAll('.qi-tab');
 const heroApkPanel = document.getElementById('hero-apk-panel');
 const heroCmdPanel = document.getElementById('hero-cmd-panel');
+const heroDlFile = document.getElementById('hero-dl-file');
+const heroDlSub = document.getElementById('hero-dl-sub');
+const heroDlBtn = document.getElementById('hero-dl-btn');
 const heroCmd = document.getElementById('hero-cmd');
 const heroNote = document.getElementById('hero-cmd-note');
 const heroCopyBtn = document.getElementById('hero-copy-btn');
@@ -58,9 +84,20 @@ qiTabs.forEach((tab) => {
       t.setAttribute('aria-selected', String(isSelected));
     });
 
-    if (item.mode === 'apk') {
+    if (item.mode === 'download') {
       if (heroApkPanel) heroApkPanel.hidden = false;
       if (heroCmdPanel) heroCmdPanel.hidden = true;
+      if (heroDlFile) heroDlFile.textContent = item.file;
+      if (heroDlSub) heroDlSub.textContent = item.sub;
+      if (heroDlBtn) {
+        heroDlBtn.textContent = item.btnLabel;
+        heroDlBtn.href = item.href;
+        if (item.download) {
+          heroDlBtn.setAttribute('download', item.file);
+        } else {
+          heroDlBtn.removeAttribute('download');
+        }
+      }
     } else {
       if (heroApkPanel) heroApkPanel.hidden = true;
       if (heroCmdPanel) heroCmdPanel.hidden = false;

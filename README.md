@@ -10,10 +10,10 @@
   <img src="https://img.shields.io/github/stars/samanbeer/MCSOA?style=flat&label=Stars&color=26b832&labelColor=1a1a1a" alt="GitHub Stars" />
   <img src="https://img.shields.io/github/forks/samanbeer/MCSOA?style=flat&label=Forks&color=26b832&labelColor=1a1a1a" alt="GitHub Forks" />
   <a href="https://github.com/samanbeer/MCSOA/releases"><img src="https://img.shields.io/github/v/release/samanbeer/MCSOA?include_prereleases&style=flat&label=Release&color=26b832&labelColor=1a1a1a" alt="Latest Release" /></a>
-  <a href="https://github.com/samanbeer/MCSOA/releases"><img src="https://img.shields.io/badge/Windows-MCSOA.exe-26b832?style=flat&labelColor=1a1a1a" alt="Windows EXE" /></a>
-  <a href="https://github.com/samanbeer/MCSOA/releases"><img src="https://img.shields.io/badge/macOS-Intel%20%2B%20Apple%20Silicon-26b832?style=flat&labelColor=1a1a1a" alt="macOS DMG" /></a>
-  <a href="https://github.com/samanbeer/MCSOA/releases"><img src="https://img.shields.io/badge/Android-Universal%20APK-26b832?style=flat&labelColor=1a1a1a" alt="Android APK" /></a>
-  <a href="#iphone-and-ipad-ios"><img src="https://img.shields.io/badge/iOS-AltStore%20%7C%20TrollStore-26b832?style=flat&labelColor=1a1a1a" alt="iOS Beta" /></a>
+  <a href="https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA.exe"><img src="https://img.shields.io/badge/Windows-MCSOA.exe-26b832?style=flat&labelColor=1a1a1a" alt="Windows EXE" /></a>
+  <a href="https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA-macOS-universal.dmg"><img src="https://img.shields.io/badge/macOS-Intel%20%2B%20Apple%20Silicon-26b832?style=flat&labelColor=1a1a1a" alt="macOS DMG" /></a>
+  <a href="https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-universal.apk"><img src="https://img.shields.io/badge/Android-Universal%20APK-26b832?style=flat&labelColor=1a1a1a" alt="Android APK" /></a>
+  <a href="#iphone-and-ipad-ios--beta"><img src="https://img.shields.io/badge/iOS-AltStore%20%7C%20TrollStore-26b832?style=flat&labelColor=1a1a1a" alt="iOS Beta" /></a>
 </p>
 
 <img src="./docs/screenshots/dashboard.png" width="720" alt="MCSOA Server Dashboard" />
@@ -24,10 +24,10 @@
 
 ## Overview
 
-MCSOA (Minecraft Server On Anything) is a free, open-source, self-hosted Minecraft server manager with a clean web interface. It lets you host Vanilla, Paper, Fabric, Forge, and modded servers directly on an Android phone, iPhone or iPad (Beta), Linux PC, VPS, or Raspberry Pi.
+MCSOA (Minecraft Server On Anything) is a free, open-source, self-hosted Minecraft server manager with a clean web interface. It lets you host Vanilla, Paper, Fabric, Forge, and modded servers directly on Windows, macOS (Intel & Apple Silicon), Android, Linux PC, VPS, Raspberry Pi, or iPhone/iPad (Beta).
 
 > [!TIP]
-> **Play From Anywhere — Free Built-In Global Tunnel:** MCSOA includes a 100% free universal tunnel out of the box. Your friends can join your server from anywhere in the world with **no router port forwarding, no VPN, and no paid hosting** — works for both **Java Edition** and **Bedrock Crossplay**.
+> **Play From Anywhere — Free Built-In Public IP (`*.mcsoa.party`):** MCSOA includes a 100% free universal tunnel out of the box. Your friends can join your server from anywhere in the world with **no router port forwarding, no VPN, and no paid hosting** — works for both **Java Edition** and **Bedrock Crossplay**.
 
 Think of it as a free, self-hosted exaroton running on your own hardware.
 
@@ -74,13 +74,13 @@ Think of it as a free, self-hosted exaroton running on your own hardware.
 
 ## Screenshots
 
-| Server Dashboard | Task Manager |
+| Server Dashboard | Free Public IP (`*.mcsoa.party`) |
 | :---: | :---: |
-| ![MCSOA Server Dashboard](docs/screenshots/dashboard.png) | ![MCSOA Task Manager](docs/screenshots/taskmanager.png) |
+| ![MCSOA Server Dashboard](docs/screenshots/dashboard.png) | ![MCSOA Public IP](docs/screenshots/publicip.png) |
 
-| Software and Modpacks | Plugins and Mods Manager |
+| Software and Modpacks | Task Manager |
 | :---: | :---: |
-| ![MCSOA Software and Modpacks](docs/screenshots/software.png) | ![MCSOA Content Manager](docs/screenshots/content.png) |
+| ![MCSOA Software and Modpacks](docs/screenshots/software.png) | ![MCSOA Task Manager](docs/screenshots/taskmanager.png) |
 
 <br />
 
@@ -88,11 +88,25 @@ Think of it as a free, self-hosted exaroton running on your own hardware.
 
 ### Android (Recommended)
 
-1. Download `mcsoa-universal.apk` from [GitHub Releases](https://github.com/samanbeer/MCSOA/releases).
+1. Download [`mcsoa-universal.apk`](https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-universal.apk).
 2. Install and open MCSOA. One tap completes the setup automatically.
-   - Works on any Android phone without root (optional root mode available for maximum speed).
+   - Works on any Android phone without root (optional isolated root mode available for maximum speed).
    - Keeps your Minecraft server running in the background even when you close the app.
    - Updates automatically inside the app.
+
+<br />
+
+### Windows 10 / 11
+
+1. Download portable [`MCSOA.exe`](https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA.exe).
+2. Launch it — the built-in setup checklist installs everything automatically, runs in the system tray, and updates itself automatically.
+
+<br />
+
+### macOS (Intel & Apple Silicon)
+
+1. Download [`MCSOA-macOS-universal.dmg`](https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA-macOS-universal.dmg).
+2. Open the DMG, drag **MCSOA** to **Applications**, and launch it. Includes LaunchAgent auto-start on login, sleep prevention (`caffeinate`), and automatic OTA updates.
 
 <br />
 

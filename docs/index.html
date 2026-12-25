@@ -6,13 +6,13 @@
     <title>MCSOA — Minecraft Server On Anything</title>
     <meta
       name="description"
-      content="Free, lightweight, self-hosted Minecraft server manager with an Exaroton-inspired web UI, free universal global tunnel, and 1-click Java + Bedrock Crossplay. Runs on Android, iPhone/iPad (Beta), Linux PC, VPS, and Raspberry Pi."
+      content="Free, open-source, self-hosted Minecraft server manager with an Exaroton-inspired web UI, free worldwide Public IP (*.mcsoa.party), and 1-click Java + Bedrock Crossplay. Runs on Windows, macOS, Android, Linux, Raspberry Pi, and iPhone/iPad (Beta)."
     />
     <meta name="robots" content="index, follow" />
     <meta property="og:title" content="MCSOA — Minecraft Server On Anything" />
     <meta
       property="og:description"
-      content="Host Minecraft Java & Bedrock servers for free on Android, Linux, Raspberry Pi, or iPhone/iPad (Beta) with a built-in global tunnel."
+      content="Host Minecraft Java & Bedrock servers for free on Windows, macOS, Android, Linux, Raspberry Pi, or iPhone/iPad (Beta) with a free worldwide Public IP."
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="screenshots/dashboard.png" />
@@ -62,21 +62,21 @@
             <div class="hero-copy">
               <h1>Run Minecraft servers on anything you own.</h1>
               <p class="hero-lead">
-                MCSOA brings the clean Exaroton-style web panel to your Android phone,
-                iPhone/iPad (Beta), Linux PC, VPS, or Raspberry Pi. Includes a free built-in
-                universal tunnel to play from anywhere in the world, 1-click Java &amp;
-                Bedrock crossplay, automatic Java and modpack setup — zero Docker, zero
-                monthly fees.
+                MCSOA brings the clean Exaroton-style web panel to Windows, macOS
+                (Apple Silicon &amp; Intel), Android, Linux, Raspberry Pi, and iPhone/iPad
+                (Beta). Includes a free built-in worldwide Public IP
+                (<code>*.mcsoa.party</code>), 1-click Java &amp; Bedrock crossplay, and
+                automatic Java and modpack setup — zero Docker, zero monthly fees.
               </p>
 
               <div class="tunnel-callout">
-                <strong>Free Global Tunnel Included:</strong> Friends can join your server
-                from anywhere in the world — 100% free, zero router port forwarding, no VPN,
-                works for both Java &amp; Bedrock.
+                <strong>Free Worldwide Public IP Included:</strong> Share your custom
+                <code>*.mcsoa.party</code> address so friends can join from anywhere in the
+                world — 100% free, zero router port forwarding, no VPN, works for Java &amp; Bedrock.
               </div>
 
               <div class="hero-actions">
-                <a class="btn btn-primary" href="#install">Install &amp; Setup Guide</a>
+                <a class="btn btn-primary" href="#install">Download &amp; Setup Guide</a>
                 <a
                   class="btn btn-ghost"
                   href="https://github.com/samanbeer/MCSOA"
@@ -88,11 +88,11 @@
               </div>
 
               <div class="platform-strip" aria-label="Supported platforms and highlights">
+                <span>Windows (.exe)</span>
+                <span>macOS (Apple Silicon &amp; Intel)</span>
                 <span>Android APK</span>
-                <span>iPhone &amp; iPad (Beta)</span>
-                <span>Free Global Tunnel</span>
-                <span>Java + Bedrock Crossplay</span>
                 <span>Linux &amp; Raspberry Pi</span>
+                <span>iPhone &amp; iPad (Beta)</span>
               </div>
             </div>
 
@@ -106,7 +106,25 @@
                   aria-selected="true"
                   data-target="apk"
                 >
-                  Android APK
+                  Android
+                </button>
+                <button
+                  type="button"
+                  class="qi-tab"
+                  role="tab"
+                  aria-selected="false"
+                  data-target="windows"
+                >
+                  Windows
+                </button>
+                <button
+                  type="button"
+                  class="qi-tab"
+                  role="tab"
+                  aria-selected="false"
+                  data-target="macos"
+                >
+                  macOS
                 </button>
                 <button
                   type="button"
@@ -117,24 +135,16 @@
                 >
                   Linux / Pi
                 </button>
-                <button
-                  type="button"
-                  class="qi-tab"
-                  role="tab"
-                  aria-selected="false"
-                  data-target="termux"
-                >
-                  Termux (Optional)
-                </button>
               </div>
 
               <div class="qi-body" id="hero-apk-panel">
                 <div class="qi-apk-box">
                   <div class="qi-apk-meta">
-                    <strong>mcsoa-universal.apk</strong>
-                    <span>arm64-v8a &amp; x86_64 · Non-Root PRoot &amp; Root Chroot · OTA Updates</span>
+                    <strong id="hero-dl-file">mcsoa-universal.apk</strong>
+                    <span id="hero-dl-sub">arm64-v8a &amp; x86_64 · Non-Root PRoot &amp; Root Chroot · OTA Updates</span>
                   </div>
                   <a
+                    id="hero-dl-btn"
                     class="btn btn-primary"
                     href="download-android.html"
                   >
@@ -206,8 +216,8 @@
           <div class="section-head">
             <h2>Every tool you need in one clear workspace</h2>
             <p>
-              Real screenshots captured directly from MCSOA running on an ARM64 Android
-              phone inside Debian 13 with Bun 1.5.0 and Java 25.
+              Real screenshots captured directly from MCSOA — featuring 1-click worldwide
+              Public IP, Auto-Setup Modpacks, Content Manager, and live hardware telemetry.
             </p>
           </div>
 
@@ -221,7 +231,17 @@
                 data-screen="dashboard"
               >
                 <strong>Server Dashboard</strong>
-                <span>Start, stop, copy LAN address, check live status and Java runtime.</span>
+                <span>Start, stop, get a free worldwide IP, and check live status.</span>
+              </button>
+              <button
+                type="button"
+                class="tour-tab"
+                role="tab"
+                aria-selected="false"
+                data-screen="publicip"
+              >
+                <strong>Free Public IP</strong>
+                <span>Claim a custom *.mcsoa.party domain with zero port forwarding.</span>
               </button>
               <button
                 type="button"
@@ -354,12 +374,22 @@
             </article>
 
             <article class="feature-block">
-              <h3>Native Android Universal APK</h3>
+              <h3>Native Desktop Apps (Windows &amp; macOS)</h3>
+              <p>
+                Run MCSOA natively with portable <code>MCSOA.exe</code> on Windows (system
+                tray, setup checklist, colored live logs, self-updating binary) or Universal
+                <code>MCSOA-macOS-universal.dmg</code> on Apple Silicon &amp; Intel Macs
+                with LaunchAgent auto-start and <code>caffeinate</code> sleep prevention.
+              </p>
+            </article>
+
+            <article class="feature-block">
+              <h3>Native Mobile Apps (Android APK &amp; iOS Beta)</h3>
               <p>
                 Install a single <code>mcsoa-universal.apk</code> on any Android phone
-                (Non-Root PRoot by default, plus optional Root Chroot for advanced users).
-                The UI and background <code>:daemon</code> run in isolated processes with
-                wake-locks, low-latency Wi-Fi, and automatic OTA core updates.
+                (Non-Root PRoot or isolated Root Chroot) with automatic OTA updates, or try
+                the iPhone/iPad Beta via AltStore, SideStore, or TrollStore. Mobile LAN
+                dashboard access stays private by default until you enable password-protected access.
               </p>
             </article>
           </div>
@@ -413,7 +443,33 @@
                 data-panel="panel-android"
               >
                 <span class="install-tab-title">Android</span>
-                <span class="install-tab-sub">Universal APK &amp; Optional Termux</span>
+                <span class="install-tab-sub">Universal APK &amp; Termux</span>
+              </button>
+
+              <button
+                type="button"
+                class="install-tab"
+                id="tab-windows"
+                role="tab"
+                aria-selected="false"
+                tabindex="-1"
+                data-panel="panel-windows"
+              >
+                <span class="install-tab-title">Windows</span>
+                <span class="install-tab-sub">Portable MCSOA.exe</span>
+              </button>
+
+              <button
+                type="button"
+                class="install-tab"
+                id="tab-macos"
+                role="tab"
+                aria-selected="false"
+                tabindex="-1"
+                data-panel="panel-macos"
+              >
+                <span class="install-tab-title">macOS</span>
+                <span class="install-tab-sub">Apple Silicon &amp; Intel DMG</span>
               </button>
 
               <button
@@ -426,7 +482,7 @@
                 data-panel="panel-linux"
               >
                 <span class="install-tab-title">Linux</span>
-                <span class="install-tab-sub">PC, VPS, Home Server &amp; Raspberry Pi</span>
+                <span class="install-tab-sub">PC, VPS &amp; Raspberry Pi</span>
               </button>
 
               <button
@@ -540,6 +596,112 @@
                     </div>
                   </div>
                 </details>
+              </div>
+            </div>
+
+            <!-- WINDOWS PANEL -->
+            <div
+              class="install-tabpanel"
+              id="panel-windows"
+              role="tabpanel"
+              aria-labelledby="tab-windows"
+              hidden="until-found"
+            >
+              <div class="install-panel-inner">
+                <div class="install-card-head">
+                  <h3>Windows 10 / 11 — Portable MCSOA.exe</h3>
+                  <span class="pill">Portable · System Tray · Auto-Update</span>
+                </div>
+                <p class="panel-intro">
+                  Single portable desktop manager built with Go + Wails — includes a setup
+                  checklist, system tray icon, live colored logs, and automatic OTA Core &amp;
+                  app updates.
+                </p>
+
+                <ol class="setup-steps">
+                  <li>
+                    <strong>Download portable <code>MCSOA.exe</code></strong>
+                    <p>Download the latest release directly from GitHub — no installer wizard needed.</p>
+                    <div class="apk-action-row">
+                      <a
+                        class="btn btn-primary"
+                        href="https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA.exe"
+                        download="MCSOA.exe"
+                      >
+                        Download MCSOA.exe
+                      </a>
+                    </div>
+                  </li>
+                  <li>
+                    <strong>Launch &amp; complete the automatic setup</strong>
+                    <p>
+                      Open <code>MCSOA.exe</code> (if Windows SmartScreen prompts for an
+                      unsigned open-source app, click <em>More info → Run anyway</em>). The
+                      built-in checklist installs Bun/Node and MCSOA Core automatically.
+                    </p>
+                  </li>
+                  <li>
+                    <strong>Create your server &amp; claim a free Public IP</strong>
+                    <p>
+                      Open the web panel at <code>http://localhost:3000</code>, pick Vanilla,
+                      Paper, Fabric, Forge, or a Modpack, and click <strong>Get free
+                      worldwide IP</strong> so friends anywhere can join without port forwarding.
+                    </p>
+                  </li>
+                </ol>
+              </div>
+            </div>
+
+            <!-- MACOS PANEL -->
+            <div
+              class="install-tabpanel"
+              id="panel-macos"
+              role="tabpanel"
+              aria-labelledby="tab-macos"
+              hidden="until-found"
+            >
+              <div class="install-panel-inner">
+                <div class="install-card-head">
+                  <h3>macOS — Universal DMG (Apple Silicon &amp; Intel)</h3>
+                  <span class="pill">Universal · LaunchAgent · Caffeinate</span>
+                </div>
+                <p class="panel-intro">
+                  Native Universal macOS desktop app supporting both Apple Silicon (M1–M4)
+                  and Intel Macs, with optional auto-start on login, sleep prevention
+                  (<code>caffeinate</code>), and automatic OTA updates.
+                </p>
+
+                <ol class="setup-steps">
+                  <li>
+                    <strong>Download <code>MCSOA-macOS-universal.dmg</code></strong>
+                    <p>Grab the latest Universal DMG directly from GitHub Releases.</p>
+                    <div class="apk-action-row">
+                      <a
+                        class="btn btn-primary"
+                        href="https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA-macOS-universal.dmg"
+                        download="MCSOA-macOS-universal.dmg"
+                      >
+                        Download MCSOA-macOS-universal.dmg
+                      </a>
+                    </div>
+                  </li>
+                  <li>
+                    <strong>Install &amp; open MCSOA</strong>
+                    <p>
+                      Open the DMG, drag <strong>MCSOA</strong> into <strong>Applications</strong>,
+                      and launch it (on first open, right-click → <em>Open</em> if macOS
+                      Gatekeeper prompts for an open-source app).
+                    </p>
+                  </li>
+                  <li>
+                    <strong>Enable LaunchAgent &amp; start hosting</strong>
+                    <p>
+                      Toggle <strong>Start at Login</strong> or <strong>Prevent Sleep</strong>
+                      in the desktop manager, then create your server and enable your free
+                      <code>*.mcsoa.party</code> Public IP.
+                    </p>
+                  </li>
+                </ol>
               </div>
             </div>
 
@@ -660,7 +822,7 @@
                   <a
                     id="btn-download-tipa"
                     class="btn btn-secondary-light"
-                    href="https://github.com/samanbeer/MCSOA/releases/download/ipa-v0.1.2-beta/mcsoa-trollstore.tipa"
+                    href="https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-trollstore.tipa"
                     download="mcsoa-trollstore.tipa"
                   >
                     Download .tipa (TrollStore)
@@ -668,7 +830,7 @@
                   <a
                     id="btn-download-ipa"
                     class="btn btn-secondary-light"
-                    href="https://github.com/samanbeer/MCSOA/releases/download/ipa-v0.1.2-beta/mcsoa-ios.ipa"
+                    href="https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-ios.ipa"
                     download="mcsoa-ios.ipa"
                   >
                     Download .ipa (Beta)

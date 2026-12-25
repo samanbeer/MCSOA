@@ -6,11 +6,8 @@ import {
   readServerProperties,
   writeServerProperties,
 } from '../properties.js';
-import { serverManager } from '../serverManager.js';
+import { AIKAR_FLAGS, serverManager } from '../serverManager.js';
 import { getServerDir, store } from '../store.js';
-
-const AIKAR_FLAGS =
-  '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:SurvivorRatio=32';
 
 function patchPaperGlobalYml(
   serverDir: string,

@@ -20,6 +20,7 @@ import type {
 
 interface ContentPageProps {
   server: ServerView;
+  onOpenModpacks?: () => void;
 }
 
 const CATEGORIES: Record<'plugin' | 'mod' | 'modpack', Array<{ id: string; label: string }>> = {
@@ -55,7 +56,7 @@ function formatDownloads(n: number): string {
   return String(n);
 }
 
-export function ContentPage({ server }: ContentPageProps) {
+export function ContentPage({ server, onOpenModpacks }: ContentPageProps) {
   const [view, setView] = useState<'installed' | 'browse'>('installed');
   const [supported, setSupported] = useState(true);
   const [folder, setFolder] = useState<string | null>(null);
@@ -77,6 +78,7 @@ export function ContentPage({ server }: ContentPageProps) {
   const [hits, setHits] = useState<ContentHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [installingId, setInstallingId] = useState<string | null>(null);
+  const [installedIds, setInstalledIds] = useState<Set<string>>(new Set());
   const [uploadingPack, setUploadingPack] = useState(false);
   const [uploadingJar, setUploadingJar] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -184,6 +186,7 @@ export function ContentPage({ server }: ContentPageProps) {
           ? `${res.note} (${res.installedFiles ?? 0} files) — restart server to apply.`
           : `Installed ${res.filename} (${res.version}) — restart server to load.`
       );
+      setInstalledIds((prev) => new Set(prev).add(hit.projectId));
       await loadInstalled();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -304,12 +307,11 @@ export function ContentPage({ server }: ContentPageProps) {
           )}
           <button
             className="btn-green"
-            disabled={uploadingPack}
-            onClick={() => packInputRef.current?.click()}
-            title="Upload a CurseForge Server Pack ZIP, CurseForge manifest ZIP, or Modrinth .mrpack"
+            onClick={() => onOpenModpacks?.()}
+            title="Browse & install full Modpacks with automatic Forge/Fabric setup"
           >
-            {uploadingPack ? <Loader2 size={14} className="spin" /> : <Boxes size={14} />}
-            {uploadingPack ? 'Installing Pack...' : 'Upload Modpack (.zip)'}
+            <Boxes size={14} />
+            Modpacks (Auto-Setup)
           </button>
         </div>
       </div>
@@ -559,11 +561,11 @@ export function ContentPage({ server }: ContentPageProps) {
                   </button>
                 )}
                 <button
-                  className={kind === 'modpack' ? 'btn-green' : 'btn-outline'}
-                  onClick={() => switchKind('modpack')}
+                  className="btn-outline"
+                  onClick={() => onOpenModpacks?.()}
                 >
                   <Boxes size={14} />
-                  Modpacks
+                  Browse Modpacks &rarr;
                 </button>
               </div>
 
@@ -702,7 +704,9 @@ export function ContentPage({ server }: ContentPageProps) {
             >
               {hits.map((hit) => {
                 const busy = installingId === hit.projectId;
-                const already = hit.kind !== 'modpack' && isAlreadyInstalled(hit);
+                const already =
+                  installedIds.has(hit.projectId) ||
+                  (hit.kind !== 'modpack' && isAlreadyInstalled(hit));
                 return (
                   <div
                     key={`${hit.source}:${hit.projectId}`}

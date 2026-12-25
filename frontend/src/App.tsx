@@ -74,6 +74,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>(
     () => tabFromPath(window.location.pathname) ?? 'server'
   );
+  const [softwareInitialTab, setSoftwareInitialTab] = useState<'modpacks' | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [deferredPwaPrompt, setDeferredPwaPrompt] = useState<
@@ -452,6 +453,8 @@ export default function App() {
         return (
           <SoftwarePage
             server={selectedServer}
+            initialTab={softwareInitialTab}
+            onInitialTabConsumed={() => setSoftwareInitialTab(null)}
             onServerUpdated={handleServerUpdated}
           />
         );
@@ -473,7 +476,15 @@ export default function App() {
       case 'log':
         return <LogsPage server={selectedServer} />;
       case 'content':
-        return <ContentPage server={selectedServer} />;
+        return (
+          <ContentPage
+            server={selectedServer}
+            onOpenModpacks={() => {
+              setSoftwareInitialTab('modpacks');
+              navigateTab('software');
+            }}
+          />
+        );
       case 'worlds':
         return <WorldsPage server={selectedServer} />;
       case 'players':

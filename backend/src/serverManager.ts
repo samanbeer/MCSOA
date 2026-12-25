@@ -69,6 +69,9 @@ async function readProcessMemoryMb(pid: number): Promise<number | null> {
   return null;
 }
 
+export const AIKAR_FLAGS =
+  '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:SurvivorRatio=32';
+
 class ServerManager {
   private states = new Map<string, ServerRuntimeState>();
   private processes = new Map<string, ChildProcessWithoutNullStreams>();
@@ -311,7 +314,7 @@ class ServerManager {
       version: input.version,
       jarFile: null,
       memoryMb,
-      jvmArgs: '',
+      jvmArgs: AIKAR_FLAGS,
       requiredJava: inferRequiredJavaForMcVersion(input.version),
       autoUpdate: 'ask',
       eulaAccepted: false,
@@ -322,7 +325,16 @@ class ServerManager {
     store.create(cfg);
     const dir = getServerDir(id);
     writeEulaFile(dir, false);
-    writeServerProperties(dir, { 'server-port': String(port) }, port, cfg.name);
+    writeServerProperties(
+      dir,
+      {
+        'server-port': String(port),
+        'sync-chunk-writes': 'false',
+        'network-compression-threshold': '512',
+      },
+      port,
+      cfg.name
+    );
 
     const view = this.getServerView(cfg);
     this.emit({ type: 'server:updated', server: view });

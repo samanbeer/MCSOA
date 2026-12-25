@@ -20,14 +20,23 @@ import type {
 
 interface SoftwarePageProps {
   server: ServerView;
+  initialTab?: 'modpacks' | null;
+  onInitialTabConsumed?: () => void;
   onServerUpdated: (server: ServerView) => void;
 }
 
 type SoftwareTab = SoftwareId | 'modpacks';
 
-export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
+export function SoftwarePage({
+  server,
+  initialTab,
+  onInitialTabConsumed,
+  onServerUpdated,
+}: SoftwarePageProps) {
   const [catalog, setCatalog] = useState<SoftwareInfo[]>([]);
-  const [selectedTab, setSelectedTab] = useState<SoftwareTab>(server.software);
+  const [selectedTab, setSelectedTab] = useState<SoftwareTab>(
+    initialTab ?? server.software
+  );
   const [includeSnapshots, setIncludeSnapshots] = useState(false);
   const [versions, setVersions] = useState<SoftwareVersion[]>([]);
   const [loadingVersions, setLoadingVersions] = useState(true);
@@ -46,6 +55,7 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
   const [packHits, setPackHits] = useState<ContentHit[]>([]);
   const [packSearching, setPackSearching] = useState(false);
   const [installingPackId, setInstallingPackId] = useState<string | null>(null);
+  const [installedPackIds, setInstalledPackIds] = useState<Set<string>>(new Set());
   const [installingPackTitle, setInstallingPackTitle] = useState<string | null>(null);
   const [installLog, setInstallLog] = useState<string[]>([]);
   const [uploadingPack, setUploadingPack] = useState(false);
@@ -60,6 +70,13 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
     server.status === 'online' ||
     server.status === 'stopping' ||
     server.status === 'installing';
+
+  useEffect(() => {
+    if (initialTab === 'modpacks') {
+      setSelectedTab('modpacks');
+      onInitialTabConsumed?.();
+    }
+  }, [initialTab, onInitialTabConsumed]);
 
   useEffect(() => {
     api
@@ -180,6 +197,7 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
       setNotice(
         `${res.note ?? `Installed ${hit.title}`} (${res.installedFiles ?? 0} mods).${loaderText}${disabledText}`
       );
+      setInstalledPackIds((prev) => new Set(prev).add(hit.projectId));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -840,15 +858,36 @@ export function SoftwarePage({ server, onServerUpdated }: SoftwarePageProps) {
                       </div>
                     </div>
 
-                    <button
-                      className="btn-green"
-                      style={{ padding: '6px 11px', flexShrink: 0 }}
-                      disabled={locked || busy || installingPackId !== null}
-                      onClick={() => void handleInstallModpack(hit)}
-                    >
-                      {busy ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
-                      {busy ? 'Installing...' : 'Install'}
-                    </button>
+                    {installedPackIds.has(hit.projectId) ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          padding: '6px 11px',
+                          borderRadius: 6,
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          background: 'rgba(38,184,50,0.16)',
+                          color: '#16a34a',
+                          border: '1px solid rgba(38,184,50,0.35)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Check size={14} />
+                        Installed
+                      </span>
+                    ) : (
+                      <button
+                        className="btn-green"
+                        style={{ padding: '6px 11px', flexShrink: 0 }}
+                        disabled={locked || busy || installingPackId !== null}
+                        onClick={() => void handleInstallModpack(hit)}
+                      >
+                        {busy ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
+                        {busy ? 'Installing...' : 'Install'}
+                      </button>
+                    )}
                   </div>
                 );
               })}

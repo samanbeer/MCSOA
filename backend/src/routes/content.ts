@@ -117,9 +117,23 @@ async function installExtractedModpack(
   note?: string;
 }> {
   if (options?.cleanOldMods) {
-    const oldMods = path.join(serverDir, 'mods');
-    if (fs.existsSync(oldMods)) {
-      fs.rmSync(oldMods, { recursive: true, force: true });
+    // Cleanly wipe old modpack folders & previous world so the new modpack starts fresh
+    const wipeDirs = [
+      'mods',
+      'config',
+      'defaultconfigs',
+      'kubejs',
+      'scripts',
+      'datapacks',
+      'world',
+      'world_nether',
+      'world_the_end',
+    ];
+    for (const d of wipeDirs) {
+      const target = path.join(serverDir, d);
+      if (fs.existsSync(target)) {
+        fs.rmSync(target, { recursive: true, force: true });
+      }
     }
   }
 
@@ -175,6 +189,12 @@ async function installExtractedModpack(
       }
       return Boolean(f.downloads?.[0]);
     });
+
+    if (queue.length === 0 && skipped > 0) {
+      throw new Error(
+        `"${index.name ?? 'This modpack'}" is a client-only modpack (0 server-compatible mods) and cannot be installed on a server.`
+      );
+    }
 
     options?.onProgress?.('mods', 20, `Downloading ${queue.length} mod(s)...`);
 

@@ -18,11 +18,11 @@
     return {
       x: Math.random() * width,
       y: randomY ? Math.random() * height : -10 - Math.random() * 40,
-      r: 1.8 + depth * 3.2,
-      vy: 0.55 + depth * 1.25,
-      vx: (Math.random() - 0.5) * 0.35,
-      swayAmp: 0.35 + Math.random() * 0.65,
-      swaySpeed: 0.008 + Math.random() * 0.014,
+      r: 1.1 + depth * 2.1,
+      vy: 0.35 + depth * 0.85,
+      vx: (Math.random() - 0.5) * 0.25,
+      swayAmp: 0.25 + Math.random() * 0.5,
+      swaySpeed: 0.006 + Math.random() * 0.01,
       phase: Math.random() * Math.PI * 2,
       alpha: 0.52 + depth * 0.43,
     };

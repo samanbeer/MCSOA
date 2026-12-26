@@ -212,11 +212,18 @@ class McsoaDaemonService : Service() {
 
     private fun stopDaemonAndSelf() {
         if (currentState == DaemonState.STOPPING) return
+        if (currentState == DaemonState.STOPPED) {
+            broadcastState()
+            releaseLocks()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return
+        }
         scope.launch {
             stopEngineGracefully()
             if (pendingStartAfterStop) {
                 pendingStartAfterStop = false
-                delay(400)
+                delay(300)
                 startEngine()
                 return@launch
             }
@@ -229,30 +236,39 @@ class McsoaDaemonService : Service() {
     private suspend fun stopEngineGracefully() {
         healthJob?.cancel()
         statsNotifJob?.cancel()
-        updateState(DaemonState.STOPPING, "Stopping Minecraft servers safely...")
-        updateNotification("Saving worlds & stopping...")
+        updateState(DaemonState.STOPPING, "Stopping MCSOA...")
+        updateNotification("Stopping MCSOA...")
 
-        // Gracefully stop any running Minecraft servers via MCSOA REST API before killing runtime
-        stopRunningMinecraftServers(activePort)
-
-        // Ask the backend process itself to exit cleanly over loopback (works even for adopted processes
-        // or isolated chroot mount namespaces where /proc/<pid>/root matching can miss)
-        requestBackendShutdown(activePort)
         val healthUrl = "http://127.0.0.1:$activePort/api/health"
-        repeat(8) {
-            delay(250)
-            if (!probeHealth(healthUrl)) return@repeat
+        val isAliveBeforeStop = probeHealth(healthUrl)
+
+        if (isAliveBeforeStop) {
+            // Gracefully stop any running Minecraft servers via MCSOA REST API before killing runtime
+            stopRunningMinecraftServers(activePort)
+
+            // Ask the backend process itself to exit cleanly over loopback (fast: ~150-300ms when idle)
+            requestBackendShutdown(activePort)
+            repeat(8) {
+                delay(150)
+                if (!probeHealth(healthUrl)) return@repeat
+            }
         }
 
+        val stillAlive = probeHealth(healthUrl)
         val activeEng = engine
-        if (activeEng != null) {
-            activeEng.stop { line -> appendLog(line) }
-        } else if (probeHealth(healthUrl)) {
-            val fallbackEngine: RuntimeEngine = when (activeMode) {
-                ExecutionMode.ROOT_CHROOT -> RootChrootEngine(this, activePort)
-                ExecutionMode.PROOT -> ProotEngine(this, activePort)
+        if (stillAlive) {
+            if (activeEng != null) {
+                activeEng.stop { line -> appendLog(line) }
+            } else {
+                val fallbackEngine: RuntimeEngine = when (activeMode) {
+                    ExecutionMode.ROOT_CHROOT -> RootChrootEngine(this, activePort)
+                    ExecutionMode.PROOT -> ProotEngine(this, activePort)
+                }
+                fallbackEngine.stop { line -> appendLog(line) }
             }
-            fallbackEngine.stop { line -> appendLog(line) }
+        } else if (activeEng != null && activeEng.isAlive()) {
+            // Backend already exited cleanly; just release handle quickly
+            activeEng.stop { line -> appendLog(line) }
         }
         engine = null
         updateState(DaemonState.STOPPED, "Stopped")

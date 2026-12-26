@@ -11,6 +11,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
@@ -20,8 +21,9 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * Short (~1.15s) Minecraft-styled launch splash animation ("Block Drop & XP Burst").
- * Plays once on app launch and fades smoothly into the dashboard.
+ * Minecraft-styled launch & loading splash animation ("Block Drop & XP Burst").
+ * Loops smoothly until finishAndDismiss() is called. If loading takes longer than 5 seconds,
+ * smoothly reveals a status line underneath showing what MCSOA is currently doing.
  */
 class MinecraftSplashView @JvmOverloads constructor(
     context: Context,
@@ -29,8 +31,18 @@ class MinecraftSplashView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : View(context, attrs, defStyleAttr) {
 
-    private var elapsedMs = 0f
-    private val totalDurationMs = 1150L
+    private val cycleDurationMs = 1250f
+    private val minShowMs = 850L
+    private val statusRevealDelayMs = 5000L
+    private val fadeOutDurationMs = 240L
+
+    private var startedAtMs = 0L
+    private var cycleElapsedMs = 0f
+    private var totalElapsedMs = 0L
+    private var statusMessage: String = "Starting MCSOA..."
+    private var dismissRequested = false
+    private var fadeOutStartedAtMs = 0L
+
     private var animator: ValueAnimator? = null
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -44,6 +56,11 @@ class MinecraftSplashView @JvmOverloads constructor(
         color = Color.parseColor("#9BA1A6")
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+    }
+    private val statusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#4ADE80")
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
     private val path = Path()
 
@@ -65,26 +82,76 @@ class MinecraftSplashView @JvmOverloads constructor(
         BurstParticle(2.8f, 70f, 5.5f, Color.parseColor("#A3E635"))
     )
 
-    fun playOnce(onFinished: (() -> Unit)? = null) {
-        animator?.cancel()
-        visibility = VISIBLE
+    fun startLoadingLoop(initialStatus: String = "Starting MCSOA...") {
+        statusMessage = initialStatus
+        dismissRequested = false
+        fadeOutStartedAtMs = 0L
+        if (visibility == VISIBLE && animator?.isRunning == true) {
+            return
+        }
+        startedAtMs = SystemClock.uptimeMillis()
+        totalElapsedMs = 0L
+        cycleElapsedMs = 0f
         alpha = 1f
-        elapsedMs = 0f
-        animator = ValueAnimator.ofFloat(0f, totalDurationMs.toFloat()).apply {
-            duration = totalDurationMs
+        visibility = VISIBLE
+
+        animator?.cancel()
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1000L
+            repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
             addUpdateListener {
-                elapsedMs = it.animatedValue as Float
+                val now = SystemClock.uptimeMillis()
+                totalElapsedMs = now - startedAtMs
+                cycleElapsedMs = (totalElapsedMs % cycleDurationMs.toLong()).toFloat()
+
+                if (dismissRequested && fadeOutStartedAtMs == 0L && totalElapsedMs >= minShowMs) {
+                    fadeOutStartedAtMs = now
+                }
+                if (fadeOutStartedAtMs > 0L) {
+                    val fadeT = ((now - fadeOutStartedAtMs).toFloat() / fadeOutDurationMs).coerceIn(0f, 1f)
+                    alpha = 1f - fadeT
+                    if (fadeT >= 1f) {
+                        stopImmediately()
+                        return@addUpdateListener
+                    }
+                }
                 invalidate()
             }
             addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    visibility = GONE
-                    onFinished?.invoke()
+                override fun onAnimationCancel(animation: Animator) {
+                    // handled by stopImmediately
                 }
             })
             start()
         }
+    }
+
+    fun updateStatus(message: String) {
+        if (message.isNotBlank()) {
+            statusMessage = message
+        }
+    }
+
+    fun finishAndDismiss() {
+        if (visibility != VISIBLE) return
+        dismissRequested = true
+        if (animator?.isRunning != true) {
+            stopImmediately()
+        }
+    }
+
+    fun hideImmediately() {
+        stopImmediately()
+    }
+
+    private fun stopImmediately() {
+        animator?.cancel()
+        animator = null
+        dismissRequested = false
+        fadeOutStartedAtMs = 0L
+        visibility = GONE
+        alpha = 1f
     }
 
     override fun onDetachedFromWindow() {
@@ -108,13 +175,6 @@ class MinecraftSplashView @JvmOverloads constructor(
         if (w <= 0f || h <= 0f) return
 
         val density = resources.displayMetrics.density
-        val fadeStart = totalDurationMs - 240f
-        val overlayAlpha = if (elapsedMs < fadeStart) {
-            1f
-        } else {
-            (1f - (elapsedMs - fadeStart) / 240f).coerceIn(0f, 1f)
-        }
-        alpha = overlayAlpha
 
         // Radial dark background
         bgPaint.shader = RadialGradient(
@@ -128,28 +188,49 @@ class MinecraftSplashView @JvmOverloads constructor(
         canvas.drawRect(0f, 0f, w, h, bgPaint)
 
         val cx = w * 0.5f
-        val cy = h * 0.44f
+        val cy = h * 0.43f
         val baseSize = minOf(w, h) * 0.14f
 
-        // 0 - 380ms: Block drop with spring bounce
-        val dropT = (elapsedMs / 380f).coerceIn(0f, 1f)
-        val easedDrop = easeOutBack(dropT)
-        val blockY = cy - (1f - easedDrop) * (105f * density)
-        val scale = 0.55f + 0.45f * easedDrop.coerceAtMost(1f)
+        val isFirstCycle = totalElapsedMs < cycleDurationMs.toLong()
+        val blockY: Float
+        val scale: Float
+        val shadowAlpha: Int
+
+        if (isFirstCycle) {
+            // First cycle: energetic drop-in with spring bounce
+            val dropT = (cycleElapsedMs / 380f).coerceIn(0f, 1f)
+            val easedDrop = easeOutBack(dropT)
+            blockY = cy - (1f - easedDrop) * (105f * density)
+            scale = 0.55f + 0.45f * easedDrop.coerceAtMost(1f)
+            shadowAlpha = (95f * dropT).toInt().coerceIn(0, 100)
+        } else {
+            // Subsequent loop cycles: smooth hop + bounce + XP burst each cycle
+            val hopT = (cycleElapsedMs / cycleDurationMs).coerceIn(0f, 1f)
+            val hop = if (hopT < 0.35f) {
+                val u = hopT / 0.35f
+                sin(u * PI).toFloat() * (22f * density)
+            } else {
+                0f
+            }
+            blockY = cy - hop
+            scale = 1f - (hop / (180f * density))
+            shadowAlpha = (95f - hop * 1.4f).toInt().coerceIn(45, 100)
+        }
+
         val s = baseSize * scale
 
         // Ground shadow
         paint.color = Color.BLACK
-        paint.alpha = (95f * dropT).toInt().coerceIn(0, 100)
+        paint.alpha = shadowAlpha
         val shRx = s * 1.05f
         val shRy = s * 0.30f
         val shY = cy + baseSize * 1.38f
         canvas.drawOval(cx - shRx, shY - shRy, cx + shRx, shY + shRy, paint)
         paint.alpha = 255
 
-        // 260 - 780ms: XP Burst particles
-        if (elapsedMs > 260f) {
-            val pT = ((elapsedMs - 260f) / 520f).coerceIn(0f, 1f)
+        // XP Burst particles on every cycle (starts at 260ms of each cycle)
+        if (cycleElapsedMs > 260f && cycleElapsedMs < 820f) {
+            val pT = ((cycleElapsedMs - 260f) / 560f).coerceIn(0f, 1f)
             val pE = easeOutCubic(pT)
             val pAlpha = ((1f - pT) * 255f).toInt().coerceIn(0, 255)
             for (p in burstParticles) {
@@ -166,23 +247,32 @@ class MinecraftSplashView @JvmOverloads constructor(
 
         drawGrassBlock(canvas, cx, blockY, s)
 
-        // 260 - 560ms: Title & subtitle fade + slide up
-        val textT = ((elapsedMs - 260f) / 300f).coerceIn(0f, 1f)
+        // Title & subtitle reveal once on the first cycle and stay solid during loops
+        val textT = ((totalElapsedMs - 260f) / 300f).coerceIn(0f, 1f)
         val textE = easeOutCubic(textT)
         val textAlpha = (textE * 255f).toInt().coerceIn(0, 255)
 
+        val titleY = cy + baseSize * 2.35f - (1f - textE) * (12f * density)
         titlePaint.textSize = 30f * density
         titlePaint.alpha = textAlpha
-        canvas.drawText("MCSOA", cx, cy + baseSize * 2.35f - (1f - textE) * (12f * density), titlePaint)
+        canvas.drawText("MCSOA", cx, titleY, titlePaint)
 
         subtitlePaint.textSize = 13.5f * density
         subtitlePaint.alpha = textAlpha
         canvas.drawText(
             "Minecraft Server On Anything",
             cx,
-            cy + baseSize * 2.35f + 22f * density - (1f - textE) * (10f * density),
+            titleY + 22f * density,
             subtitlePaint
         )
+
+        // After 5 seconds of loading, smoothly fade in live status text underneath
+        if (totalElapsedMs >= statusRevealDelayMs) {
+            val stT = ((totalElapsedMs - statusRevealDelayMs).toFloat() / 350f).coerceIn(0f, 1f)
+            statusPaint.textSize = 13f * density
+            statusPaint.alpha = (stT * 235f).toInt().coerceIn(0, 235)
+            canvas.drawText(statusMessage, cx, titleY + 54f * density, statusPaint)
+        }
     }
 
     private fun drawGrassBlock(canvas: Canvas, cx: Float, cy: Float, s: Float) {
@@ -204,20 +294,17 @@ class MinecraftSplashView @JvmOverloads constructor(
         val botX = cx
         val botY = cy + s
 
-        // Top grass face
         drawQuad(canvas, topX, topY, rightX, rightY, midX, midY, leftX, leftY, Color.parseColor("#4ADE80"))
         drawTopPixel(canvas, topX, topY, rightX, rightY, leftX, leftY, 0.22f, 0.28f, 0.22f, Color.parseColor("#22C55E"))
         drawTopPixel(canvas, topX, topY, rightX, rightY, leftX, leftY, 0.55f, 0.18f, 0.20f, Color.parseColor("#86EFAC"))
         drawTopPixel(canvas, topX, topY, rightX, rightY, leftX, leftY, 0.45f, 0.58f, 0.22f, Color.parseColor("#16A34A"))
 
-        // Left face
         drawQuad(canvas, leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, Color.parseColor("#8B5A2B"))
         drawSidePixel(canvas, leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, 0.18f, 0.48f, 0.24f, 0.20f, Color.parseColor("#6E441F"))
         drawSidePixel(canvas, leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, 0.58f, 0.62f, 0.22f, 0.20f, Color.parseColor("#A46D3B"))
         drawSidePixel(canvas, leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, 0.00f, 0.00f, 1.00f, 0.24f, Color.parseColor("#22C55E"))
         drawSidePixel(canvas, leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, 0.25f, 0.24f, 0.25f, 0.12f, Color.parseColor("#22C55E"))
 
-        // Right face
         drawQuad(canvas, midX, midY, rightX, rightY, botRightX, botRightY, botX, botY, Color.parseColor("#6B421E"))
         drawSidePixel(canvas, midX, midY, rightX, rightY, botRightX, botRightY, botX, botY, 0.22f, 0.52f, 0.22f, 0.18f, Color.parseColor("#543316"))
         drawSidePixel(canvas, midX, midY, rightX, rightY, botRightX, botRightY, botX, botY, 0.00f, 0.00f, 1.00f, 0.24f, Color.parseColor("#16A34A"))

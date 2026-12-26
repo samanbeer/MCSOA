@@ -161,24 +161,27 @@ class RootChrootEngine(
             # Kill every process whose root directory points to this chroot OR whose cmdline runs MCSOA
             kill_mcsoa_procs() {
                 sig="${'$'}1"
+                found=0
                 for p in /proc/[0-9]*; do
                     pid=${'$'}{p#/proc/}
                     rootlink=${'$'}(readlink "${'$'}p/root" 2>/dev/null || true)
                     if [ "${'$'}rootlink" = "${'$'}ROOTFS" ] || echo "${'$'}rootlink" | grep -Fq "com.mcsoa.app/files/rootfs"; then
-                        kill "-${'$'}sig" "${'$'}pid" 2>/dev/null || true
+                        kill "-${'$'}sig" "${'$'}pid" 2>/dev/null && found=1 || true
                         continue
                     fi
                     cmdline=${'$'}(tr '\0' ' ' < "${'$'}p/cmdline" 2>/dev/null || true)
                     case "${'$'}cmdline" in
                         *"/opt/mcsoa/start.sh"*|*"/opt/mcsoa/backend/dist/index.js"*|*"backend/dist/index.js"*)
-                            kill "-${'$'}sig" "${'$'}pid" 2>/dev/null || true
+                            kill "-${'$'}sig" "${'$'}pid" 2>/dev/null && found=1 || true
                             ;;
                     esac
                 done
+                return ${'$'}((1 - found))
             }
-            kill_mcsoa_procs TERM
-            sleep 2
-            kill_mcsoa_procs KILL
+            if kill_mcsoa_procs TERM; then
+                sleep 1
+                kill_mcsoa_procs KILL || true
+            fi
             # Clean up any legacy/fallback global mounts in reverse order
             for mp in "${'$'}ROOTFS/dev/pts" "${'$'}ROOTFS/dev" "${'$'}ROOTFS/sys" "${'$'}ROOTFS/proc" "${'$'}ROOTFS"; do
                 i=0

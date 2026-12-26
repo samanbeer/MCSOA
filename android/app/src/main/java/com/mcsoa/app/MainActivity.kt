@@ -52,6 +52,7 @@ import com.mcsoa.app.updater.UpdateManager
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -94,9 +95,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvUpdateStatus: TextView
     private lateinit var tvUpdatePercent: TextView
     private lateinit var updateProgressBar: ProgressBar
+    private lateinit var mcSplashView: MinecraftSplashView
 
     private var webView: WebView? = null
     private var lastLoadedUrl: String? = null
+    private var healthWatchJob: Job? = null
     private var currentDaemonState: DaemonState = DaemonState.STOPPED
     private var isApplyingCoreUpdate: Boolean = false
     private var currentLanUrl: String = ""
@@ -160,6 +163,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        healthWatchJob?.cancel()
+        healthWatchJob = null
         try {
             unregisterReceiver(daemonReceiver)
         } catch (_: Exception) {
@@ -200,11 +205,14 @@ class MainActivity : AppCompatActivity() {
         tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
         tvUpdatePercent = findViewById(R.id.tvUpdatePercent)
         updateProgressBar = findViewById(R.id.updateProgressBar)
-        findViewById<MinecraftSplashView>(R.id.mcSplashView).playOnce()
+        mcSplashView = findViewById(R.id.mcSplashView)
 
         btnRetryStart.setOnClickListener {
-            showLoadingOverlay("Starting MCSOA...", indeterminate = true)
+            overlayContainer.visibility = View.GONE
+            mcSplashView.startLoadingLoop("Starting MCSOA...")
             startDaemonService()
+            val cfg = AppConfig.load(this)
+            startHealthWatcher(cfg.port, lastLoadedUrl ?: "http://127.0.0.1:${cfg.port}/server")
         }
         btnViewLogs.setOnClickListener { showLogsDialog() }
         btnNativeSettings.setOnClickListener { showNativeSettingsDialog() }
@@ -345,20 +353,59 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun probeFreshHealth(port: Int): Boolean {
+        return runCatching {
+            val conn = java.net.URL("http://127.0.0.1:$port/api/health")
+                .openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 500
+            conn.readTimeout = 500
+            if (conn.responseCode != 200) return false
+            val body = conn.inputStream.bufferedReader().readText()
+            val json = JSONObject(body)
+            !json.optBoolean("stale", false)
+        }.getOrDefault(false)
+    }
+
+    private fun probeAnyHealth(port: Int): Boolean {
+        return runCatching {
+            val conn = java.net.URL("http://127.0.0.1:$port/api/health")
+                .openConnection() as java.net.HttpURLConnection
+            conn.connectTimeout = 400
+            conn.readTimeout = 400
+            conn.responseCode == 200
+        }.getOrDefault(false)
+    }
+
+    private fun startHealthWatcher(port: Int, targetUrl: String) {
+        healthWatchJob?.cancel()
+        healthWatchJob = scope.launch {
+            repeat(120) {
+                delay(400)
+                if (isApplyingCoreUpdate || currentDaemonState == DaemonState.ERROR || currentDaemonState == DaemonState.STOPPED) {
+                    return@launch
+                }
+                val healthy = withContext(Dispatchers.IO) { probeFreshHealth(port) }
+                if (healthy) {
+                    currentDaemonState = DaemonState.RUNNING
+                    overlayContainer.visibility = View.GONE
+                    webViewContainer.visibility = View.VISIBLE
+                    btnNativeSettings.visibility = View.GONE
+                    attachWebViewIfNeeded(lastLoadedUrl ?: targetUrl)
+                    return@launch
+                }
+            }
+        }
+    }
+
     private fun openMainMenuOrStart(config: McsoaConfig) {
         val localUrl = lastLoadedUrl ?: "http://127.0.0.1:${config.port}/server"
+        overlayContainer.visibility = View.GONE
+        mcSplashView.startLoadingLoop("Starting MCSOA...")
+
         scope.launch {
-            val alreadyUp = withContext(Dispatchers.IO) {
-                runCatching {
-                    val conn = java.net.URL("http://127.0.0.1:${config.port}/api/health")
-                        .openConnection() as java.net.HttpURLConnection
-                    conn.connectTimeout = 500
-                    conn.readTimeout = 500
-                    conn.responseCode == 200
-                }.getOrDefault(false)
-            }
+            val alreadyUp = withContext(Dispatchers.IO) { probeFreshHealth(config.port) }
             if (alreadyUp) {
-                // Immediately show main menu and attach background service silently (adopts running instance)
+                // Backend is already up & current: attach WebView behind splash and adopt service silently
                 overlayContainer.visibility = View.GONE
                 webViewContainer.visibility = View.VISIBLE
                 btnNativeSettings.visibility = View.GONE
@@ -368,8 +415,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 ContextCompat.startForegroundService(this@MainActivity, intent)
             } else {
-                showLoadingOverlay("Starting MCSOA...", indeterminate = true)
                 startDaemonService()
+                startHealthWatcher(config.port, localUrl)
             }
         }
     }
@@ -381,6 +428,7 @@ class MainActivity : AppCompatActivity() {
         }
         when (state) {
             DaemonState.RUNNING -> {
+                healthWatchJob?.cancel()
                 overlayContainer.visibility = View.GONE
                 webViewContainer.visibility = View.VISIBLE
                 btnNativeSettings.visibility = View.GONE
@@ -388,15 +436,21 @@ class MainActivity : AppCompatActivity() {
             }
             DaemonState.STARTING, DaemonState.STOPPING -> {
                 if (webView == null) {
-                    showLoadingOverlay(message.ifBlank { "Starting MCSOA..." }, indeterminate = true)
+                    overlayContainer.visibility = View.GONE
+                    mcSplashView.startLoadingLoop(message.ifBlank { "Starting MCSOA..." })
+                    mcSplashView.updateStatus(message.ifBlank { "Starting MCSOA..." })
                 }
             }
             DaemonState.STOPPED -> {
+                healthWatchJob?.cancel()
+                mcSplashView.hideImmediately()
                 destroyWebViewToFreeRam()
                 showLoadingOverlay("MCSOA is stopped.", indeterminate = false)
                 btnRetryStart.visibility = View.VISIBLE
             }
             DaemonState.ERROR -> {
+                healthWatchJob?.cancel()
+                mcSplashView.hideImmediately()
                 destroyWebViewToFreeRam()
                 showErrorOverlay(message.ifBlank { "Could not start MCSOA." })
             }
@@ -468,6 +522,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onPageFinished(view: WebView?, loadedUrl: String?) {
                     if (loadedUrl != null && loadedUrl.startsWith("http://127.0.0.1")) {
                         lastLoadedUrl = loadedUrl
+                        mcSplashView.finishAndDismiss()
                     }
                 }
             }
@@ -651,26 +706,41 @@ class MainActivity : AppCompatActivity() {
         updateOverlay.visibility = View.GONE
     }
 
+    private suspend fun waitUntilStoppedFast(port: Int) {
+        // Fast path: if backend is already down and daemon is stopped, return immediately
+        val initiallyUp = withContext(Dispatchers.IO) { probeAnyHealth(port) }
+        if (!initiallyUp && currentDaemonState == DaemonState.STOPPED) return
+
+        stopDaemonService()
+        var waitedMs = 0
+        while (waitedMs < 8_000) {
+            delay(150)
+            waitedMs += 150
+            if (currentDaemonState == DaemonState.STOPPED) return
+            if (waitedMs >= 450) {
+                val stillUp = withContext(Dispatchers.IO) { probeAnyHealth(port) }
+                if (!stillUp) return
+            }
+        }
+    }
+
     private fun performCombinedUpdate(result: UpdateCheckResult) {
         isApplyingCoreUpdate = true
+        healthWatchJob?.cancel()
+        mcSplashView.hideImmediately()
         updateBanner.visibility = View.GONE
         destroyWebViewToFreeRam()
         showUpdateOverlay(
             badge = "STEP 1 OF 2 • CORE",
             title = "Updating to v${result.manifest.apkVersionName}",
-            status = "Saving worlds & preparing update...",
+            status = "Preparing update...",
             percent = 2
         )
 
         scope.launch {
             try {
-                stopDaemonService()
-                var waitedMs = 0
-                while (currentDaemonState != DaemonState.STOPPED && waitedMs < 15_000) {
-                    delay(250)
-                    waitedMs += 250
-                }
-                delay(300)
+                val cfg = AppConfig.load(this@MainActivity)
+                waitUntilStoppedFast(cfg.port)
 
                 // Step 1/2: Apply Core OTA bundle to disk first so the newly installed APK boots directly on the latest Core
                 withContext(Dispatchers.IO) {
@@ -704,8 +774,9 @@ class MainActivity : AppCompatActivity() {
                 isApplyingCoreUpdate = false
                 hideUpdateOverlay()
                 if (installedSilently) {
-                    showLoadingOverlay("Starting updated MCSOA...", indeterminate = true)
+                    mcSplashView.startLoadingLoop("Starting updated MCSOA...")
                     startDaemonService()
+                    startHealthWatcher(cfg.port, lastLoadedUrl ?: "http://127.0.0.1:${cfg.port}/server")
                 }
             } catch (e: Exception) {
                 isApplyingCoreUpdate = false
@@ -718,25 +789,21 @@ class MainActivity : AppCompatActivity() {
 
     private fun performCoreOtaUpdate(result: UpdateCheckResult) {
         isApplyingCoreUpdate = true
+        healthWatchJob?.cancel()
+        mcSplashView.hideImmediately()
         updateBanner.visibility = View.GONE
         destroyWebViewToFreeRam()
         showUpdateOverlay(
             badge = "MCSOA CORE UPDATE",
             title = "Updating MCSOA",
-            status = "Saving worlds & preparing update...",
+            status = "Preparing update...",
             percent = 5
         )
 
         scope.launch {
             try {
-                stopDaemonService()
-                // Wait cleanly until the background service finishes stopping (up to 15s)
-                var waitedMs = 0
-                while (currentDaemonState != DaemonState.STOPPED && waitedMs < 15_000) {
-                    delay(250)
-                    waitedMs += 250
-                }
-                delay(300)
+                val cfg = AppConfig.load(this@MainActivity)
+                waitUntilStoppedFast(cfg.port)
                 withContext(Dispatchers.IO) {
                     UpdateManager.applyCoreUpdate(this@MainActivity, result.manifest) { pct, msg ->
                         runOnUiThread {
@@ -752,8 +819,9 @@ class MainActivity : AppCompatActivity() {
                 pendingUpdate = null
                 isApplyingCoreUpdate = false
                 hideUpdateOverlay()
-                showLoadingOverlay("Starting updated MCSOA...", indeterminate = true)
+                mcSplashView.startLoadingLoop("Starting updated MCSOA...")
                 startDaemonService()
+                startHealthWatcher(cfg.port, lastLoadedUrl ?: "http://127.0.0.1:${cfg.port}/server")
             } catch (e: Exception) {
                 isApplyingCoreUpdate = false
                 hideUpdateOverlay()

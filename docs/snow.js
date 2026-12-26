@@ -1,7 +1,4 @@
 (function initSnow() {
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  if (reducedMotion.matches) return;
-
   const canvas = document.createElement('canvas');
   canvas.id = 'snow-canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -21,13 +18,13 @@
     return {
       x: Math.random() * width,
       y: randomY ? Math.random() * height : -10 - Math.random() * 40,
-      r: 1.4 + depth * 2.8,
-      vy: 0.45 + depth * 1.15,
+      r: 1.8 + depth * 3.2,
+      vy: 0.55 + depth * 1.25,
       vx: (Math.random() - 0.5) * 0.35,
-      swayAmp: 0.3 + Math.random() * 0.65,
+      swayAmp: 0.35 + Math.random() * 0.65,
       swaySpeed: 0.008 + Math.random() * 0.014,
       phase: Math.random() * Math.PI * 2,
-      alpha: 0.38 + depth * 0.48,
+      alpha: 0.52 + depth * 0.43,
     };
   }
 
@@ -86,17 +83,9 @@
   }
 
   function start() {
-    if (!rafId && !document.hidden && !reducedMotion.matches) {
+    if (!rafId && !document.hidden) {
       rafId = window.requestAnimationFrame(tick);
     }
-  }
-
-  function stop() {
-    if (rafId) {
-      window.cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-    ctx.clearRect(0, 0, width, height);
   }
 
   resize();
@@ -110,10 +99,6 @@
     } else {
       start();
     }
-  });
-  reducedMotion.addEventListener?.('change', (e) => {
-    if (e.matches) stop();
-    else start();
   });
 
   start();

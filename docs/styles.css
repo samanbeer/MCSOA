@@ -1201,13 +1201,10 @@ a.btn-copy-sm:hover {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 40;
+  z-index: 60;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #snow-canvas {
-    display: none;
-  }
   html {
     scroll-behavior: auto;
   }

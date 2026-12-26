@@ -7,6 +7,9 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body data-state="stopped">
+  <div id="mcSplashOverlay" class="mc-splash-overlay">
+    <canvas id="mcSplashCanvas"></canvas>
+  </div>
   <div class="ambient-glow"></div>
 
   <div class="shell">
@@ -14,10 +17,21 @@
     <section id="setupView" class="view hidden">
       <div class="brand-center">
         <div class="logo-halo">
-          <svg viewBox="0 0 108 108" width="54" height="54">
-            <path fill="#1DB954" d="M54,18 L86,36 L86,72 L54,90 L22,72 L22,36 Z"/>
-            <path fill="#27E069" d="M54,18 L86,36 L54,54 L22,36 Z"/>
-            <path fill="#148A3D" d="M54,54 L86,36 L86,72 L54,90 Z"/>
+          <svg viewBox="96 82 320 356" width="54" height="54" aria-hidden="true">
+            <polygon points="256,94 401,179 256,265 111,179" fill="#4ADE80"/>
+            <polygon points="205,145 243,167 205,188 166,167" fill="#22C55E"/>
+            <polygon points="294,154 333,175 294,196 256,175" fill="#86EFAC"/>
+            <polygon points="256,204 294,226 256,248 218,226" fill="#16A34A"/>
+            <polygon points="111,179 256,265 256,427 111,341" fill="#8B5A2B"/>
+            <polygon points="111,179 256,265 256,307 111,222" fill="#22C55E"/>
+            <polygon points="154,239 196,265 196,286 154,260" fill="#22C55E"/>
+            <polygon points="145,290 188,316 188,350 145,324" fill="#6E441F"/>
+            <polygon points="204,330 238,350 238,384 204,364" fill="#A46D3B"/>
+            <polygon points="256,265 401,179 401,341 256,427" fill="#6B421E"/>
+            <polygon points="256,265 401,179 401,222 256,307" fill="#16A34A"/>
+            <polygon points="307,265 350,239 350,260 307,286" fill="#16A34A"/>
+            <polygon points="316,307 358,282 358,316 316,341" fill="#543316"/>
+            <polygon points="274,342 308,322 308,356 274,376" fill="#855429"/>
           </svg>
         </div>
         <h1>Setting up things...</h1>
@@ -87,10 +101,21 @@
       <header class="mgr-header">
         <div class="mgr-brand">
           <div class="brand-badge">
-            <svg viewBox="0 0 108 108" width="28" height="28">
-              <path fill="#1DB954" d="M54,18 L86,36 L86,72 L54,90 L22,72 L22,36 Z"/>
-              <path fill="#27E069" d="M54,18 L86,36 L54,54 L22,36 Z"/>
-              <path fill="#148A3D" d="M54,54 L86,36 L86,72 L54,90 Z"/>
+            <svg viewBox="96 82 320 356" width="28" height="28" aria-hidden="true">
+              <polygon points="256,94 401,179 256,265 111,179" fill="#4ADE80"/>
+              <polygon points="205,145 243,167 205,188 166,167" fill="#22C55E"/>
+              <polygon points="294,154 333,175 294,196 256,175" fill="#86EFAC"/>
+              <polygon points="256,204 294,226 256,248 218,226" fill="#16A34A"/>
+              <polygon points="111,179 256,265 256,427 111,341" fill="#8B5A2B"/>
+              <polygon points="111,179 256,265 256,307 111,222" fill="#22C55E"/>
+              <polygon points="154,239 196,265 196,286 154,260" fill="#22C55E"/>
+              <polygon points="145,290 188,316 188,350 145,324" fill="#6E441F"/>
+              <polygon points="204,330 238,350 238,384 204,364" fill="#A46D3B"/>
+              <polygon points="256,265 401,179 401,341 256,427" fill="#6B421E"/>
+              <polygon points="256,265 401,179 401,222 256,307" fill="#16A34A"/>
+              <polygon points="307,265 350,239 350,260 307,286" fill="#16A34A"/>
+              <polygon points="316,307 358,282 358,316 316,341" fill="#543316"/>
+              <polygon points="274,342 308,322 308,356 274,376" fill="#855429"/>
             </svg>
           </div>
           <div>
@@ -228,6 +253,7 @@
     </section>
   </div>
 
+  <script src="./splash.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

@@ -144,6 +144,8 @@ async function saveToggles() {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
+  window.McsoaSplash?.startLoadingLoop('Starting MCSOA...');
+
   if (window.runtime && window.runtime.EventsOn) {
     window.runtime.EventsOn('setup:progress', updateSetupStep);
     window.runtime.EventsOn('engine:status', applyEngineStatus);
@@ -245,10 +247,12 @@ window.addEventListener('DOMContentLoaded', async () => {
   const state = await window.go.main.App.GetInitialState();
   if (!state.bootstrapped) {
     showView('setup');
+    window.McsoaSplash?.finishAndDismiss();
     void runSetupFlow();
   } else {
     hydrateManager(state);
     showView('manager');
+    window.McsoaSplash?.finishAndDismiss();
     // Always check for Core & App updates on startup (respecting skipped versions; newer versions jump directly)
     void (async () => {
       try {

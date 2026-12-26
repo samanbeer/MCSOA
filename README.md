@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./frontend/public/icon.svg" width="110" height="110" alt="MCSOA Logo" />
+<img src="./docs/logo-mark.svg" width="110" height="110" alt="MCSOA Logo" />
 
 <h1>MCSOA</h1>
 

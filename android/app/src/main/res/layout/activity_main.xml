@@ -344,4 +344,11 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <!-- Short (~1.15s) Minecraft Grass Block Launch Splash Animation -->
+    <com.mcsoa.app.ui.MinecraftSplashView
+        android:id="@+id/mcSplashView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
 </FrameLayout>

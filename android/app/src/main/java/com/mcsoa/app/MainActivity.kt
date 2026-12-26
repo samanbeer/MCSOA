@@ -46,6 +46,7 @@ import com.mcsoa.app.bootstrap.RootfsInstaller
 import com.mcsoa.app.daemon.DaemonContract
 import com.mcsoa.app.daemon.DaemonState
 import com.mcsoa.app.daemon.McsoaDaemonService
+import com.mcsoa.app.ui.MinecraftSplashView
 import com.mcsoa.app.updater.UpdateCheckResult
 import com.mcsoa.app.updater.UpdateManager
 import com.topjohnwu.superuser.Shell
@@ -199,6 +200,7 @@ class MainActivity : AppCompatActivity() {
         tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
         tvUpdatePercent = findViewById(R.id.tvUpdatePercent)
         updateProgressBar = findViewById(R.id.updateProgressBar)
+        findViewById<MinecraftSplashView>(R.id.mcSplashView).playOnce()
 
         btnRetryStart.setOnClickListener {
             showLoadingOverlay("Starting MCSOA...", indeterminate = true)

@@ -53,15 +53,14 @@ export function TopBar({
           onClick={onGoHome}
           title="MCSOA — Minecraft Server On Anything"
         >
-          <span className="brand-mark">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 2L20.5 7V17L12 22L3.5 17V7L12 2Z"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinejoin="round"
-              />
-              <circle cx="12" cy="12" r="3" fill="currentColor" />
+          <span className="brand-mark" style={{ background: '#141a21' }}>
+            <svg width="22" height="22" viewBox="0 0 120 120" fill="none">
+              <polygon points="60,16 100,39 60,62 20,39" fill="#4ADE80" />
+              <polygon points="48,30 58,36 48,42 38,36" fill="#22C55E" />
+              <polygon points="20,39 60,62 60,104 20,81" fill="#8B5A2B" />
+              <polygon points="20,39 60,62 60,74 20,51" fill="#22C55E" />
+              <polygon points="60,62 100,39 100,81 60,104" fill="#6B421E" />
+              <polygon points="60,62 100,39 100,51 60,74" fill="#16A34A" />
             </svg>
           </span>
           <span>MCSOA</span>
@@ -111,7 +110,7 @@ export function TopBar({
           onClick={onSelectServers}
         >
           <Server size={15} />
-          <span className="hide-xs">Servers</span>
+          <span>Servers</span>
         </button>
 
         {system && (

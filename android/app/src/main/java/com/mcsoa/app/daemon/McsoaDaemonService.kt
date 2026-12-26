@@ -87,8 +87,8 @@ class McsoaDaemonService : Service() {
                 pendingStartAfterStop = false
                 startForegroundNow("Restarting MCSOA...")
                 scope.launch {
-                    stopEngineGracefully()
-                    delay(800)
+                    stopEngineGracefully(emitStoppedState = false)
+                    delay(400)
                     startEngine()
                 }
             }
@@ -233,7 +233,7 @@ class McsoaDaemonService : Service() {
         }
     }
 
-    private suspend fun stopEngineGracefully() {
+    private suspend fun stopEngineGracefully(emitStoppedState: Boolean = true) {
         healthJob?.cancel()
         statsNotifJob?.cancel()
         updateState(DaemonState.STOPPING, "Stopping MCSOA...")
@@ -271,7 +271,9 @@ class McsoaDaemonService : Service() {
             activeEng.stop { line -> appendLog(line) }
         }
         engine = null
-        updateState(DaemonState.STOPPED, "Stopped")
+        if (emitStoppedState) {
+            updateState(DaemonState.STOPPED, "Stopped")
+        }
     }
 
     private suspend fun stopRunningMinecraftServers(port: Int) {

@@ -321,12 +321,24 @@ class MainActivity : AppCompatActivity() {
         onGranted: () -> Unit,
         onFallbackToProot: () -> Unit
     ) {
-        showLoadingOverlay("Requesting root (su) permission...", indeterminate = true)
+        // Fast path: if Magisk / KernelSU / libsu already granted root to this app, proceed immediately
+        if (Shell.isAppGrantedRoot() == true) {
+            onGranted()
+            return
+        }
+        val config = AppConfig.load(this)
+        if (config.bootstrapped) {
+            overlayContainer.visibility = View.GONE
+            mcSplashView.startLoadingLoop("Requesting root (su) permission...")
+        } else {
+            showLoadingOverlay("Requesting root (su) permission...", indeterminate = true)
+        }
         scope.launch {
             val granted = requestAndVerifyRoot()
             if (granted) {
                 onGranted()
             } else {
+                mcSplashView.hideImmediately()
                 showRootRequiredDialog(
                     onRetry = { verifyRootBeforeAction(onGranted, onFallbackToProot) },
                     onFallbackToProot = onFallbackToProot
@@ -435,7 +447,7 @@ class MainActivity : AppCompatActivity() {
                 attachWebViewIfNeeded(lastLoadedUrl ?: localUrl)
             }
             DaemonState.STARTING, DaemonState.STOPPING -> {
-                if (webView == null) {
+                if (webView == null || mcSplashView.visibility == View.VISIBLE) {
                     overlayContainer.visibility = View.GONE
                     mcSplashView.startLoadingLoop(message.ifBlank { "Starting MCSOA..." })
                     mcSplashView.updateStatus(message.ifBlank { "Starting MCSOA..." })
@@ -996,22 +1008,33 @@ class MainActivity : AppCompatActivity() {
 
     private fun restartDaemonService() {
         val config = AppConfig.load(this)
+        destroyWebViewToFreeRam()
+        overlayContainer.visibility = View.GONE
+        mcSplashView.startLoadingLoop("Restarting MCSOA...")
+
+        val doRestart = {
+            launchDaemonIntent(DaemonContract.ACTION_RESTART)
+        }
+
         if (config.mode == ExecutionMode.ROOT_CHROOT) {
             verifyRootBeforeAction(
-                onGranted = { launchDaemonIntent(DaemonContract.ACTION_RESTART) },
+                onGranted = doRestart,
                 onFallbackToProot = {
                     AppConfig.save(this, config.copy(mode = ExecutionMode.PROOT))
-                    launchDaemonIntent(DaemonContract.ACTION_RESTART)
+                    doRestart()
                 }
             )
         } else {
-            launchDaemonIntent(DaemonContract.ACTION_RESTART)
+            doRestart()
         }
     }
 
     private fun launchDaemonIntent(actionName: String) {
-        if (webView == null) {
-            showLoadingOverlay("Starting MCSOA...", indeterminate = true)
+        if (webView == null && mcSplashView.visibility != View.VISIBLE) {
+            overlayContainer.visibility = View.GONE
+            mcSplashView.startLoadingLoop(
+                if (actionName == DaemonContract.ACTION_RESTART) "Restarting MCSOA..." else "Starting MCSOA..."
+            )
         }
         val intent = Intent(this, McsoaDaemonService::class.java).apply {
             action = actionName

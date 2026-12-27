@@ -751,6 +751,71 @@ setInterval(() => {
 const httpServer = http.createServer((req, res) => {
   const reqPath = (req.url ?? '/').split('?')[0];
 
+  if (req.method === 'POST' && reqPath === '/unclaim') {
+    const clientIp =
+      loopbackPortToIp.get(req.socket.remotePort) ?? normalizeIp(req.socket.remoteAddress);
+    if (!checkHeartbeatRateLimit(clientIp)) {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: false }));
+      return;
+    }
+    let size = 0;
+    const chunks = [];
+    let aborted = false;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > 1024) {
+        aborted = true;
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (aborted) return;
+      try {
+        const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const sub = sanitizeSubdomain(parsed?.subdomain);
+        const headerToken =
+          typeof req.headers['x-mcsoa-token'] === 'string' ? req.headers['x-mcsoa-token'] : '';
+        const token = (headerToken || String(parsed?.token ?? '')).trim();
+        if (!sub || token.length < 16) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false }));
+          return;
+        }
+        const existingClaim = claims[sub];
+        if (!existingClaim) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: true, released: false }));
+          return;
+        }
+        if (existingClaim.tokenHash !== sha256(token)) {
+          res.writeHead(403, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Token mismatch' }));
+          return;
+        }
+        delete claims[sub];
+        scheduleSaveClaims();
+        const activeEntry = tunnels.get(sub);
+        if (activeEntry && activeEntry.tokenHash === existingClaim.tokenHash) {
+          try {
+            activeEntry.ws.close(4000, 'Subdomain released');
+          } catch {}
+        }
+        console.log(`[relay] Subdomain unclaimed: ${sub}.${BASE_DOMAIN}`);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, released: true }));
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false }));
+      }
+    });
+    return;
+  }
+
   if (req.method === 'POST' && reqPath === '/heartbeat') {
     const clientIp =
       loopbackPortToIp.get(req.socket.remotePort) ?? normalizeIp(req.socket.remoteAddress);
@@ -887,12 +952,24 @@ wss.on('connection', async (ws, req) => {
       return;
     }
     if (!claim) {
-      const ipClaimCount = Object.values(claims).filter(
-        (c) => c.ipHash === ipHash && Date.now() - c.lastSeen < CLAIM_TTL_MS
-      ).length;
-      if (ipClaimCount >= MAX_CLAIMS_PER_IP) {
-        ws.close(4029, `Maximum ${MAX_CLAIMS_PER_IP} reserved subdomains per IP reached`);
-        return;
+      const ipClaims = Object.entries(claims).filter(
+        ([, c]) => c && c.ipHash === ipHash && Date.now() - c.lastSeen < CLAIM_TTL_MS
+      );
+      if (ipClaims.length >= MAX_CLAIMS_PER_IP) {
+        // Automatically recycle the oldest INACTIVE (offline) claim owned by the same IP
+        // so deleting servers or reinstalling the app never locks the user out for 14 days.
+        const inactiveOwned = ipClaims
+          .filter(([sub]) => !tunnels.has(sub))
+          .sort((a, b) => (a[1].lastSeen ?? 0) - (b[1].lastSeen ?? 0));
+        if (inactiveOwned.length > 0) {
+          const [evictedSub] = inactiveOwned[0];
+          delete claims[evictedSub];
+          scheduleSaveClaims();
+          console.log(`[relay] Recycled oldest inactive claim "${evictedSub}.${BASE_DOMAIN}" for new subdomain "${subdomain}.${BASE_DOMAIN}"`);
+        } else {
+          ws.close(4029, `Maximum ${MAX_CLAIMS_PER_IP} active reserved subdomains per IP reached`);
+          return;
+        }
       }
     }
   }

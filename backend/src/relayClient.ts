@@ -91,6 +91,18 @@ class RelayClientManager {
 
     const token = cfg.tunnelToken || crypto.randomBytes(16).toString('hex');
     const relayHost = (opts.relayHost ?? cfg.relayHost ?? DEFAULT_RELAY_HOST).trim();
+    const prevSubdomain = cfg.tunnelSubdomain;
+    const prevRelayHost = cfg.relayHost || DEFAULT_RELAY_HOST;
+
+    // If the user renamed their subdomain, release the old claim on the relay
+    if (
+      prevSubdomain &&
+      cfg.tunnelToken &&
+      subdomain &&
+      prevSubdomain !== subdomain
+    ) {
+      void this.unclaimOnRelay(prevRelayHost, prevSubdomain, cfg.tunnelToken);
+    }
 
     store.update(serverId, {
       tunnelEnabled: opts.enabled,
@@ -105,6 +117,42 @@ class RelayClientManager {
     }
     this.onChange?.(serverId);
     return this.getRuntime(serverId);
+  }
+
+  releaseSubdomain(serverId: string): void {
+    const cfg = store.get(serverId);
+    if (!cfg || !cfg.tunnelSubdomain || !cfg.tunnelToken) return;
+    const relayHost = cfg.relayHost || DEFAULT_RELAY_HOST;
+    void this.unclaimOnRelay(relayHost, cfg.tunnelSubdomain, cfg.tunnelToken);
+  }
+
+  private async unclaimOnRelay(
+    relayHost: string,
+    subdomain: string,
+    token: string
+  ): Promise<void> {
+    const cleanHost = relayHost
+      .replace(/^wss?:\/\//, '')
+      .replace(/^https?:\/\//, '')
+      .replace(/\/+$/, '');
+    const proto = relayHost.startsWith('wss://') || relayHost.startsWith('https://') ? 'https' : 'http';
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
+    try {
+      await fetch(`${proto}://${cleanHost}/unclaim`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-MCSOA-Token': token,
+        },
+        body: JSON.stringify({ subdomain }),
+        signal: controller.signal,
+      });
+    } catch {
+      // Best-effort release; relay also auto-recycles oldest inactive IP claims
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   connect(serverId: string): void {

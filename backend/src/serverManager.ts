@@ -1094,6 +1094,7 @@ class ServerManager {
   }
 
   async deleteServer(id: string): Promise<boolean> {
+    relayClient.releaseSubdomain(id);
     relayClient.disconnect(id);
     if (this.processes.has(id) || this.bridgeActive.has(id)) {
       await this.stopServer(id);

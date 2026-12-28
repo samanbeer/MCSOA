@@ -24,6 +24,14 @@ export function CreateServerModal({
   onCreated,
   onClose,
 }: CreateServerModalProps) {
+  const isMobile =
+    typeof window !== 'undefined' &&
+    (Boolean(window.McsoaAndroid?.isAndroidApp?.()) || window.innerWidth <= 820);
+  const maxAllowedRam = Math.max(
+    2048,
+    Math.min(16384, Math.floor((maxMemoryMb - 512) / 256) * 256)
+  );
+
   const [name, setName] = useState('MyServer');
   const [software, setSoftware] = useState<SoftwareId>('paper');
   const [bedrockCrossplay, setBedrockCrossplay] = useState(false);
@@ -31,10 +39,18 @@ export function CreateServerModal({
   const [version, setVersion] = useState('');
   const [loadingVersions, setLoadingVersions] = useState(true);
   const [memoryMb, setMemoryMb] = useState(
-    Math.min(2048, Math.max(1024, Math.floor(maxMemoryMb / 2)))
+    isMobile
+      ? maxAllowedRam
+      : Math.min(2048, Math.max(1024, Math.floor(maxMemoryMb / 2)))
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isMobile) {
+      setMemoryMb(maxAllowedRam);
+    }
+  }, [isMobile, maxAllowedRam]);
 
   const effectiveSoftware: SoftwareId = bedrockCrossplay ? 'paper' : software;
 
@@ -228,26 +244,28 @@ export function CreateServerModal({
             )}
           </div>
 
-          <div className="form-field">
-            <label>
-              Memory (RAM): {(memoryMb / 1024).toFixed(2)} GB ({memoryMb} MB)
-            </label>
-            <input
-              type="range"
-              min={512}
-              max={Math.max(2048, Math.min(16384, maxMemoryMb - 512))}
-              step={256}
-              value={memoryMb}
-              onChange={(e) => setMemoryMb(Number(e.target.value))}
-            />
-            <span style={{ fontSize: 12.5, color: '#166534', fontWeight: 700 }}>
-              Recommended: {recLabel}
-            </span>
-            <span style={{ fontSize: 12, color: '#5f6670' }}>
-              Host total RAM: {(maxMemoryMb / 1024).toFixed(1)} GB. You will be
-              asked to accept the Minecraft EULA on first start.
-            </span>
-          </div>
+          {!isMobile && (
+            <div className="form-field">
+              <label>
+                Memory (RAM): {(memoryMb / 1024).toFixed(2)} GB ({memoryMb} MB)
+              </label>
+              <input
+                type="range"
+                min={512}
+                max={maxAllowedRam}
+                step={256}
+                value={memoryMb}
+                onChange={(e) => setMemoryMb(Number(e.target.value))}
+              />
+              <span style={{ fontSize: 12.5, color: '#166534', fontWeight: 700 }}>
+                Recommended: {recLabel}
+              </span>
+              <span style={{ fontSize: 12, color: '#5f6670' }}>
+                Host total RAM: {(maxMemoryMb / 1024).toFixed(1)} GB. You will be
+                asked to accept the Minecraft EULA on first start.
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="modal-footer">

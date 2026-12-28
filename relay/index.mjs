@@ -137,7 +137,11 @@ function safeWsSend(ws, data, isDropSafe = false) {
     return false;
   }
   try {
-    ws.send(data);
+    if (Buffer.isBuffer(data) || data instanceof Uint8Array) {
+      ws.send(data, { binary: true, compress: false });
+    } else {
+      ws.send(data, { compress: false });
+    }
     return true;
   } catch {
     return false;
@@ -887,9 +891,14 @@ const wss = new WebSocketServer({
   server: httpServer,
   path: '/tunnel',
   maxPayload: MAX_WS_PAYLOAD_BYTES,
+  perMessageDeflate: false,
 });
 
 wss.on('connection', async (ws, req) => {
+  try {
+    req.socket?.setNoDelay?.(true);
+    req.socket?.setKeepAlive?.(true, 15_000);
+  } catch {}
   const clientIp =
     loopbackPortToIp.get(req.socket.remotePort) ?? normalizeIp(req.socket.remoteAddress);
 
@@ -1162,6 +1171,7 @@ const tcpServer = net.createServer((socket) => {
   incMap(pendingHandshakesPerIp, clientIp);
 
   socket.setNoDelay(true);
+  socket.setKeepAlive(true, 15_000);
   let headerBuf = Buffer.alloc(0);
   let routed = false;
   let pendingReleased = false;
@@ -1199,6 +1209,8 @@ const tcpServer = net.createServer((socket) => {
         clearTimeout(timeout);
         socket.pause();
         const upstream = net.connect(INTERNAL_WS_PORT, '127.0.0.1', () => {
+          upstream.setNoDelay(true);
+          upstream.setKeepAlive(true, 15_000);
           const localPort = upstream.localPort;
           if (localPort) loopbackPortToIp.set(localPort, clientIp);
           upstream.once('close', () => {

@@ -70,7 +70,7 @@ async function readProcessMemoryMb(pid: number): Promise<number | null> {
 }
 
 export const AIKAR_FLAGS =
-  '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:SurvivorRatio=32';
+  '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+UseStringDeduplication -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:SurvivorRatio=32 -Djava.net.preferIPv4Stack=true';
 
 class ServerManager {
   private states = new Map<string, ServerRuntimeState>();
@@ -325,12 +325,19 @@ class ServerManager {
     store.create(cfg);
     const dir = getServerDir(id);
     writeEulaFile(dir, false);
+    const isMobileHost = process.env.MCSOA_MOBILE === '1';
     writeServerProperties(
       dir,
       {
         'server-port': String(port),
         'sync-chunk-writes': 'false',
         'network-compression-threshold': '512',
+        ...(isMobileHost
+          ? {
+              'view-distance': '8',
+              'simulation-distance': '6',
+            }
+          : {}),
       },
       port,
       cfg.name
@@ -693,6 +700,9 @@ class ServerManager {
       .split(/\s+/)
       .map((s) => s.trim())
       .filter(Boolean);
+    if (!extraArgs.some((a) => a.startsWith('-Djava.net.preferIPv4Stack='))) {
+      extraArgs.push('-Djava.net.preferIPv4Stack=true');
+    }
 
     const xms = Math.min(512, Math.max(256, Math.floor(freshCfg.memoryMb / 4)));
     const args = freshCfg.jarFile.startsWith('@')

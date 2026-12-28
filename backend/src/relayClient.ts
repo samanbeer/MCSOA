@@ -207,11 +207,22 @@ class RelayClientManager {
 
     const ws = new WebSocket(url, {
       handshakeTimeout: 8000,
+      perMessageDeflate: false,
       headers: {
         'X-MCSOA-Token': cfg.tunnelToken,
       },
     });
     entry.ws = ws;
+
+    ws.on('open', () => {
+      try {
+        const rawSock = (ws as unknown as { _socket?: net.Socket })._socket;
+        rawSock?.setNoDelay?.(true);
+        rawSock?.setKeepAlive?.(true, 15_000);
+      } catch {
+        // ignore
+      }
+    });
 
     ws.on('message', (data, isBinary) => {
       if (!isBinary) {
@@ -249,7 +260,10 @@ class RelayClientManager {
           entry.udpConns.set(connId, udpEntry);
           sock.on('message', (reply) => {
             if (ws.readyState === WebSocket.OPEN) {
-              ws.send(encodeFrame(FRAME_UDP, connId, reply));
+              ws.send(encodeFrame(FRAME_UDP, connId, reply), {
+                binary: true,
+                compress: false,
+              });
             }
           });
           sock.on('error', () => {
@@ -275,7 +289,10 @@ class RelayClientManager {
 
         sock.on('data', (chunk) => {
           if (ws.readyState === WebSocket.OPEN) {
-            ws.send(encodeFrame(FRAME_DATA, connId, chunk));
+            ws.send(encodeFrame(FRAME_DATA, connId, chunk), {
+              binary: true,
+              compress: false,
+            });
           } else {
             sock.destroy();
           }
@@ -284,7 +301,10 @@ class RelayClientManager {
         const cleanupSock = () => {
           if (entry.conns.delete(connId)) {
             if (ws.readyState === WebSocket.OPEN) {
-              ws.send(encodeFrame(FRAME_CLOSE, connId));
+              ws.send(encodeFrame(FRAME_CLOSE, connId), {
+                binary: true,
+                compress: false,
+              });
             }
           }
         };

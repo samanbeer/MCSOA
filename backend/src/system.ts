@@ -8,6 +8,10 @@ const MAX_HISTORY = 60;
 let prevCpuTimes = sampleCpuTimes();
 let cachedCpuPercent = 0;
 let cachedSystemJavaVersion: number | null = null;
+let cachedLanIp: string | null = null;
+let cachedLanIpAt = 0;
+let cachedDiskInfo: { totalGb: number; freeGb: number; usedGb: number } | null = null;
+let cachedDiskInfoAt = 0;
 const telemetryHistory: TelemetryPoint[] = [];
 
 function sampleCpuTimes(): { idle: number; total: number } {
@@ -152,6 +156,10 @@ export function detectLanIp(): string {
   if (process.env.MC_PUBLIC_HOST) {
     return process.env.MC_PUBLIC_HOST;
   }
+  const now = Date.now();
+  if (cachedLanIp && now - cachedLanIpAt < 15_000) {
+    return cachedLanIp;
+  }
   const nets = os.networkInterfaces();
   const preferred = ['wlan0', 'eth0', 'en0', 'enp', 'Wi-Fi', 'Ethernet'];
   const candidates: Array<{ name: string; address: string }> = [];
@@ -165,22 +173,29 @@ export function detectLanIp(): string {
     }
   }
 
+  let resolved = candidates[0]?.address ?? '127.0.0.1';
   for (const pref of preferred) {
     const match = candidates.find((c) =>
       c.name.toLowerCase().startsWith(pref.toLowerCase())
     );
-    if (match) return match.address;
+    if (match) {
+      resolved = match.address;
+      break;
+    }
+  }
+  if (resolved === (candidates[0]?.address ?? '127.0.0.1')) {
+    const lan = candidates.find(
+      (c) =>
+        c.address.startsWith('192.168.') ||
+        c.address.startsWith('10.') ||
+        /^172\.(1[6-9]|2\d|3[0-1])\./.test(c.address)
+    );
+    if (lan) resolved = lan.address;
   }
 
-  const lan = candidates.find(
-    (c) =>
-      c.address.startsWith('192.168.') ||
-      c.address.startsWith('10.') ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(c.address)
-  );
-  if (lan) return lan.address;
-
-  return candidates[0]?.address ?? '127.0.0.1';
+  cachedLanIp = resolved;
+  cachedLanIpAt = now;
+  return resolved;
 }
 
 function getMemoryInfoMb(): { totalMb: number; freeMb: number; usedMb: number } {
@@ -204,6 +219,10 @@ function getMemoryInfoMb(): { totalMb: number; freeMb: number; usedMb: number } 
 }
 
 function getDiskInfoGb(): { totalGb: number; freeGb: number; usedGb: number } {
+  const now = Date.now();
+  if (cachedDiskInfo && now - cachedDiskInfoAt < 10_000) {
+    return cachedDiskInfo;
+  }
   try {
     const stat = fs.statfsSync(DATA_DIR);
     const totalBytes = Number(stat.blocks) * Number(stat.bsize);
@@ -211,7 +230,9 @@ function getDiskInfoGb(): { totalGb: number; freeGb: number; usedGb: number } {
     const totalGb = Math.round((totalBytes / 1e9) * 10) / 10;
     const freeGb = Math.round((freeBytes / 1e9) * 10) / 10;
     const usedGb = Math.max(0, Math.round((totalGb - freeGb) * 10) / 10);
-    return { totalGb, freeGb, usedGb };
+    cachedDiskInfo = { totalGb, freeGb, usedGb };
+    cachedDiskInfoAt = now;
+    return cachedDiskInfo;
   } catch {
     return { totalGb: 0, freeGb: 0, usedGb: 0 };
   }
@@ -314,5 +335,5 @@ export function startSystemSampler(
   };
 
   record();
-  return setInterval(record, 2500);
+  return setInterval(record, 3000);
 }

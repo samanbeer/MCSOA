@@ -104,6 +104,8 @@ const MIME_TYPES: Record<string, string> = {
   '.woff': 'font/woff',
 };
 
+const staticFileCache = new Map<string, { body: Uint8Array<ArrayBuffer>; contentType: string; cacheControl: string }>();
+
 function serveStaticFile(reqPath: string): Response | null {
   if (!fs.existsSync(FRONTEND_DIST)) return null;
   const cleanPath = reqPath.split('?')[0];
@@ -120,12 +122,36 @@ function serveStaticFile(reqPath: string): Response | null {
     if (!fs.existsSync(target)) return null;
   }
 
+  const cached = staticFileCache.get(target);
+  if (cached) {
+    return new Response(cached.body, {
+      status: 200,
+      headers: {
+        'Content-Type': cached.contentType,
+        'Cache-Control': cached.cacheControl,
+      },
+    });
+  }
+
   const ext = path.extname(target).toLowerCase();
   const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
-  const body = fs.readFileSync(target);
+  const isHashedAsset = rel.startsWith('assets/');
+  const cacheControl = isHashedAsset
+    ? 'public, max-age=31536000, immutable'
+    : ext === '.html'
+    ? 'no-cache'
+    : 'public, max-age=3600';
+  const raw = fs.readFileSync(target);
+  const body = new Uint8Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+  if (body.byteLength <= 2 * 1024 * 1024 && staticFileCache.size < 64) {
+    staticFileCache.set(target, { body, contentType, cacheControl });
+  }
   return new Response(body, {
     status: 200,
-    headers: { 'Content-Type': contentType },
+    headers: {
+      'Content-Type': contentType,
+      'Cache-Control': cacheControl,
+    },
   });
 }
 

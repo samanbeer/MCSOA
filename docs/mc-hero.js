@@ -95,6 +95,7 @@
   // Scroll travel & 90-degree look-up-at-page state (no walking)
   let lastScrollY = window.scrollY || 0;
   let scrollSpeed = 0; // smoothed px/s magnitude
+  let scrollHoldTimer = 0; // holds 90° look-up pose for 0.7s after scrolling stops
   let scrollFocusBlend = 0; // 0 = waving at user, 1 = turned 90° looking up toward page center
   let currentOffsetY = SECTIONS[0].yBias;
   let targetOffsetY = SECTIONS[0].yBias;
@@ -239,11 +240,15 @@
     lookX += (targetLookX - lookX) * smooth;
     lookY += (targetLookY - lookY) * smooth;
 
-    // Only trigger 90° page-look pose on faster scrolling; slow scrolling & idle keep waving
+    // Hold 90° look-up pose while scrolling faster AND for 0.7s after stopping
     scrollSpeed *= Math.exp(-6.5 * dt);
-    const fastScroll = Math.max(0, scrollSpeed - 140) / 300;
-    const targetFocus = Math.min(1, fastScroll);
-    scrollFocusBlend += (targetFocus - scrollFocusBlend) * (1 - Math.exp(-8.5 * dt));
+    if (scrollSpeed > 140) {
+      scrollHoldTimer = 0.7;
+    } else if (scrollHoldTimer > 0) {
+      scrollHoldTimer = Math.max(0, scrollHoldTimer - dt);
+    }
+    const targetFocus = scrollHoldTimer > 0 ? 1 : 0;
+    scrollFocusBlend += (targetFocus - scrollFocusBlend) * (1 - Math.exp(-7.5 * dt));
 
     // Smooth vertical travel of the floating companion wrapper
     currentOffsetY += (targetOffsetY - currentOffsetY) * moveSmooth;

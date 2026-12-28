@@ -175,24 +175,27 @@
               </a>
             </div>
 
-            <!-- Right Column: Interactive 3D Minecraft Block + Quick Download -->
+            <!-- Right Column: Interactive 3D Waving Minecraft Character + Quick Download -->
             <div class="hero-right">
-              <div class="mc-stage-card" title="Click the grass block for XP!">
+              <div class="mc-stage-card">
                 <div class="mc-stage-top">
                   <span class="mc-pixel-badge">ONLINE · 20.0 TPS</span>
-                  <span class="mc-stage-hint">Click block for XP</span>
+                  <span class="mc-stage-hint">Drag to spin · Click to wave</span>
                 </div>
-                <canvas
-                  id="mc-hero-canvas"
-                  width="360"
-                  height="210"
-                  aria-label="Interactive 3D Minecraft grass block"
-                ></canvas>
-                <div class="mc-xp-wrap" aria-hidden="true">
-                  <span class="mc-xp-lvl" id="mc-xp-level">20</span>
-                  <div class="mc-xp-bar">
-                    <div class="mc-xp-fill" id="mc-xp-fill" style="width: 68%"></div>
-                  </div>
+                <div class="mc-character-viewport" id="mc-character-viewport">
+                  <button
+                    type="button"
+                    class="mc-greeting-bubble"
+                    id="mc-greeting-bubble"
+                    aria-live="polite"
+                  >
+                    Hey! Ready to host?
+                  </button>
+                  <div class="mc-ground-shadow" aria-hidden="true"></div>
+                  <canvas
+                    id="mc-hero-canvas"
+                    aria-label="Interactive 3D Minecraft character waving hello"
+                  ></canvas>
                 </div>
               </div>
 
@@ -1077,6 +1080,7 @@
       </div>
     </footer>
 
+    <script src="https://cdn.jsdelivr.net/npm/skinview3d@3.4.1/bundles/skinview3d.bundle.js" defer></script>
     <script src="mc-hero.js" defer></script>
     <script src="app.js"></script>
     <script src="snow.js" defer></script>

@@ -1,215 +1,258 @@
-// Interactive 3D Minecraft Grass Block + XP Orb Burst in the Hero stage
-(function initMinecraftHeroStage() {
+// Interactive 3D Waving & Greeting Minecraft Character (powered by skinview3d / Three.js)
+(function initMinecraftHeroCharacter() {
   const canvas = document.getElementById('mc-hero-canvas');
-  const xpFill = document.getElementById('mc-xp-fill');
-  const xpLvl = document.getElementById('mc-xp-level');
-  if (!canvas) return;
+  const viewport = document.getElementById('mc-character-viewport');
+  const bubble = document.getElementById('mc-greeting-bubble');
+  const groundShadow = viewport ? viewport.querySelector('.mc-ground-shadow') : null;
+  if (!canvas || !viewport) return;
 
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  let width = 320;
-  let height = 220;
-  let dpr = 1;
-  let rafId = null;
-
-  let hoverX = 0;
-  let hoverY = 0;
-  let targetHoverX = 0;
-  let targetHoverY = 0;
-
-  let bounceVel = 0;
-  let bounceOffset = 0;
-  let xpCount = 0;
-  let xpLevel = 20;
-  const particles = [];
-
-  const ORB_COLORS = ['#4ADE80', '#A3E635', '#86EFAC', '#22C55E', '#BEF264', '#34D399'];
-
-  function spawnXpBurst(cx, cy, count = 14) {
-    for (let i = 0; i < count; i++) {
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
-      const speed = 1.6 + Math.random() * 2.8;
-      particles.push({
-        x: cx,
-        y: cy,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 1.6,
-        size: 4 + Math.random() * 4.5,
-        life: 1,
-        decay: 0.02 + Math.random() * 0.015,
-        color: ORB_COLORS[i % ORB_COLORS.length],
-      });
-    }
+  function showFallbackState() {
+    viewport.classList.add('mc-fallback');
+    if (bubble) bubble.textContent = 'Welcome to MCSOA!';
   }
 
-  function resize() {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = rect.width;
-    height = rect.height;
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (typeof window.skinview3d === 'undefined') {
+    showFallbackState();
+    return;
   }
 
-  function drawQuad(x1, y1, x2, y2, x3, y3, x4, y4, color) {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.lineTo(x3, y3);
-    ctx.lineTo(x4, y4);
-    ctx.closePath();
-    ctx.fillStyle = color;
-    ctx.fill();
+  const GREETINGS = [
+    'Hey! Ready to host?',
+    'Free 24/7 servers!',
+    'Java + Bedrock crossplay!',
+    'Zero port forwarding!',
+    'Runs on Android & PC!',
+  ];
+  let greetingIndex = 0;
+
+  // Pointer look-at target (normalized -1..1)
+  let targetLookX = 0;
+  let targetLookY = 0;
+  let lookX = 0;
+  let lookY = 0;
+
+  // Joyful click hop + wave boost state
+  let hopOffset = 0;
+  let hopVel = 0;
+  let waveBoost = 1.0; // starts with a cheerful welcome wave boost
+  let wavePhase = 0; // integrated phase so changing waveFreq never causes phase jumps
+
+  // Track primary-button click vs drag-to-orbit
+  let activePointerId = null;
+  let pointerDownX = 0;
+  let pointerDownY = 0;
+  let pointerMoved = false;
+
+  const rect = viewport.getBoundingClientRect();
+  const initW = Math.max(240, Math.round(rect.width || 380));
+  const initH = Math.max(240, Math.round(rect.height || 295));
+
+  let viewer;
+  try {
+    viewer = new window.skinview3d.SkinViewer({
+      canvas,
+      width: initW,
+      height: initH,
+      skin: 'mc-skin.png',
+      cape: 'mc-cape.png',
+      model: 'default',
+      fov: 38,
+      zoom: 0.78,
+      enableControls: true,
+    });
+  } catch (err) {
+    console.warn('WebGL 3D character failed to initialize:', err);
+    showFallbackState();
+    return;
   }
 
-  function drawTopPixel(topX, topY, rightX, rightY, leftX, leftY, u, v, size, color) {
-    const ux = rightX - topX, uy = rightY - topY;
-    const vx = leftX - topX, vy = leftY - topY;
-    const x1 = topX + ux * u + vx * v;
-    const y1 = topY + uy * u + vy * v;
-    drawQuad(
-      x1, y1,
-      x1 + ux * size, y1 + uy * size,
-      x1 + ux * size + vx * size, y1 + uy * size + vy * size,
-      x1 + vx * size, y1 + vy * size,
-      color
-    );
-  }
+  // OrbitControls sets inline touch-action: none in its constructor; restore pan-y
+  // so mobile visitors can scroll vertically past the hero card without getting trapped.
+  canvas.style.touchAction = 'pan-y';
 
-  function drawSidePixel(tlX, tlY, trX, trY, brX, brY, blX, blY, u, v, du, dv, color) {
-    const ux = trX - tlX, uy = trY - tlY;
-    const vx = blX - tlX, vy = blY - tlY;
-    const x1 = tlX + ux * u + vx * v;
-    const y1 = tlY + uy * u + vy * v;
-    drawQuad(
-      x1, y1,
-      x1 + ux * du, y1 + uy * du,
-      x1 + ux * du + vx * dv, y1 + uy * du + vy * dv,
-      x1 + vx * dv, y1 + vy * dv,
-      color
-    );
-  }
+  // Transparent background so the hero stage's obsidian/emerald glow shines behind the character
+  viewer.background = null;
 
-  function drawGrassBlock(cx, cy, s, tiltX, tiltY) {
-    const dx = s * Math.cos(Math.PI / 6) * (1 - Math.abs(tiltX) * 0.08);
-    const dy = s * (0.5 + tiltY * 0.06);
+  // Studio-style balanced lighting (rich pixel shading without harsh blown highlights)
+  viewer.globalLight.intensity = 2.65;
+  viewer.cameraLight.intensity = 0.95;
 
-    const topX = cx + tiltX * 6, topY = cy - s;
-    const leftX = cx - dx, leftY = cy - dy;
-    const rightX = cx + dx, rightY = cy - dy;
-    const midX = cx - tiltX * 3, midY = cy;
-    const botLeftX = cx - dx, botLeftY = cy + dy;
-    const botRightX = cx + dx, botRightY = cy + dy;
-    const botX = cx - tiltX * 3, botY = cy + s;
+  // Heroic 3/4 portrait camera angle with generous breathing room for the raised waving hand
+  viewer.camera.position.set(14, 7, 52);
+  viewer.controls.target.set(0, 1.8, 0);
+  viewer.controls.enableRotate = true;
+  viewer.controls.enableZoom = false; // never hijack page scrolling
+  viewer.controls.enablePan = false;
+  viewer.controls.enableDamping = true;
+  viewer.controls.dampingFactor = 0.08;
+  viewer.controls.minPolarAngle = Math.PI * 0.25;
+  viewer.controls.maxPolarAngle = Math.PI * 0.68;
+  viewer.controls.update();
 
-    // Top grass
-    drawQuad(topX, topY, rightX, rightY, midX, midY, leftX, leftY, '#4ADE80');
-    drawTopPixel(topX, topY, rightX, rightY, leftX, leftY, 0.22, 0.28, 0.22, '#22C55E');
-    drawTopPixel(topX, topY, rightX, rightY, leftX, leftY, 0.55, 0.18, 0.20, '#86EFAC');
-    drawTopPixel(topX, topY, rightX, rightY, leftX, leftY, 0.45, 0.58, 0.22, '#16A34A');
+  // Expressive custom waving & greeting animation
+  viewer.animation = new window.skinview3d.FunctionAnimation((player, progress, delta) => {
+    const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.1);
+    const smooth = 1 - Math.exp(-8 * dt);
 
-    // Left dirt + grass overhang
-    drawQuad(leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, '#8B5A2B');
-    drawSidePixel(leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, 0.18, 0.48, 0.24, 0.20, '#6E441F');
-    drawSidePixel(leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, 0.58, 0.62, 0.22, 0.20, '#A46D3B');
-    drawSidePixel(leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, 0.00, 0.00, 1.00, 0.24, '#22C55E');
-    drawSidePixel(leftX, leftY, midX, midY, botX, botY, botLeftX, botLeftY, 0.25, 0.24, 0.25, 0.12, '#22C55E');
+    // Smoothly track cursor with head
+    lookX += (targetLookX - lookX) * smooth;
+    lookY += (targetLookY - lookY) * smooth;
 
-    // Right shaded dirt + grass overhang
-    drawQuad(midX, midY, rightX, rightY, botRightX, botRightY, botX, botY, '#6B421E');
-    drawSidePixel(midX, midY, rightX, rightY, botRightX, botRightY, botX, botY, 0.22, 0.52, 0.22, 0.18, '#543316');
-    drawSidePixel(midX, midY, rightX, rightY, botRightX, botRightY, botX, botY, 0.00, 0.00, 1.00, 0.24, '#16A34A');
-    drawSidePixel(midX, midY, rightX, rightY, botRightX, botRightY, botX, botY, 0.55, 0.24, 0.24, 0.10, '#16A34A');
-  }
+    // Decay wave boost back to steady friendly wave
+    waveBoost = Math.max(0, waveBoost - dt * 0.55);
 
-  function render(now) {
-    if (document.hidden) {
-      rafId = null;
-      return;
+    // Integrate wave phase smoothly (avoids phase-jump glitch when waveFreq changes)
+    const waveFreq = 5.4 + waveBoost * 3.0;
+    const waveAmp = 0.26 + waveBoost * 0.12;
+    wavePhase = (wavePhase + dt * waveFreq) % (Math.PI * 200);
+
+    // Spring physics for joyful click hop
+    hopOffset += hopVel * dt * 60;
+    hopVel += (0 - hopOffset) * 0.22 * dt * 60;
+    hopVel *= Math.pow(0.76, dt * 60);
+    if (Math.abs(hopOffset) < 0.005 && Math.abs(hopVel) < 0.005) {
+      hopOffset = 0;
+      hopVel = 0;
     }
 
-    ctx.clearRect(0, 0, width, height);
+    const skin = player.skin;
+    const t = progress;
 
-    // Smooth hover & bounce spring
-    hoverX += (targetHoverX - hoverX) * 0.1;
-    hoverY += (targetHoverY - hoverY) * 0.1;
-    bounceOffset += bounceVel;
-    bounceVel += (0 - bounceOffset) * 0.18;
-    bounceVel *= 0.78;
+    // Subtle breathing & gentle vertical bob + joyful hop
+    const breathe = Math.sin(t * 2.4);
+    player.position.y = breathe * 0.22 + hopOffset;
 
-    const floatY = Math.sin(now * 0.0024) * 6;
-    const cx = width * 0.5;
-    const baseCy = height * 0.48;
-    const cy = baseCy + floatY + bounceOffset;
-    const s = Math.min(width, height) * 0.27;
-
-    // Ground shadow scales inversely with height
-    const lift = Math.max(-20, Math.min(20, -(floatY + bounceOffset)));
-    const shadowScale = 1 - lift * 0.009;
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(cx, baseCy + s * 1.24, s * 1.05 * shadowScale, s * 0.26 * shadowScale, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-    ctx.fill();
-    ctx.restore();
-
-    // Update & draw pixel XP burst particles
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.08;
-      p.life -= p.decay;
-      if (p.life <= 0) {
-        particles.splice(i, 1);
-        continue;
-      }
-      ctx.save();
-      ctx.globalAlpha = p.life;
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
-      ctx.restore();
+    // Subtle ground shadow response during hop
+    if (groundShadow) {
+      const lift = Math.max(0, hopOffset);
+      const scale = Math.max(0.72, 1 - lift * 0.12);
+      const opacity = Math.max(0.55, 1 - lift * 0.18);
+      groundShadow.style.transform = `translateX(-50%) scale(${scale.toFixed(3)})`;
+      groundShadow.style.opacity = opacity.toFixed(3);
     }
 
-    drawGrassBlock(cx, cy, s, hoverX, hoverY);
+    // Subtle friendly torso twist toward the viewer while waving
+    skin.body.rotation.y = Math.sin(t * 1.4) * 0.045 - 0.06;
 
-    rafId = window.requestAnimationFrame(render);
+    // Head: friendly greeting tilt + smooth cursor look-at
+    skin.head.rotation.y = lookX * 0.42 + Math.sin(t * 1.3) * 0.06;
+    skin.head.rotation.x = lookY * 0.22 - 0.04 + Math.sin(t * 2.4) * 0.03;
+    skin.head.rotation.z = -0.07 + Math.sin(t * 3.2) * 0.055;
+
+    // Right arm: raised high & angled cleanly outward (negative Z in XYZ Euler keeps arm clear of face!)
+    skin.rightArm.rotation.x = -Math.PI * 0.85 + Math.sin(t * 2.4) * 0.04;
+    skin.rightArm.rotation.z = -0.58 + Math.sin(wavePhase) * waveAmp;
+    skin.rightArm.rotation.y = 0.08;
+
+    // Left arm: relaxed natural counter-sway
+    skin.leftArm.rotation.x = 0.08 + Math.sin(t * 2.4 + 0.8) * 0.06;
+    skin.leftArm.rotation.z = 0.11 + Math.cos(t * 2.4) * 0.04;
+
+    // Legs: relaxed heroic stance (slight natural offset, subtle knee sway on hop)
+    skin.rightLeg.rotation.x = -0.07 - hopOffset * 0.06;
+    skin.leftLeg.rotation.x = 0.09 + hopOffset * 0.06;
+    skin.rightLeg.rotation.z = -0.035;
+    skin.leftLeg.rotation.z = 0.035;
+
+    // Emerald cape: gentle breeze billow
+    if (player.cape) {
+      player.cape.rotation.x = 0.18 + Math.sin(t * 2.1) * 0.065 + Math.max(0, hopOffset) * 0.08;
+    }
+  });
+
+  function showGreeting(text) {
+    if (!bubble) return;
+    bubble.textContent = text;
+    bubble.classList.remove('mc-bubble-pop');
+    // Force reflow so the pop animation replays cleanly
+    void bubble.offsetWidth;
+    bubble.classList.add('mc-bubble-pop');
   }
 
-  function triggerBounce() {
-    bounceVel = -7.5;
-    spawnXpBurst(width * 0.5, height * 0.46, 14);
-    xpCount = (xpCount + 25) % 100;
-    if (xpCount === 0) xpLevel += 1;
-    if (xpFill) xpFill.style.width = `${xpCount || 100}%`;
-    if (xpLvl) xpLvl.textContent = String(xpLevel);
+  function triggerHappyWave() {
+    hopVel = 0.42;
+    waveBoost = 1.0;
+    greetingIndex = (greetingIndex + 1) % GREETINGS.length;
+    showGreeting(GREETINGS[greetingIndex]);
   }
+
+  // Smooth cursor head-tracking across the entire hero section
+  const heroStage = document.querySelector('.hero-stage') || viewport;
+  heroStage.addEventListener(
+    'pointermove',
+    (e) => {
+      const r = viewport.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const nx = (e.clientX - (r.left + r.width * 0.5)) / (r.width * 0.85);
+      const ny = (e.clientY - (r.top + r.height * 0.35)) / (r.height * 0.85);
+      targetLookX = Math.max(-1, Math.min(1, nx));
+      targetLookY = Math.max(-1, Math.min(1, ny));
+    },
+    { passive: true }
+  );
+
+  heroStage.addEventListener(
+    'pointerleave',
+    () => {
+      targetLookX = 0;
+      targetLookY = 0;
+    },
+    { passive: true }
+  );
+
+  // Distinguish primary click/tap from drag-to-orbit (ignore right-click / secondary buttons)
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    activePointerId = e.pointerId;
+    pointerDownX = e.clientX;
+    pointerDownY = e.clientY;
+    pointerMoved = false;
+  });
 
   canvas.addEventListener('pointermove', (e) => {
-    const r = canvas.getBoundingClientRect();
-    targetHoverX = ((e.clientX - r.left) / r.width - 0.5) * 2;
-    targetHoverY = ((e.clientY - r.top) / r.height - 0.5) * 2;
-  });
-
-  canvas.addEventListener('pointerleave', () => {
-    targetHoverX = 0;
-    targetHoverY = 0;
-  });
-
-  canvas.addEventListener('click', triggerBounce);
-
-  resize();
-  window.addEventListener('resize', resize, { passive: true });
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !rafId) {
-      rafId = window.requestAnimationFrame(render);
+    if (activePointerId !== e.pointerId) return;
+    if (Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 6) {
+      pointerMoved = true;
     }
   });
 
-  // Initial welcome XP pop
-  setTimeout(() => spawnXpBurst(width * 0.5, height * 0.46, 10), 450);
-  rafId = window.requestAnimationFrame(render);
+  canvas.addEventListener('pointerup', (e) => {
+    if (activePointerId !== e.pointerId) return;
+    activePointerId = null;
+    if (!pointerMoved) {
+      triggerHappyWave();
+    }
+  });
+
+  canvas.addEventListener('pointercancel', (e) => {
+    if (activePointerId === e.pointerId) {
+      activePointerId = null;
+      pointerMoved = true;
+    }
+  });
+
+  // Clicking or activating the greeting bubble button also triggers a wave
+  if (bubble) {
+    bubble.addEventListener('click', triggerHappyWave);
+  }
+
+  // Responsive resizing
+  function handleResize() {
+    const r = viewport.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      viewer.setSize(Math.round(r.width), Math.round(r.height));
+    }
+  }
+
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(handleResize);
+    ro.observe(viewport);
+  } else {
+    window.addEventListener('resize', handleResize, { passive: true });
+  }
+
+  // Pause WebGL rendering when browser tab is hidden to save battery
+  document.addEventListener('visibilitychange', () => {
+    viewer.renderPaused = document.hidden;
+  });
 })();

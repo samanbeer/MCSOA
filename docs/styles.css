@@ -1393,16 +1393,21 @@ a.btn-copy-sm:hover {
 
 .mc-stage-card {
   background: radial-gradient(
-      260px 160px at 50% 42%,
-      rgba(52, 208, 66, 0.16),
+      290px 210px at 50% 48%,
+      rgba(52, 208, 66, 0.2),
       transparent 72%
     ),
-    linear-gradient(160deg, #131a23 0%, #0d1118 100%);
-  border: 1px solid rgba(52, 208, 66, 0.32);
+    radial-gradient(
+      180px 120px at 78% 18%,
+      rgba(94, 240, 109, 0.1),
+      transparent 70%
+    ),
+    linear-gradient(160deg, #131b24 0%, #0b1017 100%);
+  border: 1px solid rgba(52, 208, 66, 0.36);
   border-radius: var(--radius-md);
-  padding: 14px 16px 15px;
-  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  padding: 14px 16px 12px;
+  box-shadow: 0 24px 62px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .mc-stage-top {
@@ -1429,45 +1434,138 @@ a.btn-copy-sm:hover {
   color: var(--ink-muted-dark);
 }
 
-#mc-hero-canvas {
+.mc-character-viewport {
+  position: relative;
   width: 100%;
-  height: 210px;
+  height: 295px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+
+#mc-hero-canvas {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
   display: block;
-  cursor: pointer;
+  cursor: grab;
   user-select: none;
+  touch-action: pan-y !important;
   -webkit-tap-highlight-color: transparent;
 }
 
-.mc-xp-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 2px;
+#mc-hero-canvas:active {
+  cursor: grabbing;
 }
 
-.mc-xp-lvl {
+.mc-character-viewport.mc-fallback {
+  height: 110px;
+}
+
+.mc-character-viewport.mc-fallback .mc-ground-shadow,
+.mc-character-viewport.mc-fallback #mc-hero-canvas {
+  display: none;
+}
+
+.mc-character-viewport.mc-fallback .mc-greeting-bubble {
+  position: relative;
+  top: auto;
+  right: auto;
+  max-width: none;
+  font-size: 12.5px;
+  padding: 10px 16px;
+}
+
+.mc-character-viewport.mc-fallback .mc-greeting-bubble::after {
+  display: none;
+}
+
+.mc-ground-shadow {
+  position: absolute;
+  z-index: 1;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 150px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(43, 209, 59, 0.18) 48%,
+    transparent 74%
+  );
+  pointer-events: none;
+}
+
+.mc-greeting-bubble {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  right: 12px;
+  max-width: 168px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: rgba(15, 23, 32, 0.92);
+  border: 1px solid rgba(94, 240, 109, 0.48);
+  color: #e8fced;
   font-family: 'Silkscreen', monospace;
-  font-size: 13.5px;
-  color: #80ff20;
-  text-shadow: 0 2px 0 #153304;
-  min-width: 28px;
-  text-align: right;
+  font-size: 11px;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-align: left;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+  cursor: pointer;
+  user-select: none;
+  animation: mc-bubble-float 3.2s ease-in-out infinite;
 }
 
-.mc-xp-bar {
-  flex: 1;
+.mc-greeting-bubble:focus-visible {
+  outline: 2px solid #5ef06d;
+  outline-offset: 2px;
+}
+
+.mc-greeting-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 22px;
+  width: 10px;
   height: 10px;
-  background: #141c13;
-  border: 2px solid #080b08;
-  border-radius: 3px;
-  overflow: hidden;
-  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.65);
+  background: rgba(15, 23, 32, 0.95);
+  border-right: 1px solid rgba(94, 240, 109, 0.48);
+  border-bottom: 1px solid rgba(94, 240, 109, 0.48);
+  transform: rotate(45deg);
 }
 
-.mc-xp-fill {
-  height: 100%;
-  background: linear-gradient(180deg, #a6ff4d 0%, #5ee026 55%, #3ab514 100%);
-  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+.mc-greeting-bubble.mc-bubble-pop {
+  animation: mc-bubble-pop-in 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    mc-bubble-float 3.2s ease-in-out 0.34s infinite;
+}
+
+@keyframes mc-bubble-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes mc-bubble-pop-in {
+  0% {
+    transform: scale(0.86) translateY(3px);
+  }
+  65% {
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
 }
 
 .biome-divider {
@@ -1694,9 +1792,14 @@ a.btn-copy-sm:hover {
     display: none;
   }
   .mc-stage-card {
-    padding: 12px 14px;
+    padding: 12px 14px 10px;
   }
-  #mc-hero-canvas {
-    height: 185px;
+  .mc-character-viewport {
+    height: 250px;
+  }
+  .mc-greeting-bubble {
+    font-size: 10px;
+    max-width: 145px;
+    padding: 6px 9px;
   }
 }

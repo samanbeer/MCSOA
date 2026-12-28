@@ -175,30 +175,8 @@
               </a>
             </div>
 
-            <!-- Right Column: Interactive 3D Waving Minecraft Character + Quick Download -->
+            <!-- Right Column: Quick Download -->
             <div class="hero-right">
-              <div class="mc-stage-card">
-                <div class="mc-stage-top">
-                  <span class="mc-pixel-badge">ONLINE · 20.0 TPS</span>
-                  <span class="mc-stage-hint">Drag to spin · Click to wave</span>
-                </div>
-                <div class="mc-character-viewport" id="mc-character-viewport">
-                  <button
-                    type="button"
-                    class="mc-greeting-bubble"
-                    id="mc-greeting-bubble"
-                    aria-live="polite"
-                  >
-                    Hey! Ready to host?
-                  </button>
-                  <div class="mc-ground-shadow" aria-hidden="true"></div>
-                  <canvas
-                    id="mc-hero-canvas"
-                    aria-label="Interactive 3D Minecraft character waving hello"
-                  ></canvas>
-                </div>
-              </div>
-
               <!-- Interactive Quick Install Box -->
               <div class="quick-install" aria-label="Quick installation options">
                 <div class="qi-tabs" role="tablist">
@@ -1079,6 +1057,45 @@
         </div>
       </div>
     </footer>
+
+    <!-- Floating 3D Minecraft Guide (Frameless, scroll-aware, cursor-tracking) -->
+    <aside class="mc-companion" id="mc-companion" aria-label="Interactive 3D Minecraft guide">
+      <div class="mc-companion-bubble-row">
+        <button
+          type="button"
+          class="mc-greeting-bubble"
+          id="mc-greeting-bubble"
+          aria-live="polite"
+        >
+          Hey! Ready to host Minecraft?
+        </button>
+        <button
+          type="button"
+          class="mc-companion-hide"
+          id="mc-companion-hide"
+          aria-label="Hide 3D Minecraft guide"
+          title="Hide guide"
+        >
+          ×
+        </button>
+      </div>
+      <div class="mc-character-viewport" id="mc-character-viewport">
+        <div class="mc-ground-shadow" aria-hidden="true"></div>
+        <canvas
+          id="mc-hero-canvas"
+          aria-label="Interactive 3D Minecraft character waving hello — drag to spin, click to jump"
+        ></canvas>
+      </div>
+    </aside>
+    <button
+      type="button"
+      class="mc-companion-show"
+      id="mc-companion-show"
+      hidden
+      aria-label="Show 3D Minecraft guide"
+    >
+      Show 3D Guide
+    </button>
 
     <script src="https://cdn.jsdelivr.net/npm/skinview3d@3.4.1/bundles/skinview3d.bundle.js" defer></script>
     <script src="mc-hero.js" defer></script>

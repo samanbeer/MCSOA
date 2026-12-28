@@ -1391,58 +1391,46 @@ a.btn-copy-sm:hover {
   gap: 16px;
 }
 
-.mc-stage-card {
-  background: radial-gradient(
-      290px 210px at 50% 48%,
-      rgba(52, 208, 66, 0.2),
-      transparent 72%
-    ),
-    radial-gradient(
-      180px 120px at 78% 18%,
-      rgba(94, 240, 109, 0.1),
-      transparent 70%
-    ),
-    linear-gradient(160deg, #131b24 0%, #0b1017 100%);
-  border: 1px solid rgba(52, 208, 66, 0.36);
-  border-radius: var(--radius-md);
-  padding: 14px 16px 12px;
-  box-shadow: 0 24px 62px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+/* =========================================================
+   Floating Frameless 3D Minecraft Companion
+   ========================================================= */
+.mc-companion[hidden],
+.mc-companion-show[hidden] {
+  display: none;
 }
 
-.mc-stage-top {
+.mc-companion {
+  position: fixed;
+  right: 18px;
+  bottom: 14px;
+  z-index: 55;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 4px;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+  will-change: transform;
 }
 
-.mc-pixel-badge {
-  font-family: 'Silkscreen', monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  color: #5ef06d;
-  background: rgba(43, 209, 59, 0.14);
-  border: 1px solid rgba(59, 224, 76, 0.36);
-  padding: 4px 8px;
-  border-radius: 4px;
-}
-
-.mc-stage-hint {
-  font-size: 12px;
-  color: var(--ink-muted-dark);
+.mc-companion-bubble-row {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: -10px;
+  margin-right: 10px;
+  position: relative;
+  z-index: 4;
+  pointer-events: auto;
 }
 
 .mc-character-viewport {
   position: relative;
-  width: 100%;
-  height: 295px;
+  width: 210px;
+  height: 270px;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
+  overflow: visible;
+  pointer-events: none;
 }
 
 #mc-hero-canvas {
@@ -1453,77 +1441,57 @@ a.btn-copy-sm:hover {
   display: block;
   cursor: grab;
   user-select: none;
+  pointer-events: auto;
   touch-action: pan-y !important;
   -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 14px 20px rgba(4, 12, 8, 0.36));
 }
 
 #mc-hero-canvas:active {
   cursor: grabbing;
 }
 
-.mc-character-viewport.mc-fallback {
-  height: 110px;
-}
-
-.mc-character-viewport.mc-fallback .mc-ground-shadow,
-.mc-character-viewport.mc-fallback #mc-hero-canvas {
-  display: none;
-}
-
-.mc-character-viewport.mc-fallback .mc-greeting-bubble {
-  position: relative;
-  top: auto;
-  right: auto;
-  max-width: none;
-  font-size: 12.5px;
-  padding: 10px 16px;
-}
-
-.mc-character-viewport.mc-fallback .mc-greeting-bubble::after {
-  display: none;
-}
-
 .mc-ground-shadow {
   position: absolute;
   z-index: 1;
-  bottom: 18px;
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  width: 150px;
-  height: 32px;
+  width: 118px;
+  height: 24px;
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
-    rgba(0, 0, 0, 0.62) 0%,
-    rgba(43, 209, 59, 0.18) 48%,
-    transparent 74%
+    rgba(6, 12, 10, 0.45) 0%,
+    rgba(43, 209, 59, 0.22) 48%,
+    transparent 76%
   );
   pointer-events: none;
 }
 
 .mc-greeting-bubble {
-  position: absolute;
-  z-index: 3;
-  top: 14px;
-  right: 12px;
-  max-width: 168px;
-  padding: 7px 11px;
-  border-radius: 8px;
-  background: rgba(15, 23, 32, 0.92);
-  border: 1px solid rgba(94, 240, 109, 0.48);
-  color: #e8fced;
+  position: relative;
+  max-width: 205px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(14, 21, 30, 0.94);
+  border: 1.5px solid rgba(94, 240, 109, 0.58);
+  color: #ecfdf0;
   font-family: 'Silkscreen', monospace;
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: 10.5px;
+  line-height: 1.4;
   letter-spacing: 0.01em;
   text-align: left;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
   cursor: pointer;
   user-select: none;
+  backdrop-filter: blur(8px);
   animation: mc-bubble-float 3.2s ease-in-out infinite;
 }
 
-.mc-greeting-bubble:focus-visible {
+.mc-greeting-bubble:focus-visible,
+.mc-companion-hide:focus-visible,
+.mc-companion-show:focus-visible {
   outline: 2px solid #5ef06d;
   outline-offset: 2px;
 }
@@ -1532,18 +1500,61 @@ a.btn-copy-sm:hover {
   content: '';
   position: absolute;
   bottom: -6px;
-  left: 22px;
+  right: 34px;
   width: 10px;
   height: 10px;
-  background: rgba(15, 23, 32, 0.95);
-  border-right: 1px solid rgba(94, 240, 109, 0.48);
-  border-bottom: 1px solid rgba(94, 240, 109, 0.48);
+  background: rgba(14, 21, 30, 0.96);
+  border-right: 1.5px solid rgba(94, 240, 109, 0.58);
+  border-bottom: 1.5px solid rgba(94, 240, 109, 0.58);
   transform: rotate(45deg);
 }
 
 .mc-greeting-bubble.mc-bubble-pop {
   animation: mc-bubble-pop-in 0.34s cubic-bezier(0.22, 1, 0.36, 1),
     mc-bubble-float 3.2s ease-in-out 0.34s infinite;
+}
+
+.mc-companion-hide {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(14, 21, 30, 0.85);
+  color: #cbd5e1;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.mc-companion-hide:hover {
+  background: rgba(30, 41, 59, 0.96);
+  color: #ffffff;
+  border-color: rgba(94, 240, 109, 0.65);
+}
+
+.mc-companion-show {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 55;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(94, 240, 109, 0.55);
+  background: rgba(14, 21, 30, 0.92);
+  color: #ecfdf0;
+  font-family: 'Silkscreen', monospace;
+  font-size: 10.5px;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+}
+
+.mc-companion-show:hover {
+  background: #172330;
 }
 
 @keyframes mc-bubble-float {
@@ -1787,19 +1798,29 @@ a.btn-copy-sm:hover {
   }
 }
 
+@media (max-width: 720px) {
+  .mc-companion {
+    right: 8px;
+    bottom: 8px;
+  }
+  .mc-character-viewport {
+    width: 142px;
+    height: 185px;
+  }
+  .mc-ground-shadow {
+    width: 84px;
+    height: 16px;
+    bottom: 10px;
+  }
+  .mc-greeting-bubble {
+    font-size: 9.5px;
+    max-width: 152px;
+    padding: 6px 9px;
+  }
+}
+
 @media (max-width: 640px) {
   .qr-banner {
     display: none;
-  }
-  .mc-stage-card {
-    padding: 12px 14px 10px;
-  }
-  .mc-character-viewport {
-    height: 250px;
-  }
-  .mc-greeting-bubble {
-    font-size: 10px;
-    max-width: 145px;
-    padding: 6px 9px;
   }
 }

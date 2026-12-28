@@ -1212,3 +1212,106 @@ a.btn-copy-sm:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Guide Page, Quick Facts & FAQ */
+.guide-container {
+  max-width: 900px;
+}
+
+.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.fact-box {
+  background: var(--card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fact-box strong {
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--emerald-deep);
+}
+
+.fact-box span {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.fact-box code {
+  background: #e6efe9;
+  color: #12581a;
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.guide-article h2 {
+  margin-top: 28px;
+}
+
+.guide-article h2:first-child {
+  margin-top: 0;
+}
+
+.req-table-wrap {
+  overflow-x: auto;
+  margin: 14px 0 22px 0;
+}
+
+.req-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+
+.req-table th,
+.req-table td {
+  text-align: left;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.req-table th {
+  background: #f2f6f3;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.req-table td {
+  color: var(--ink-muted);
+}
+
+.req-table td:first-child {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+@media (max-width: 820px) {
+  .facts-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .facts-grid {
+    grid-template-columns: 1fr;
+  }
+}

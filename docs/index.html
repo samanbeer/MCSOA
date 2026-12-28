@@ -9,15 +9,91 @@
       content="Free, open-source, self-hosted Minecraft server manager with an Exaroton-inspired web UI, free worldwide Public IP (*.mcsoa.party), and 1-click Java + Bedrock Crossplay. Runs on Windows, macOS, Android, Linux, Raspberry Pi, and iPhone/iPad (Beta)."
     />
     <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.mcsoa.party/" />
     <meta property="og:title" content="MCSOA — Minecraft Server On Anything" />
     <meta
       property="og:description"
       content="Host Minecraft Java & Bedrock servers for free on Windows, macOS, Android, Linux, Raspberry Pi, or iPhone/iPad (Beta) with a free worldwide Public IP."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="screenshots/dashboard.png" />
+    <meta property="og:url" content="https://www.mcsoa.party/" />
+    <meta property="og:image" content="https://www.mcsoa.party/screenshots/dashboard.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#0c0f13" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "MCSOA — Minecraft Server On Anything",
+        "alternateName": "MCSOA",
+        "url": "https://www.mcsoa.party/",
+        "downloadUrl": "https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-universal.apk",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Android, Windows, macOS, Linux, iOS",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "description": "Free, open-source, self-hosted Minecraft server manager with an Exaroton-style web panel, free built-in global tunnel (*.mcsoa.party) requiring zero port forwarding, automatic Java management, 1-click Java + Bedrock crossplay, and auto-setup Modpacks. Runs on Android (no root required), Windows, macOS, Linux, Raspberry Pi, and iOS (Beta).",
+        "screenshot": [
+          "https://www.mcsoa.party/screenshots/dashboard.png",
+          "https://www.mcsoa.party/screenshots/publicip.png",
+          "https://www.mcsoa.party/screenshots/software.png",
+          "https://www.mcsoa.party/screenshots/taskmanager.png"
+        ],
+        "author": {
+          "@type": "Person",
+          "name": "Tomáš Pachomov",
+          "url": "https://github.com/samanbeer"
+        },
+        "sameAs": [
+          "https://github.com/samanbeer/MCSOA"
+        ]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is MCSOA completely free?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. MCSOA is 100% free and open-source under GPL-3.0 with no monthly fees, no paid slots, and a free built-in *.mcsoa.party worldwide tunnel."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does hosting a Minecraft server on Android with MCSOA require root?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. MCSOA Universal APK works out of the box on any non-rooted Android phone via bundled PRoot Linux. Rooted devices can optionally enable Root Chroot for native speed."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do I need router port forwarding or a VPN for friends to join?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. MCSOA includes a free built-in universal tunnel that gives your server a public *.mcsoa.party domain for both Java Edition (TCP) and Bedrock Edition (UDP 19132) with zero port forwarding."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does MCSOA support Java and Bedrock crossplay and modpacks?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. MCSOA supports Vanilla, Paper, Fabric, Forge, 1-click Auto-Setup Modpacks from Modrinth/CurseForge/.zip/.mrpack, and 1-click Java + Bedrock crossplay via GeyserMC, Floodgate, and ViaVersion."
+            }
+          }
+        ]
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -41,6 +117,7 @@
           <a href="#tour">Interface</a>
           <a href="#features">Features</a>
           <a href="#install">Install</a>
+          <a href="/how-to-host-minecraft-server-on-android">Android Guide</a>
           <a
             href="https://github.com/samanbeer/MCSOA"
             target="_blank"
@@ -534,9 +611,15 @@
                     <div class="apk-action-row">
                       <a
                         class="btn btn-primary"
-                        href="download-android.html"
+                        href="/download-android"
                       >
                         Download mcsoa-universal.apk
+                      </a>
+                      <a
+                        class="btn btn-secondary-light"
+                        href="/how-to-host-minecraft-server-on-android"
+                      >
+                        Full Android Setup Guide
                       </a>
                     </div>
                   </li>
@@ -845,6 +928,86 @@
           </div>
         </div>
       </section>
+      <!-- FAQ & CLEAR FACTS FOR SEARCH & AI ANSWERS -->
+      <section id="faq" class="section section-alt">
+        <div class="container">
+          <div class="section-head">
+            <h2>Frequently asked questions</h2>
+            <p>
+              Quick answers on pricing, Android root requirements, port forwarding, and
+              Java + Bedrock crossplay.
+            </p>
+          </div>
+
+          <div class="facts-grid" aria-label="MCSOA key facts">
+            <div class="fact-box">
+              <strong>Cost</strong>
+              <span>100% Free &amp; Open-Source (GPL-3.0)</span>
+            </div>
+            <div class="fact-box">
+              <strong>Android Root</strong>
+              <span>Not required (optional Root Chroot available)</span>
+            </div>
+            <div class="fact-box">
+              <strong>Port Forwarding</strong>
+              <span>Not required (free <code>*.mcsoa.party</code> tunnel)</span>
+            </div>
+            <div class="fact-box">
+              <strong>Crossplay &amp; Mods</strong>
+              <span>Java + Bedrock, Paper, Fabric, Forge &amp; Modpacks</span>
+            </div>
+          </div>
+
+          <div class="faq-list">
+            <details class="optional-details" open>
+              <summary>Is MCSOA completely free?</summary>
+              <div class="optional-details-body">
+                <p>
+                  Yes. MCSOA is 100% free and open-source under GPL-3.0. Because the
+                  Minecraft server runs on hardware you already own (your Android phone, PC,
+                  Mac, Raspberry Pi, or Linux VPS), there are zero monthly hosting fees and
+                  the built-in <code>*.mcsoa.party</code> public tunnel is completely free.
+                </p>
+              </div>
+            </details>
+
+            <details class="optional-details">
+              <summary>How do I host a Minecraft server on Android without root?</summary>
+              <div class="optional-details-body">
+                <p>
+                  Download <code>mcsoa-universal.apk</code>, install it, and tap once to set
+                  up Debian Linux automatically via PRoot — no root and no Termux commands
+                  required. Read our full
+                  <a href="/how-to-host-minecraft-server-on-android">step-by-step Android hosting guide</a>.
+                </p>
+              </div>
+            </details>
+
+            <details class="optional-details">
+              <summary>How do friends join from another network without port forwarding?</summary>
+              <div class="optional-details-body">
+                <p>
+                  Open the <strong>Public IP</strong> tab inside MCSOA and enable a free
+                  <code>yourname.mcsoa.party</code> subdomain. MCSOA creates a secure
+                  outbound tunnel for both Java Edition (TCP) and Bedrock Edition (UDP
+                  19132), so friends worldwide can join without touching your router.
+                </p>
+              </div>
+            </details>
+
+            <details class="optional-details">
+              <summary>Can PC (Java) and phone/console (Bedrock) players play together?</summary>
+              <div class="optional-details-body">
+                <p>
+                  Yes. Enable <strong>Bedrock Crossplay</strong> when creating a server and
+                  MCSOA automatically installs and configures GeyserMC, Floodgate, and
+                  ViaVersion so Java and Bedrock players share the exact same world.
+                </p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
@@ -854,6 +1017,8 @@
           <span>MCSOA — Minecraft Server On Anything · © 2026 Tomáš Pachomov</span>
         </div>
         <div class="footer-links">
+          <a href="/how-to-host-minecraft-server-on-android">Android Guide</a>
+          <a href="/download-android">Download APK</a>
           <a href="https://github.com/samanbeer/MCSOA/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">
             GPL-3.0 License
           </a>

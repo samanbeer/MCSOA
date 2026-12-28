@@ -7,6 +7,11 @@
 <p>Free, self-hosted Minecraft server management on anything you own</p>
 
 <p>
+  <strong>Official Website:</strong> <a href="https://www.mcsoa.party/">mcsoa.party</a> ·
+  <a href="https://www.mcsoa.party/how-to-host-minecraft-server-on-android">How to Host a Minecraft Server on Android</a>
+</p>
+
+<p>
   <img src="https://img.shields.io/github/stars/samanbeer/MCSOA?style=flat&label=Stars&color=26b832&labelColor=1a1a1a" alt="GitHub Stars" />
   <img src="https://img.shields.io/github/forks/samanbeer/MCSOA?style=flat&label=Forks&color=26b832&labelColor=1a1a1a" alt="GitHub Forks" />
   <a href="https://github.com/samanbeer/MCSOA/releases"><img src="https://img.shields.io/github/v/release/samanbeer/MCSOA?include_prereleases&style=flat&label=Release&color=26b832&labelColor=1a1a1a" alt="Latest Release" /></a>

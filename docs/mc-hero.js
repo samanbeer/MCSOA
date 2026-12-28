@@ -92,12 +92,10 @@
   let lookX = 0;
   let lookY = 0;
 
-  // Scroll travel & walk animation state
+  // Scroll travel & 90-degree look-up-at-page state (no walking)
   let lastScrollY = window.scrollY || 0;
   let scrollSpeed = 0; // smoothed px/s magnitude
-  let scrollDir = 1; // 1 = down, -1 = up
-  let walkBlend = 0; // 0 = waving idle, 1 = walking/traveling
-  let walkPhase = 0;
+  let scrollFocusBlend = 0; // 0 = waving at user, 1 = turned 90° looking up toward page center
   let currentOffsetY = SECTIONS[0].yBias;
   let targetOffsetY = SECTIONS[0].yBias;
   let currentTurnYaw = SECTIONS[0].turnYaw;
@@ -116,8 +114,8 @@
   let isHiddenByUser = false;
 
   const rect = viewport.getBoundingClientRect();
-  const initW = Math.max(140, Math.round(rect.width || 220));
-  const initH = Math.max(180, Math.round(rect.height || 280));
+  const initW = Math.max(180, Math.round(rect.width || 270));
+  const initH = Math.max(220, Math.round(rect.height || 310));
 
   let viewer;
   try {
@@ -128,8 +126,8 @@
       skin: 'mc-skin.png',
       cape: 'mc-cape.png',
       model: 'default',
-      fov: 36,
-      zoom: 0.84,
+      fov: 38,
+      zoom: 0.7,
       enableControls: true,
     });
   } catch (err) {
@@ -154,9 +152,9 @@
     viewer.cameraLight.position.set(16, 22, 30);
   }
 
-  // Framed 3/4 portrait facing gently left toward the page content
-  viewer.camera.position.set(-14, 7, 50);
-  viewer.controls.target.set(0, 1.5, 0);
+  // Generous framing so raised waving hand & cape never clip against canvas edges
+  viewer.camera.position.set(-10, 7, 58);
+  viewer.controls.target.set(0, 2.6, 0);
   viewer.controls.enableRotate = true;
   viewer.controls.enableZoom = false;
   viewer.controls.enablePan = false;
@@ -222,33 +220,36 @@
       const dy = nowY - lastScrollY;
       lastScrollY = nowY;
       if (Math.abs(dy) > 0.5) {
-        scrollDir = dy > 0 ? 1 : -1;
-        scrollSpeed = Math.min(1800, scrollSpeed + Math.abs(dy) * 14);
+        scrollSpeed = Math.min(2000, scrollSpeed + Math.abs(dy) * 16);
       }
       detectActiveSection();
     },
     { passive: true }
   );
 
-  // Expressive animation loop: idle waving + cursor head tracking + scroll walking/traveling
+  // Expressive animation loop:
+  // - Idle or slow scroll: faces user, tracks cursor with head, waves happily
+  // - Faster scroll: stops waving, turns 90° left toward the page and looks up above page center
   viewer.animation = new window.skinview3d.FunctionAnimation((player, progress, delta) => {
     const dt = Math.min(Math.max(delta || 0.016, 0.001), 0.1);
     const smooth = 1 - Math.exp(-8.5 * dt);
-    const moveSmooth = 1 - Math.exp(-6.0 * dt);
+    const moveSmooth = 1 - Math.exp(-6.5 * dt);
 
-    // Smoothly track cursor with head & subtle upper-body turn
+    // Smoothly track cursor with head
     lookX += (targetLookX - lookX) * smooth;
     lookY += (targetLookY - lookY) * smooth;
 
-    // Decay scroll speed & blend smoothly between waving and walking
-    scrollSpeed *= Math.exp(-7.5 * dt);
-    const targetWalk = Math.min(1, scrollSpeed / 260);
-    walkBlend += (targetWalk - walkBlend) * (1 - Math.exp(-9 * dt));
-    walkPhase = (walkPhase + dt * (6.8 + walkBlend * 5.2)) % (Math.PI * 200);
+    // Only trigger 90° page-look pose on faster scrolling; slow scrolling & idle keep waving
+    scrollSpeed *= Math.exp(-6.5 * dt);
+    const fastScroll = Math.max(0, scrollSpeed - 140) / 300;
+    const targetFocus = Math.min(1, fastScroll);
+    scrollFocusBlend += (targetFocus - scrollFocusBlend) * (1 - Math.exp(-8.5 * dt));
 
     // Smooth vertical travel of the floating companion wrapper
     currentOffsetY += (targetOffsetY - currentOffsetY) * moveSmooth;
-    const targetYaw = SECTIONS[activeSectionIdx].turnYaw + lookX * 0.14;
+    const idleYaw = SECTIONS[activeSectionIdx].turnYaw + lookX * 0.12;
+    const scrollTurnYaw = -Math.PI * 0.5; // full 90° turn left toward page content
+    const targetYaw = idleYaw * (1 - scrollFocusBlend) + scrollTurnYaw * scrollFocusBlend;
     currentTurnYaw += (targetYaw - currentTurnYaw) * moveSmooth;
 
     if (!isHiddenByUser) {
@@ -258,7 +259,7 @@
     // Decay wave boost & integrate phase cleanly
     waveBoost = Math.max(0, waveBoost - dt * 0.52);
     const waveFreq = 5.2 + waveBoost * 3.0;
-    const waveAmp = 0.27 + waveBoost * 0.12;
+    const waveAmp = 0.24 + waveBoost * 0.1;
     wavePhase = (wavePhase + dt * waveFreq) % (Math.PI * 200);
 
     // Spring physics for click hop
@@ -272,60 +273,62 @@
 
     const skin = player.skin;
     const t = progress;
-    const idleWeight = 1 - walkBlend;
+    const waveWeight = 1 - scrollFocusBlend;
 
-    // Breathing + walking bounce + joyful hop
+    // Gentle breathing + joyful click hop (no walking bob)
     const breathe = Math.sin(t * 2.4) * 0.2;
-    const walkBob = Math.abs(Math.sin(walkPhase)) * 0.45 * walkBlend;
-    player.position.y = breathe * idleWeight + walkBob + hopOffset;
+    player.position.y = breathe + hopOffset;
 
-    // Ground shadow reacts to hop & walk bob
+    // Ground shadow reacts to hop
     if (groundShadow) {
-      const lift = Math.max(0, hopOffset + walkBob * 0.6);
-      const scale = Math.max(0.7, 1 - lift * 0.13);
+      const lift = Math.max(0, hopOffset);
+      const scale = Math.max(0.72, 1 - lift * 0.13);
       const opacity = Math.max(0.45, 0.92 - lift * 0.2);
       groundShadow.style.transform = `translateX(-50%) scale(${scale.toFixed(3)})`;
       groundShadow.style.opacity = opacity.toFixed(3);
     }
 
-    // Subtle body yaw toward page content / cursor + slight lean when scrolling
+    // Body rotates smoothly between facing user and 90° left toward page content
     player.rotation.y = currentTurnYaw;
-    skin.body.rotation.x = walkBlend * 0.08 * scrollDir;
-    skin.body.rotation.y = Math.sin(t * 1.4) * 0.04 * idleWeight;
+    skin.body.rotation.x = 0;
+    skin.body.rotation.y = Math.sin(t * 1.4) * 0.04 * waveWeight;
 
-    // Head tracks cursor smoothly anywhere on the page
-    skin.head.rotation.y = lookX * 0.56 + Math.sin(t * 1.3) * 0.05 * idleWeight;
-    skin.head.rotation.x = lookY * 0.34 - 0.03 + Math.sin(t * 2.4) * 0.025;
-    skin.head.rotation.z = (-0.06 + Math.sin(t * 3.1) * 0.045) * idleWeight;
+    // Head: tracks cursor when idle/slow, looks UP toward above page center when turned 90°
+    const idleHeadY = lookX * 0.54 + Math.sin(t * 1.3) * 0.05;
+    const idleHeadX = lookY * 0.32 - 0.03 + Math.sin(t * 2.4) * 0.025;
+    const idleHeadZ = -0.05 + Math.sin(t * 3.1) * 0.04;
+    const scrollHeadY = 0.12; // gently angled toward page center
+    const scrollHeadX = -0.36; // tilted upward to look above page center
+    const scrollHeadZ = 0;
+    skin.head.rotation.y = idleHeadY * waveWeight + scrollHeadY * scrollFocusBlend;
+    skin.head.rotation.x = idleHeadX * waveWeight + scrollHeadX * scrollFocusBlend;
+    skin.head.rotation.z = idleHeadZ * waveWeight + scrollHeadZ * scrollFocusBlend;
 
-    // Right arm: blends between high friendly wave (idle) and energetic swing (scrolling)
-    const waveArmX = -Math.PI * 0.85 + Math.sin(t * 2.4) * 0.04;
-    const waveArmZ = -0.56 + Math.sin(wavePhase) * waveAmp;
-    const walkArmX = Math.sin(walkPhase + Math.PI) * 0.65;
-    const walkArmZ = -0.08;
-    skin.rightArm.rotation.x = waveArmX * idleWeight + walkArmX * walkBlend;
-    skin.rightArm.rotation.z = waveArmZ * idleWeight + walkArmZ * walkBlend;
-    skin.rightArm.rotation.y = 0.06 * idleWeight;
+    // Right arm: waves happily when idle/slow, relaxes cleanly at side when watching page
+    const waveArmX = -Math.PI * 0.84 + Math.sin(t * 2.4) * 0.04;
+    const waveArmZ = -0.44 + Math.sin(wavePhase) * waveAmp;
+    const relaxedArmX = 0.06;
+    const relaxedArmZ = -0.09;
+    skin.rightArm.rotation.x = waveArmX * waveWeight + relaxedArmX * scrollFocusBlend;
+    skin.rightArm.rotation.z = waveArmZ * waveWeight + relaxedArmZ * scrollFocusBlend;
+    skin.rightArm.rotation.y = 0.06 * waveWeight;
 
-    // Left arm: relaxed sway (idle) <-> opposite walk swing (scrolling)
-    const idleLeftX = 0.08 + Math.sin(t * 2.4 + 0.8) * 0.06;
-    const walkLeftX = Math.sin(walkPhase) * 0.65;
-    skin.leftArm.rotation.x = idleLeftX * idleWeight + walkLeftX * walkBlend;
-    skin.leftArm.rotation.z = 0.1 + Math.cos(t * 2.4) * 0.035 * idleWeight;
+    // Left arm: relaxed natural counter-sway
+    skin.leftArm.rotation.x = 0.08 + Math.sin(t * 2.4 + 0.8) * 0.05 * waveWeight;
+    skin.leftArm.rotation.z = 0.1 + Math.cos(t * 2.4) * 0.03 * waveWeight;
 
-    // Legs: heroic relaxed stance (idle) <-> lively walk stride (scrolling)
-    const stride = Math.sin(walkPhase) * 0.68 * walkBlend;
-    skin.rightLeg.rotation.x = (-0.07 - hopOffset * 0.06) * idleWeight + stride;
-    skin.leftLeg.rotation.x = (0.09 + hopOffset * 0.06) * idleWeight - stride;
-    skin.rightLeg.rotation.z = -0.035 * idleWeight;
-    skin.leftLeg.rotation.z = 0.035 * idleWeight;
+    // Legs: steady natural stance (no walking animation)
+    skin.rightLeg.rotation.x = -0.06 - hopOffset * 0.06;
+    skin.leftLeg.rotation.x = 0.07 + hopOffset * 0.06;
+    skin.rightLeg.rotation.z = -0.03;
+    skin.leftLeg.rotation.z = 0.03;
 
-    // Emerald cape: gentle breeze + extra billow when walking/hopping
+    // Emerald cape: gentle breeze
     if (player.cape) {
       player.cape.rotation.x =
         0.18 +
         Math.sin(t * 2.2) * 0.06 +
-        walkBlend * 0.34 +
+        scrollFocusBlend * 0.12 +
         Math.max(0, hopOffset) * 0.09;
     }
   });

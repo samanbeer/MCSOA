@@ -153,9 +153,9 @@
     viewer.cameraLight.position.set(16, 22, 30);
   }
 
-  // Generous framing so raised waving hand & cape never clip against canvas edges
-  viewer.camera.position.set(-10, 7, 58);
-  viewer.controls.target.set(0, 2.6, 0);
+  // Generous framing so Santa hat, raised waving hand & cape never clip against canvas edges
+  viewer.camera.position.set(-10, 8, 62);
+  viewer.controls.target.set(0, 3.6, 0);
   viewer.controls.enableRotate = true;
   viewer.controls.enableZoom = false;
   viewer.controls.enablePan = false;
@@ -164,6 +164,60 @@
   viewer.controls.minPolarAngle = Math.PI * 0.25;
   viewer.controls.maxPolarAngle = Math.PI * 0.68;
   viewer.controls.update();
+
+  // Attach a 3D voxel Minecraft Santa hat directly onto the character's head
+  let santaTipGroup = null;
+  try {
+    const head = viewer.playerObject && viewer.playerObject.skin && viewer.playerObject.skin.head;
+    const innerMesh = head && head.innerLayer;
+    if (head && innerMesh && innerMesh.geometry && innerMesh.material) {
+      const GroupCtor = viewer.playerWrapper ? viewer.playerWrapper.constructor : head.parent.constructor;
+      const MeshCtor = innerMesh.constructor;
+      const BoxGeomCtor = innerMesh.geometry.constructor;
+      const MatCtor = innerMesh.material.constructor;
+
+      const hatGroup = new GroupCtor();
+      hatGroup.name = 'mcsoa_santa_hat';
+      // Slight festive tilt so it looks cozy and natural on the Minecraft head
+      hatGroup.rotation.z = -0.06;
+      hatGroup.rotation.x = -0.04;
+
+      const whiteMat = new MatCtor({ color: 0xf8fafc, roughness: 0.9, metalness: 0.0 });
+      const snowMat = new MatCtor({ color: 0xe9eef5, roughness: 0.95, metalness: 0.0 });
+      const redMat = new MatCtor({ color: 0xdc2626, roughness: 0.78, metalness: 0.0 });
+      const redDarkMat = new MatCtor({ color: 0xb91c1c, roughness: 0.82, metalness: 0.0 });
+
+      const addBox = (parent, w, h, d, x, y, z, mat) => {
+        const mesh = new MeshCtor(new BoxGeomCtor(w, h, d), mat);
+        mesh.position.set(x, y, z);
+        parent.add(mesh);
+        return mesh;
+      };
+
+      // Fluffy white brim sitting right over the top edge of the head/outerLayer (y=8.5)
+      addBox(hatGroup, 10.2, 2.1, 10.2, 0, 8.6, 0, whiteMat);
+      addBox(hatGroup, 10.6, 1.3, 9.6, 0, 8.45, 0, snowMat);
+      addBox(hatGroup, 9.6, 1.3, 10.6, 0, 8.45, 0, snowMat);
+
+      // Stepped voxel red crown tapering upward & curving gently back-right
+      addBox(hatGroup, 8.6, 2.2, 8.6, 0.0, 10.55, -0.15, redMat);
+      addBox(hatGroup, 6.8, 2.2, 6.8, 0.4, 12.45, -0.65, redMat);
+      addBox(hatGroup, 5.0, 2.0, 5.0, 1.05, 14.15, -1.35, redDarkMat);
+
+      // Pivoted drooping tip + fluffy white pom-pom so it bobs playfully when hopping/waving
+      santaTipGroup = new GroupCtor();
+      santaTipGroup.position.set(1.65, 14.8, -1.95);
+      addBox(santaTipGroup, 3.3, 1.8, 3.3, 0.45, 0.45, -0.35, redMat);
+      addBox(santaTipGroup, 2.3, 2.1, 2.3, 1.35, -0.45, -1.05, redDarkMat);
+      addBox(santaTipGroup, 2.7, 2.7, 2.7, 1.75, -1.75, -1.45, whiteMat);
+      addBox(santaTipGroup, 2.1, 3.0, 2.1, 1.75, -1.75, -1.45, snowMat);
+      hatGroup.add(santaTipGroup);
+
+      head.add(hatGroup);
+    }
+  } catch (err) {
+    console.warn('Could not attach 3D Santa hat:', err);
+  }
 
   function showBubbleText(text) {
     if (!bubble) return;
@@ -335,6 +389,14 @@
         Math.sin(t * 2.2) * 0.06 +
         scrollFocusBlend * 0.12 +
         Math.max(0, hopOffset) * 0.09;
+    }
+
+    // Santa hat pom-pom: playful springy bob when breathing, waving, or hopping
+    if (santaTipGroup) {
+      santaTipGroup.rotation.z =
+        Math.sin(t * 3.2) * 0.05 + Math.max(0, hopOffset) * 0.18 - hopVel * 0.22;
+      santaTipGroup.rotation.x =
+        Math.cos(t * 2.6) * 0.04 + scrollFocusBlend * 0.08;
     }
   });
 

@@ -103,13 +103,13 @@ export function TunnelsPage({ server, onServerUpdated }: TunnelsPageProps) {
                 ? 'rgba(38,184,50,0.22)'
                 : liveStatus === 'connecting'
                 ? 'rgba(230,145,0,0.25)'
-                : 'rgba(255,255,255,0.08)',
+                : 'rgba(239,68,68,0.2)',
             color:
               liveStatus === 'connected'
                 ? '#4ade80'
                 : liveStatus === 'connecting'
                 ? '#fbbf24'
-                : '#cbd5e1',
+                : '#fca5a5',
             fontSize: 12.5,
             fontWeight: 700,
             marginBottom: 12,
@@ -117,21 +117,69 @@ export function TunnelsPage({ server, onServerUpdated }: TunnelsPageProps) {
         >
           <Radio size={14} />
           {liveStatus === 'connected'
-            ? 'Connected — Public Worldwide (Frankfurt Relay)'
+            ? 'Active — Friends Worldwide Can Join'
             : liveStatus === 'connecting'
-            ? 'Connecting to Frankfurt Relay...'
-            : 'Local LAN Only'}
+            ? 'Connecting to Worldwide Relay...'
+            : 'Public IP is OFF (Local Wi-Fi Only)'}
         </div>
 
-        <div className="hero-address">
-          {liveDomain ?? `${cleanPreview}.${baseDomain}`}
-        </div>
-
-        {liveDomain && (
-          <button className="connect-pill" onClick={handleCopy}>
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-            {copied ? 'Copied!' : 'Copy Public Domain'}
-          </button>
+        {liveStatus === 'connected' && liveDomain ? (
+          <>
+            <div className="hero-address">{liveDomain}</div>
+            <button className="connect-pill" onClick={handleCopy}>
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? 'Copied!' : 'Copy Public Address'}
+            </button>
+          </>
+        ) : liveStatus === 'connecting' ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              fontSize: 18,
+              fontWeight: 700,
+              color: '#fbbf24',
+              margin: '8px 0 4px',
+            }}
+          >
+            <Loader2 size={20} className="spin" />
+            Activating {cleanPreview}.{baseDomain}...
+          </div>
+        ) : (
+          <>
+            <div
+              style={{
+                fontSize: 15,
+                color: '#cbd5e1',
+                maxWidth: 440,
+                margin: '0 auto 16px',
+                lineHeight: 1.5,
+              }}
+            >
+              Turn on your free worldwide address so friends can join{' '}
+              <strong style={{ color: '#fff' }}>
+                {cleanPreview}.{baseDomain}
+              </strong>{' '}
+              from anywhere.
+            </div>
+            <button
+              type="button"
+              className="btn-green"
+              style={{
+                padding: '12px 26px',
+                fontSize: 16,
+                borderRadius: 999,
+                boxShadow: '0 6px 20px rgba(38,184,50,0.4)',
+              }}
+              disabled={saving || !subdomain.trim()}
+              onClick={() => void handleSave(true)}
+            >
+              {saving ? <Loader2 size={17} className="spin" /> : <Power size={17} />}
+              Enable Free Worldwide IP
+            </button>
+          </>
         )}
       </div>
 

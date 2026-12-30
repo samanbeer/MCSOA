@@ -238,6 +238,58 @@ function getDiskInfoGb(): { totalGb: number; freeGb: number; usedGb: number } {
   }
 }
 
+export function computeOptimalDistances(software: string = 'paper'): {
+  viewDistance: number;
+  simulationDistance: number;
+} {
+  const mem = getMemoryInfoMb();
+  const cores = os.cpus().length;
+  const freqMhz = detectCpuFreqMhz() ?? 0;
+  const isMobile =
+    process.env.MCSOA_MOBILE === '1' ||
+    process.env.MCSOA_IOS_JVM_BRIDGE === '1' ||
+    Boolean(process.env.TERMUX_VERSION) ||
+    fs.existsSync('/data/data/com.termux');
+  const isProot = Boolean(process.env.PROOT_TMP_DIR || process.env.PROOT_NO_SECCOMP);
+
+  let viewDistance: number;
+  let simulationDistance: number;
+
+  if (isMobile) {
+    if (mem.totalMb < 4500 || cores <= 4) {
+      viewDistance = 6;
+      simulationDistance = 4;
+    } else if (mem.totalMb < 6500 || (freqMhz > 0 && freqMhz < 2300)) {
+      viewDistance = isProot ? 8 : 9;
+      simulationDistance = isProot ? 5 : 6;
+    } else if (mem.totalMb < 9500) {
+      viewDistance = isProot ? 10 : 12;
+      simulationDistance = isProot ? 6 : 7;
+    } else {
+      viewDistance = isProot ? 12 : 14;
+      simulationDistance = isProot ? 7 : 8;
+    }
+    // Forge and unoptimized Vanilla are heavier on mobile CPUs than Paper/Fabric
+    if (software === 'forge' || software === 'vanilla') {
+      viewDistance = Math.max(6, viewDistance - 1);
+      simulationDistance = Math.max(4, simulationDistance - 1);
+    }
+  } else {
+    if (mem.totalMb < 4500 || cores <= 4) {
+      viewDistance = 10;
+      simulationDistance = 6;
+    } else if (mem.totalMb < 12000 || cores < 8) {
+      viewDistance = 12;
+      simulationDistance = 8;
+    } else {
+      viewDistance = 16;
+      simulationDistance = 10;
+    }
+  }
+
+  return { viewDistance, simulationDistance };
+}
+
 export function getRuntimeLabel(): string {
   const bunVer = (globalThis as { Bun?: { version: string } }).Bun?.version;
   if (bunVer) return `Bun ${bunVer}`;

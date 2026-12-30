@@ -16,7 +16,7 @@ import {
 } from './properties.js';
 import { downloadServerSoftware } from './software/index.js';
 import { getServerDir, store } from './store.js';
-import { detectLanIp } from './system.js';
+import { computeOptimalDistances, detectLanIp } from './system.js';
 import type {
   ConsoleLine,
   ServerConfig,
@@ -408,7 +408,7 @@ class ServerManager {
     store.create(cfg);
     const dir = getServerDir(id);
     writeEulaFile(dir, false);
-    const isMobileHost = process.env.MCSOA_MOBILE === '1';
+    const { viewDistance, simulationDistance } = computeOptimalDistances(software);
     writeServerProperties(
       dir,
       {
@@ -416,12 +416,8 @@ class ServerManager {
         'online-mode': input.cracked ? 'false' : 'true',
         'sync-chunk-writes': 'false',
         'network-compression-threshold': '512',
-        ...(isMobileHost
-          ? {
-              'view-distance': '8',
-              'simulation-distance': '6',
-            }
-          : {}),
+        'view-distance': String(viewDistance),
+        'simulation-distance': String(simulationDistance),
       },
       port,
       cfg.name

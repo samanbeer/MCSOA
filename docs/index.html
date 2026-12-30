@@ -166,13 +166,13 @@
               </div>
 
               <!-- Desktop-to-Android Scan QR Card -->
-              <a class="qr-banner" href="/download-android" aria-label="Scan QR code to install MCSOA on Android">
+              <button type="button" class="qr-banner" data-open-qr aria-label="Show larger QR code to install MCSOA on Android">
                 <img src="qr-android.svg" width="76" height="76" alt="QR code for MCSOA Android APK" />
                 <div class="qr-banner-copy">
                   <strong>On a PC right now? Scan to install on Android</strong>
-                  <span>Direct open-source Universal APK · No root · No Play Store ads</span>
+                  <span>Click to enlarge QR · Free open-source APK · No root · Zero ads</span>
                 </div>
-              </a>
+              </button>
             </div>
 
             <!-- Right Column: Quick Download -->
@@ -222,12 +222,15 @@
                   <div class="qi-apk-box">
                     <div class="qi-apk-meta">
                       <strong id="hero-dl-file">mcsoa-universal.apk</strong>
-                      <span id="hero-dl-sub">arm64-v8a &amp; x86_64 · Non-Root PRoot &amp; Root Chroot · OTA</span>
+                      <span id="hero-dl-sub">Works on all modern Android phones · No root needed · Auto-updates</span>
                     </div>
                     <a id="hero-dl-btn" class="btn btn-primary" href="/download-android">
                       Download APK
                     </a>
                   </div>
+                  <a id="hero-dl-direct-link" class="qi-direct-link" href="/download-android" hidden>
+                    Or download mcsoa-universal.apk directly to this PC →
+                  </a>
                 </div>
 
                 <div class="qi-body" id="hero-cmd-panel" hidden>
@@ -239,7 +242,7 @@
                   </button>
                 </div>
                 <p class="qi-note" id="hero-cmd-note">
-                  Primary Android install: one tap sets up Debian, Bun, and MCSOA with an isolated background server daemon.
+                  Primary Android install: one tap sets up everything your server needs and runs quietly in the background.
                 </p>
               </div>
             </div>
@@ -247,12 +250,24 @@
 
           <!-- 3D SHOWCASE VIDEO -->
           <div id="demo" class="video-stage">
+            <div class="video-meta-bar">
+              <span class="video-meta-title">Quick 35-second product walkthrough</span>
+              <span class="video-silent-badge" title="This preview video has no audio track">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                  <line x1="23" y1="9" x2="17" y2="15"></line>
+                  <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+                Silent preview
+              </span>
+            </div>
             <div class="video-frame">
               <video
                 id="demo-video"
                 src="media/mcsoa-demo.mp4"
                 poster="screenshots/dashboard.png"
                 controls
+                muted
                 playsinline
                 preload="metadata"
               ></video>
@@ -263,24 +278,24 @@
                 <span class="chapter-time">0:00</span>
                 <span>3D Overview</span>
               </button>
-              <button type="button" class="chapter-btn" data-seek="4.5">
-                <span class="chapter-time">0:05</span>
+              <button type="button" class="chapter-btn" data-seek="5.6">
+                <span class="chapter-time">0:06</span>
                 <span>Native Apps &amp; CLI</span>
               </button>
-              <button type="button" class="chapter-btn" data-seek="9.5">
-                <span class="chapter-time">0:10</span>
+              <button type="button" class="chapter-btn" data-seek="11.9">
+                <span class="chapter-time">0:12</span>
                 <span>Server Dashboard</span>
               </button>
-              <button type="button" class="chapter-btn" data-seek="14.0">
-                <span class="chapter-time">0:14</span>
+              <button type="button" class="chapter-btn" data-seek="17.5">
+                <span class="chapter-time">0:18</span>
                 <span>Auto-Setup Modpacks</span>
               </button>
-              <button type="button" class="chapter-btn" data-seek="18.5">
-                <span class="chapter-time">0:19</span>
+              <button type="button" class="chapter-btn" data-seek="23.1">
+                <span class="chapter-time">0:23</span>
                 <span>Public IP &amp; Telemetry</span>
               </button>
-              <button type="button" class="chapter-btn" data-seek="23.5">
-                <span class="chapter-time">0:24</span>
+              <button type="button" class="chapter-btn" data-seek="29.4">
+                <span class="chapter-time">0:29</span>
                 <span>Open Source</span>
               </button>
             </div>
@@ -345,9 +360,9 @@
                   <td>Closed-source</td>
                 </tr>
                 <tr>
-                  <td>Android Root Chroot Speed</td>
-                  <td class="col-mcsoa"><strong>Optional native Chroot + PRoot</strong></td>
-                  <td>PRoot userspace only</td>
+                  <td>Phone Performance Mode</td>
+                  <td class="col-mcsoa"><strong>Runs smoothly on normal phones (+ optional turbo mode for rooted devices)</strong></td>
+                  <td>Basic phone mode only</td>
                   <td>Not applicable</td>
                 </tr>
                 <tr>
@@ -460,7 +475,7 @@
             <span class="section-pixel-label">BUILT FOR ZERO-LAG SELF-HOSTING</span>
             <h2>Crafted for Minecraft server admins</h2>
             <p>
-              No heavy Docker containers, no manual Java juggling, and no digging through
+              No technical setup, no manual Java juggling, and no digging through
               crash logs to find which client-only mod broke your modpack.
             </p>
           </div>
@@ -500,29 +515,29 @@
               <span class="bento-kicker">DESKTOP NATIVE</span>
               <h3>Windows &amp; macOS Apps</h3>
               <p>
-                Portable <code>MCSOA.exe</code> (system tray, setup checklist, auto-updates)
-                and Universal macOS DMG (Apple Silicon &amp; Intel, LaunchAgent,
-                <code>caffeinate</code> sleep guard).
+                Portable <code>MCSOA.exe</code> (system tray, guided setup, auto-updates)
+                and Universal macOS app (Apple Silicon &amp; Intel, auto-start on login,
+                keeps your Mac awake while friends play).
               </p>
             </article>
 
             <article class="bento-card">
               <span class="bento-kicker">MOBILE POWER</span>
-              <h3>Android APK + Root Chroot</h3>
+              <h3>Runs Smoothly on Normal Phones</h3>
               <p>
-                Runs on any non-rooted phone via PRoot, or switches to isolated native Root
-                Chroot for maximum TPS. Mobile LAN dashboard stays private by default until
-                you set a password.
+                Works out of the box on any standard Android phone with no root needed, or
+                switches to optional turbo mode on rooted devices for maximum speed. Your
+                panel stays private on Wi-Fi until you set a password.
               </p>
             </article>
 
             <article class="bento-card">
               <span class="bento-kicker">PERFORMANCE</span>
-              <h3>Auto-Java &amp; Fast Chunks</h3>
+              <h3>Auto-Java &amp; Anti-Lag Engine</h3>
               <p>
-                Downloads Temurin Java 8 / 17 / 21 / 25 automatically, applies Aikar's G1GC
-                + Paper chunk optimizations in one click, and graphs live CPU, RAM, GPU, and
-                20.0 TPS.
+                Downloads the right Java version automatically, applies our built-in
+                anti-lag engine &amp; fast world loading in one click, and graphs live CPU,
+                RAM, GPU, and 20.0 TPS.
               </p>
             </article>
           </div>
@@ -621,37 +636,40 @@
               <div class="install-panel-inner">
                 <div class="install-card-head">
                   <h3>Android Phone — Universal APK (Recommended)</h3>
-                  <span class="pill">Non-Root &amp; Root · OTA Updates</span>
+                  <span class="pill">No Root Needed · Auto-Updates</span>
                 </div>
                 <p class="panel-intro">
-                  Works on any modern Android phone without root (uses PRoot by default, or
-                  optional isolated Root Chroot for maximum speed). Runs in the background
-                  even when you close the app.
+                  Runs smoothly on any normal Android phone without root (plus an optional
+                  turbo mode for rooted devices). Stays online in the background even when
+                  you lock your screen.
                 </p>
 
                 <ol class="setup-steps">
                   <li>
                     <strong>Download and install the APK</strong>
                     <p>
-                      Download <code>mcsoa-universal.apk</code> directly from GitHub and
-                      install it on your phone (enable <em>Install unknown apps</em> if
-                      Android asks).
+                      Install <code>mcsoa-universal.apk</code> directly on your phone
+                      (enable <em>Install unknown apps</em> if Android asks).
                     </p>
                     <div class="apk-action-row">
-                      <a class="btn btn-primary" href="/download-android">
+                      <a id="android-primary-dl-btn" class="btn btn-primary" href="/download-android">
                         Download mcsoa-universal.apk
                       </a>
                       <a class="btn btn-secondary-light" href="/how-to-host-minecraft-server-on-android">
                         Full Android Setup Guide
                       </a>
                     </div>
+                    <p class="apk-direct-sub" id="android-direct-sub" hidden>
+                      Need the file on this PC instead?
+                      <a href="/download-android">Download mcsoa-universal.apk directly</a>
+                    </p>
                   </li>
                   <li>
                     <strong>Open MCSOA for 1-tap automatic setup</strong>
                     <p>
-                      Launch the app and wait ~1 minute while it downloads Debian Linux,
-                      Bun, and MCSOA Core automatically. Allow notification &amp; battery
-                      permissions so Android keeps your server awake.
+                      Launch the app and wait ~1 minute while it automatically sets up
+                      everything your Minecraft server needs. Allow notification &amp;
+                      battery permissions so Android keeps your server awake.
                     </p>
                   </li>
                   <li>
@@ -723,9 +741,8 @@
                   <span class="pill">Portable · System Tray · Auto-Update</span>
                 </div>
                 <p class="panel-intro">
-                  Single portable desktop manager built with Go + Wails — includes a setup
-                  checklist, system tray icon, live colored logs, and automatic OTA Core &amp;
-                  self-updating app binary.
+                  Single portable Windows app with a guided setup checklist, system tray
+                  icon, live logs, and automatic background updates.
                 </p>
 
                 <ol class="setup-steps">
@@ -773,12 +790,12 @@
               <div class="install-panel-inner">
                 <div class="install-card-head">
                   <h3>macOS — Universal DMG (Apple Silicon &amp; Intel)</h3>
-                  <span class="pill">Universal · LaunchAgent · Caffeinate</span>
+                  <span class="pill">Universal · Auto-Start · Sleep Guard</span>
                 </div>
                 <p class="panel-intro">
-                  Native Universal macOS desktop app supporting both Apple Silicon (M1–M4)
-                  and Intel Macs, with optional auto-start on login, sleep prevention
-                  (<code>caffeinate</code>), and automatic OTA updates.
+                  Native Universal macOS desktop app for both Apple Silicon (M1–M4) and
+                  Intel Macs, with optional auto-start on login, automatic sleep prevention
+                  while friends play, and automatic updates.
                 </p>
 
                 <ol class="setup-steps">
@@ -826,7 +843,7 @@
               <div class="install-panel-inner">
                 <div class="install-card-head">
                   <h3>Linux — PC, VPS, Home Server &amp; Raspberry Pi</h3>
-                  <span class="pill">x64 &amp; ARM64 · Zero Docker</span>
+                  <span class="pill">x64 &amp; ARM64 · No Technical Setup</span>
                 </div>
                 <p class="panel-intro">
                   Works on Ubuntu, Debian, Arch, Fedora, Raspberry Pi OS, and any Linux VPS
@@ -970,7 +987,7 @@
             </div>
             <div class="fact-box">
               <strong>Android Root</strong>
-              <span>Not required (optional Root Chroot available)</span>
+              <span>Not required (runs smoothly on normal phones)</span>
             </div>
             <div class="fact-box">
               <strong>Port Forwarding</strong>
@@ -1000,9 +1017,9 @@
               <summary>How do I host a Minecraft server on Android without root?</summary>
               <div class="optional-details-body">
                 <p>
-                  Download <code>mcsoa-universal.apk</code>, install it, and tap once to set
-                  up Debian Linux automatically via PRoot — no root and no Termux commands
-                  required. Read our full
+                  Download <code>mcsoa-universal.apk</code>, install it, and tap once —
+                  MCSOA sets up everything automatically on any normal Android phone with no
+                  root and no terminal commands required. Read our full
                   <a href="/how-to-host-minecraft-server-on-android">step-by-step Android hosting guide</a>.
                 </p>
               </div>
@@ -1039,7 +1056,7 @@
       <div class="container footer-inner">
         <div class="footer-brand">
           <img src="logo-mark.svg" width="26" height="26" alt="" />
-          <span>MCSOA — Minecraft Server On Anything · © 2026 Tomáš Pachomov</span>
+          <span>MCSOA — Minecraft Server On Anything · © 2026 MCSOA</span>
         </div>
         <div class="footer-links">
           <a href="/how-to-host-minecraft-server-on-android">Android Guide</a>
@@ -1057,6 +1074,29 @@
         </div>
       </div>
     </footer>
+
+    <!-- Android QR Code Modal (opened by default on desktop PCs to avoid accidental .apk downloads) -->
+    <dialog class="qr-modal" id="qr-modal" aria-labelledby="qr-modal-title">
+      <div class="qr-modal-inner">
+        <button type="button" class="qr-modal-close" id="qr-modal-close" aria-label="Close QR dialog">
+          ×
+        </button>
+        <span class="section-pixel-label">INSTALL ON ANDROID</span>
+        <h3 id="qr-modal-title">Scan with your Android phone</h3>
+        <p class="qr-modal-lead">
+          Point your phone's camera at this QR code to open the download page directly on
+          Android — no Play Store ads, no root required.
+        </p>
+        <div class="qr-modal-code">
+          <img src="qr-android.svg" width="196" height="196" alt="QR code to download MCSOA Android APK" />
+        </div>
+        <div class="qr-modal-footer">
+          <a class="qr-modal-direct" href="/download-android">
+            Or download mcsoa-universal.apk directly to this PC →
+          </a>
+        </div>
+      </div>
+    </dialog>
 
     <!-- Floating 3D Minecraft Guide (Frameless, scroll-aware, cursor-tracking) -->
     <aside class="mc-companion" id="mc-companion" aria-label="Interactive 3D Minecraft guide">

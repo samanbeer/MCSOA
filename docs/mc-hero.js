@@ -32,7 +32,7 @@
       yBias: -14,
       turnYaw: -0.22,
       lines: [
-        'Watch the 28s setup tour!',
+        'Watch the quick setup tour!',
         'From download to online in 1 min!',
       ],
     },

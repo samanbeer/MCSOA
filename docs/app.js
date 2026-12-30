@@ -1,35 +1,40 @@
+const isAndroidDevice = /Android/i.test(navigator.userAgent || '');
+
 const INSTALL_COMMANDS = {
   apk: {
     mode: 'download',
     file: 'mcsoa-universal.apk',
-    sub: 'arm64-v8a & x86_64 · Non-Root PRoot & Root Chroot · OTA Updates',
-    btnLabel: 'Download APK',
-    href: 'download-android.html',
+    sub: 'Works on all modern Android phones · No root needed · Auto-updates',
+    btnLabel: isAndroidDevice ? 'Download APK' : 'Show Android QR Code',
+    href: '/download-android',
     download: false,
-    note: 'Primary Android install: one tap sets up Debian, Bun, and MCSOA with an isolated background server daemon.',
+    openQrOnDesktop: true,
+    note: 'Primary Android install: one tap sets up everything your server needs and runs quietly in the background.',
   },
   windows: {
     mode: 'download',
     file: 'MCSOA.exe',
-    sub: 'Windows 10 / 11 · Portable Desktop Manager · System Tray · Auto-Update',
+    sub: 'Windows 10 / 11 · Portable Desktop App · System Tray · Auto-Update',
     btnLabel: 'Download .exe',
     href: 'https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA.exe',
     download: true,
-    note: 'Portable Windows app with setup checklist, live logs, and automatic OTA Core + self-updates.',
+    openQrOnDesktop: false,
+    note: 'Lightweight Windows app with guided setup, live logs, and automatic background updates.',
   },
   macos: {
     mode: 'download',
     file: 'MCSOA-macOS-universal.dmg',
-    sub: 'Apple Silicon (M1–M4) & Intel · LaunchAgent · Sleep Prevention',
+    sub: 'Apple Silicon (M1–M4) & Intel · Auto-Start · Sleep Guard',
     btnLabel: 'Download .dmg',
     href: 'https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA-macOS-universal.dmg',
     download: true,
-    note: 'Universal macOS desktop app with LaunchAgent auto-start, caffeinate sleep guard, and OTA updates.',
+    openQrOnDesktop: false,
+    note: 'Native macOS desktop app with optional auto-start on login, sleep guard while friends play, and auto-updates.',
   },
   linux: {
     mode: 'cmd',
     cmd: 'curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux',
-    note: 'Installs Bun, builds backend + React web panel, and optionally registers a systemd service.',
+    note: 'One command installs everything automatically and can optionally start your server on boot.',
   },
 };
 
@@ -61,22 +66,75 @@ const TOUR_SCREENS = {
   },
 };
 
-// Hero install switcher
+// Hero install switcher + PC Android QR modal
 const qiTabs = document.querySelectorAll('.qi-tab');
 const heroApkPanel = document.getElementById('hero-apk-panel');
 const heroCmdPanel = document.getElementById('hero-cmd-panel');
 const heroDlFile = document.getElementById('hero-dl-file');
 const heroDlSub = document.getElementById('hero-dl-sub');
 const heroDlBtn = document.getElementById('hero-dl-btn');
+const heroDlDirectLink = document.getElementById('hero-dl-direct-link');
 const heroCmd = document.getElementById('hero-cmd');
 const heroNote = document.getElementById('hero-cmd-note');
 const heroCopyBtn = document.getElementById('hero-copy-btn');
+const qrModal = document.getElementById('qr-modal');
+const qrModalClose = document.getElementById('qr-modal-close');
+const androidPrimaryDlBtn = document.getElementById('android-primary-dl-btn');
+const androidDirectSub = document.getElementById('android-direct-sub');
+
+function openQrModal(e) {
+  if (!qrModal || typeof qrModal.showModal !== 'function') return;
+  if (e) e.preventDefault();
+  qrModal.showModal();
+}
+
+qrModalClose?.addEventListener('click', () => qrModal?.close());
+qrModal?.addEventListener('click', (e) => {
+  if (e.target === qrModal) qrModal.close();
+});
+
+document.querySelectorAll('[data-open-qr]').forEach((el) => {
+  el.addEventListener('click', openQrModal);
+});
+
+let activeQiKey = 'apk';
+
+function syncAndroidDesktopButtons() {
+  if (isAndroidDevice) return;
+  if (heroDlBtn && activeQiKey === 'apk') {
+    heroDlBtn.textContent = 'Show Android QR Code';
+  }
+  if (heroDlDirectLink) {
+    heroDlDirectLink.hidden = activeQiKey !== 'apk';
+  }
+  if (androidPrimaryDlBtn) {
+    androidPrimaryDlBtn.textContent = 'Show Android QR Code';
+  }
+  if (androidDirectSub) {
+    androidDirectSub.hidden = false;
+  }
+}
+
+heroDlBtn?.addEventListener('click', (e) => {
+  if (!isAndroidDevice && activeQiKey === 'apk') {
+    openQrModal(e);
+  }
+});
+
+androidPrimaryDlBtn?.addEventListener('click', (e) => {
+  if (!isAndroidDevice) {
+    openQrModal(e);
+  }
+});
+
+syncAndroidDesktopButtons();
 
 qiTabs.forEach((tab) => {
   tab.addEventListener('click', () => {
     const key = tab.dataset.target;
     const item = INSTALL_COMMANDS[key];
     if (!item) return;
+    activeQiKey = key;
 
     qiTabs.forEach((t) => {
       const isSelected = t === tab;
@@ -97,6 +155,9 @@ qiTabs.forEach((tab) => {
         } else {
           heroDlBtn.removeAttribute('download');
         }
+      }
+      if (heroDlDirectLink) {
+        heroDlDirectLink.hidden = isAndroidDevice || key !== 'apk';
       }
     } else {
       if (heroApkPanel) heroApkPanel.hidden = true;

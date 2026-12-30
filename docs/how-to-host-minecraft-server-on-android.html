@@ -165,6 +165,14 @@
               Back to MCSOA Overview
             </a>
           </div>
+
+          <div class="guide-qr-hero">
+            <img src="qr-android.svg" width="88" height="88" alt="QR code to download MCSOA Android APK" />
+            <div class="guide-qr-hero-copy">
+              <strong>Reading this on a PC? Scan with your Android phone</strong>
+              <span>Opens the direct open-source APK download right on your phone — no root, zero ads.</span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -223,8 +231,8 @@
                   </tr>
                   <tr>
                     <td>Root Access</td>
-                    <td>Not required (Non-Root PRoot)</td>
-                    <td>Optional Magisk / KernelSU for native Chroot speed</td>
+                    <td>Not required (runs smoothly on normal phones)</td>
+                    <td>Optional turbo mode on rooted phones</td>
                   </tr>
                   <tr>
                     <td>Minecraft Editions</td>
@@ -240,19 +248,26 @@
               <li>
                 <strong>Download and install <code>mcsoa-universal.apk</code></strong>
                 <p>
-                  Grab the latest Universal APK from our
-                  <a href="/download-android">Android download page</a> (built directly from
-                  open-source code on GitHub). If Google Play Protect displays an
-                  unrecognized-app notice, tap <em>More details → Install anyway</em>.
+                  Scan the QR code below with your Android phone, or grab the latest APK
+                  directly from our <a href="/download-android">Android download page</a>
+                  (built directly from open-source code on GitHub). If Google Play Protect
+                  displays an unrecognized-app notice, tap <em>More details → Install anyway</em>.
                 </p>
+                <div class="guide-qr-card">
+                  <img src="qr-android.svg" width="96" height="96" alt="QR code to download MCSOA Android APK" />
+                  <div class="guide-qr-card-copy">
+                    <strong>Scan on your Android phone</strong>
+                    <span>Or <a href="/download-android">download mcsoa-universal.apk directly</a></span>
+                  </div>
+                </div>
               </li>
               <li>
                 <strong>Complete the 1-tap automatic setup</strong>
                 <p>
                   Open <strong>MCSOA</strong> and tap install. In ~1 minute it automatically
-                  downloads a minimal Debian Linux environment, Bun, and the MCSOA panel —
-                  no Termux commands or Docker required. Grant notification and unrestricted
-                  battery permissions so Android keeps your server running in the background.
+                  sets up everything your Minecraft server needs — no terminal commands or
+                  complicated setup required. Grant notification and unrestricted battery
+                  permissions so Android keeps your server running in the background.
                 </p>
               </li>
               <li>
@@ -289,9 +304,9 @@
                 <strong>Optional: Optimize for smooth 20 TPS</strong>
                 <p>
                   Open <strong>Options</strong> and click <strong>Optimize Chunk
-                  Loading</strong> to apply Aikar's G1GC flags, async chunk writes, and
-                  CPU-scaled Paper threads. You can also manage the panel from any PC on
-                  your Wi-Fi by enabling password-protected LAN access in the
+                  Loading</strong> to turn on our built-in anti-lag engine and faster world
+                  loading in one click. You can also manage the panel from any PC on your
+                  Wi-Fi by enabling password-protected LAN access in the
                   <strong>Access</strong> tab.
                 </p>
               </li>
@@ -303,10 +318,9 @@
                 <summary>Does MCSOA require root on Android?</summary>
                 <div class="optional-details-body">
                   <p>
-                    No. By default MCSOA runs in <strong>Non-Root PRoot</strong> mode on any
-                    standard Android phone. If your phone is rooted with Magisk or KernelSU,
-                    you can optionally enable <strong>Root Chroot</strong> mode for native
-                    Linux kernel speed.
+                    No. By default MCSOA runs smoothly on any normal Android phone with no
+                    root needed. If your phone is rooted, you can optionally enable turbo
+                    mode in settings for even faster performance.
                   </p>
                 </div>
               </details>
@@ -314,10 +328,9 @@
                 <summary>Can I close the MCSOA app and keep the Minecraft server online?</summary>
                 <div class="optional-details-body">
                   <p>
-                    Yes. MCSOA splits the web UI and the server daemon into two separate
-                    Android processes. Closing the UI frees WebView RAM while the background
-                    <code>:daemon</code> ForegroundService keeps your server running with
-                    wake-locks and low-latency Wi-Fi.
+                    Yes. MCSOA runs the web panel and the Minecraft server separately.
+                    Closing the app frees phone memory while a dedicated background service
+                    keeps your server online with low-latency Wi-Fi.
                   </p>
                 </div>
               </details>
@@ -349,7 +362,7 @@
       <div class="container footer-inner">
         <div class="footer-brand">
           <img src="logo-mark.svg" width="26" height="26" alt="" />
-          <span>MCSOA — Minecraft Server On Anything · © 2026 Tomáš Pachomov</span>
+          <span>MCSOA — Minecraft Server On Anything · © 2026 MCSOA</span>
         </div>
         <div class="footer-links">
           <a href="/">Home</a>

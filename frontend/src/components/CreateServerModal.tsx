@@ -212,10 +212,10 @@ export function CreateServerModal({
               disabled={bedrockCrossplay}
               onChange={(e) => setSoftware(e.target.value as SoftwareId)}
             >
-              <option value="paper">Paper (Recommended — Fast + Plugins)</option>
-              <option value="vanilla">Vanilla (Official Mojang)</option>
-              <option value="fabric">Fabric (Lightweight Mods)</option>
-              <option value="forge">Forge (Classic Mods &amp; Modpacks)</option>
+              <option value="paper">Paper (Best for most players — Faster Vanilla + Plugins)</option>
+              <option value="vanilla">Vanilla (Official unmodded Minecraft)</option>
+              <option value="fabric">Fabric (For lightweight Mods &amp; Modpacks)</option>
+              <option value="forge">Forge (For classic Mods &amp; Modpacks)</option>
             </select>
           </div>
 

@@ -17,7 +17,7 @@ export const SOFTWARE_CATALOG: SoftwareInfo[] = [
     id: 'paper',
     name: 'Paper',
     description:
-      'High-performance fork of Spigot with massive optimizations and plugin support. Recommended for most servers.',
+      'Faster, smoother version of normal Minecraft that also supports plugins. Best choice for almost every server!',
     badge: 'Recommended',
     supportsPlugins: true,
     supportsMods: false,

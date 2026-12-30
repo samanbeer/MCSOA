@@ -465,12 +465,16 @@ export function DashboardPage({
               onClick={() => onNavigate('taskmanager')}
               title={
                 server.mspt !== null && server.status === 'online'
-                  ? `MSPT: ${server.mspt.toFixed(1)} ms`
-                  : 'Server TPS'
+                  ? `Ticks Per Second (20 = 100% smooth) · MSPT: ${server.mspt.toFixed(1)} ms`
+                  : 'Ticks Per Second (20 = 100% smooth gameplay)'
               }
             >
               <div className="ex-stat-copy">
-                <div className="ex-stat-label">TPS</div>
+                <div className="ex-stat-label">
+                  {server.status === 'online' && tpsVal !== null
+                    ? `TPS · ${tpsVal >= 19 ? 'Smooth' : tpsVal >= 15 ? 'Slight lag' : 'Lagging'}`
+                    : 'Performance (TPS)'}
+                </div>
                 <div className="ex-stat-value">
                   {server.status === 'online'
                     ? tpsVal !== null

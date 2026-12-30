@@ -2,6 +2,7 @@ package com.mcsoa.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -96,6 +97,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvUpdatePercent: TextView
     private lateinit var updateProgressBar: ProgressBar
     private lateinit var mcSplashView: MinecraftSplashView
+    private lateinit var firstRunInstallOverlay: LinearLayout
+    private lateinit var tvFirstRunStep: TextView
+    private lateinit var tvFirstRunPercent: TextView
+    private lateinit var firstRunProgressBar: ProgressBar
 
     private var webView: WebView? = null
     private var lastLoadedUrl: String? = null
@@ -206,6 +211,10 @@ class MainActivity : AppCompatActivity() {
         tvUpdatePercent = findViewById(R.id.tvUpdatePercent)
         updateProgressBar = findViewById(R.id.updateProgressBar)
         mcSplashView = findViewById(R.id.mcSplashView)
+        firstRunInstallOverlay = findViewById(R.id.firstRunInstallOverlay)
+        tvFirstRunStep = findViewById(R.id.tvFirstRunStep)
+        tvFirstRunPercent = findViewById(R.id.tvFirstRunPercent)
+        firstRunProgressBar = findViewById(R.id.firstRunProgressBar)
 
         btnRetryStart.setOnClickListener {
             overlayContainer.visibility = View.GONE
@@ -248,21 +257,43 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showFirstRunSetup() {
+        mcSplashView.hideImmediately()
+        firstRunInstallOverlay.visibility = View.GONE
         overlayContainer.visibility = View.VISIBLE
         webViewContainer.visibility = View.GONE
         btnNativeSettings.visibility = View.GONE
         setupPanel.visibility = View.VISIBLE
         statusPanel.visibility = View.GONE
 
-        // Default to Non-Root PRoot (works on every phone); Root Chroot stays selectable for advanced users
+        // Default to Non-Root (works on every phone); Root stays greyed out until root permission is detected
         rbProot.isChecked = true
-        rbRootChroot.isEnabled = true
+        rbRootChroot.isEnabled = false
+        rbRootChroot.alpha = 0.45f
+        rbRootChroot.text = "Root Mode (Checking root permission...)"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             tvPpkHint.visibility = View.VISIBLE
         }
 
+        // Probe root availability silently in background and unlock Root option only if granted
+        scope.launch {
+            val hasRoot = requestAndVerifyRoot()
+            if (hasRoot) {
+                rbRootChroot.isEnabled = true
+                rbRootChroot.alpha = 1.0f
+                rbRootChroot.text = "Root Mode (Root detected — Advanced users)"
+            } else {
+                rbRootChroot.isEnabled = false
+                rbRootChroot.alpha = 0.45f
+                rbRootChroot.text = "Root Mode (Unavailable — requires root permission in Magisk / KernelSU)"
+            }
+        }
+
         btnInstallAndStart.setOnClickListener {
-            val chosenMode = if (rbRootChroot.isChecked) ExecutionMode.ROOT_CHROOT else ExecutionMode.PROOT
+            val chosenMode = if (rbRootChroot.isChecked && rbRootChroot.isEnabled) {
+                ExecutionMode.ROOT_CHROOT
+            } else {
+                ExecutionMode.PROOT
+            }
             if (chosenMode == ExecutionMode.ROOT_CHROOT) {
                 verifyRootBeforeAction(
                     onGranted = { beginFirstRunInstall(ExecutionMode.ROOT_CHROOT) },
@@ -277,28 +308,123 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun startAnimatedDeviceCheck() {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memInfo = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(memInfo)
+        val totalRamGb = memInfo.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0)
+        val cpuCores = Runtime.getRuntime().availableProcessors()
+        val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64"
+        val statFs = StatFs(filesDir.absolutePath)
+        val freeGb = statFs.availableBytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
+        val deviceName = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
+
+        val tvHeader = findViewById<TextView>(R.id.tvDeviceCheckHeader)
+        val tvModel = findViewById<TextView>(R.id.tvDeviceModel)
+        val rowRam = findViewById<View>(R.id.rowCheckRam)
+        val rowCpu = findViewById<View>(R.id.rowCheckCpu)
+        val rowStorage = findViewById<View>(R.id.rowCheckStorage)
+        val rowAndroid = findViewById<View>(R.id.rowCheckAndroid)
+        val cardVerdict = findViewById<View>(R.id.cardDeviceVerdict)
+
+        tvHeader.text = "Analyzing your phone..."
+        tvModel.text = deviceName
+
+        findViewById<TextView>(R.id.tvCheckRamVal).text = String.format("%.1f GB RAM", totalRamGb)
+        val ramBadge = findViewById<TextView>(R.id.tvCheckRamBadge)
+        if (totalRamGb >= 5.5) {
+            ramBadge.text = "Great"
+            ramBadge.setTextColor(0xFF4ADE80.toInt())
+        } else if (totalRamGb >= 3.5) {
+            ramBadge.text = "Good"
+            ramBadge.setTextColor(0xFF4ADE80.toInt())
+        } else {
+            ramBadge.text = "Low RAM"
+            ramBadge.setTextColor(0xFFFBBF24.toInt())
+        }
+
+        findViewById<TextView>(R.id.tvCheckCpuVal).text = "$cpuCores CPU cores ($abi)"
+        findViewById<TextView>(R.id.tvCheckCpuBadge).text = if (cpuCores >= 6) "Fast" else "OK"
+
+        findViewById<TextView>(R.id.tvCheckStorageVal).text = String.format("%.1f GB free", freeGb)
+        val stBadge = findViewById<TextView>(R.id.tvCheckStorageBadge)
+        if (freeGb >= 2.0) {
+            stBadge.text = "Plenty"
+            stBadge.setTextColor(0xFF4ADE80.toInt())
+        } else {
+            stBadge.text = "Low space"
+            stBadge.setTextColor(0xFFF87171.toInt())
+        }
+
+        findViewById<TextView>(R.id.tvCheckAndroidVal).text = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+
+        val playersTier = when {
+            totalRamGb >= 7.5 && cpuCores >= 8 -> "Ideal for 10–20 players"
+            totalRamGb >= 5.5 -> "Ideal for 5–10 players"
+            totalRamGb >= 3.5 -> "Ideal for 2–5 players"
+            else -> "Best for 1–3 players"
+        }
+        findViewById<TextView>(R.id.tvVerdictTitle).text = "✓ Your phone is ready! ($playersTier)"
+        findViewById<TextView>(R.id.tvVerdictDetail).text =
+            "Pro Tip: Choose Paper when creating your server — it's faster than Vanilla and gives the smoothest 20 TPS experience on this phone."
+
+        val rows = listOf(rowRam, rowCpu, rowStorage, rowAndroid, cardVerdict)
+        rows.forEach { v ->
+            v.alpha = 0f
+            v.translationY = 24f
+        }
+
+        scope.launch {
+            for (v in rows) {
+                delay(420)
+                v.animate().alpha(1f).translationY(0f).setDuration(320).start()
+            }
+            tvHeader.text = "Phone Check Complete ✓"
+        }
+    }
+
+    private fun humanizeInstallMessage(raw: String): String {
+        return when {
+            raw.contains("rootfs", ignoreCase = true) -> "Setting up server engine (1/3)..."
+            raw.contains("bun", ignoreCase = true) -> "Installing fast server runtime (2/3)..."
+            raw.contains("core", ignoreCase = true) || raw.contains("mcsoa", ignoreCase = true) ->
+                "Installing MCSOA dashboard (3/3)..."
+            else -> raw
+        }
+    }
+
     private fun beginFirstRunInstall(chosenMode: ExecutionMode) {
         setupPanel.visibility = View.GONE
-        showLoadingOverlay("Preparing automatic Debian & MCSOA setup...", indeterminate = false)
-        progressBar.progress = 0
+        overlayContainer.visibility = View.GONE
+        firstRunInstallOverlay.visibility = View.VISIBLE
+        firstRunProgressBar.isIndeterminate = false
+        firstRunProgressBar.progress = 0
+        tvFirstRunPercent.text = "0%"
+        tvFirstRunStep.text = "Preparing MCSOA setup..."
+        startAnimatedDeviceCheck()
 
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     RootfsInstaller.installAll(this@MainActivity, chosenMode) { pct, msg ->
                         runOnUiThread {
-                            progressBar.isIndeterminate = false
-                            progressBar.progress = pct
-                            tvStatus.text = msg
+                            firstRunProgressBar.isIndeterminate = false
+                            firstRunProgressBar.progress = pct.coerceIn(0, 100)
+                            tvFirstRunPercent.text = "${pct.coerceIn(0, 100)}%"
+                            tvFirstRunStep.text = humanizeInstallMessage(msg)
                         }
                     }
                 }
+                firstRunInstallOverlay.visibility = View.GONE
                 ensureBatteryOptimizationExempt()
-                showLoadingOverlay("Starting MCSOA...", indeterminate = true)
+                val cfg = AppConfig.load(this@MainActivity)
+                mcSplashView.startLoadingLoop("Starting MCSOA...")
                 startDaemonService()
+                startHealthWatcher(cfg.port, "http://127.0.0.1:${cfg.port}/server")
             } catch (e: Exception) {
-                progressBar.isIndeterminate = false
-                tvStatus.text = "Setup failed: ${e.message}"
+                firstRunInstallOverlay.visibility = View.GONE
+                overlayContainer.visibility = View.VISIBLE
+                showLoadingOverlay("Setup failed: ${e.message}", indeterminate = false)
                 setupPanel.visibility = View.VISIBLE
                 btnInstallAndStart.text = "Retry Setup"
             }

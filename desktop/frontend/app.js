@@ -89,17 +89,43 @@ function showUpdateBanner(res) {
   pendingUpdate = res;
   const m = res.manifest;
   const isExe = res.exeUpdateAvailable;
+  const isCore = res.coreUpdateAvailable;
+  const isCombined = isExe && isCore;
   const isMac = navigator.platform.toLowerCase().includes('mac');
-  $('updateTitle').textContent = isExe
+  const appVer = isMac ? m.macosVersionName : m.windowsVersionName;
+
+  $('updateTitle').textContent = isCombined
+    ? `MCSOA Update v${appVer} (App + Core)`
+    : isExe
     ? isMac
-      ? `New MCSOA macOS v${m.macosVersionName} available`
-      : `New MCSOA.exe v${m.windowsVersionName} available`
+      ? `MCSOA macOS v${appVer} available`
+      : `MCSOA.exe v${appVer} available`
     : `MCSOA Core ${m.coreVersion} available`;
-  $('updateNotes').textContent = isExe
+  $('updateNotes').textContent = isCombined
+    ? `${m.coreChangelog || 'Dashboard & Engine improvements'}`
+    : isExe
     ? (isMac ? (m.macosChangelog || 'macOS app improvements') : (m.windowsChangelog || 'Desktop app improvements'))
     : (m.coreChangelog || 'Dashboard & Engine improvements');
-  $('btnApplyUpdate').textContent = res.runningServers > 0 ? 'Restart & Update' : 'Update Now';
+  $('btnApplyUpdate').textContent = 'Update';
   $('updateBanner').classList.remove('hidden');
+}
+
+function populateDesktopDeviceCheck(state) {
+  const verdictEl = $('dcVerdict');
+  const specsEl = $('dcSpecs');
+  if (!verdictEl || !specsEl || !state) return;
+  const cores = state.cpuCores || navigator.hardwareConcurrency || 4;
+  const memGb = navigator.deviceMemory || 0;
+  const osLabel = state.os === 'darwin' ? 'macOS' : state.os === 'windows' ? 'Windows' : (state.os || 'Desktop');
+  const playersTier = cores >= 8
+    ? 'Ideal for 15–40+ players'
+    : cores >= 4
+    ? 'Ideal for 8–20 players'
+    : 'Ideal for 2–8 players';
+  setTimeout(() => {
+    verdictEl.textContent = `✓ Your ${osLabel} PC is ready! (${playersTier})`;
+    specsEl.textContent = `${cores} CPU cores · ${state.arch || 'x64'}${memGb ? ` · ${memGb}+ GB RAM` : ''}`;
+  }, 450);
 }
 
 async function runSetupFlow() {
@@ -216,7 +242,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     const updated = { ...currentState.settings };
     if (pendingUpdate.exeUpdateAvailable) {
       updated.skippedAppCode = isMac ? m.macosVersionCode : m.windowsVersionCode;
-    } else {
+    }
+    if (pendingUpdate.coreUpdateAvailable) {
       updated.skippedCoreVersion = m.coreVersion;
     }
     currentState.settings = updated;
@@ -227,13 +254,19 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   $('btnApplyUpdate').addEventListener('click', async () => {
     if (!pendingUpdate) return;
+    const target = pendingUpdate;
     $('updateBanner').classList.add('hidden');
     $('updateProgressBox').classList.remove('hidden');
     try {
-      if (pendingUpdate.exeUpdateAvailable) {
-        await window.go.main.App.ApplyExeUpdate(pendingUpdate.manifest);
+      if (target.exeUpdateAvailable && target.coreUpdateAvailable) {
+        $('updateProgressMsg').textContent = '[1/2] Updating MCSOA Core...';
+        await window.go.main.App.ApplyCoreUpdate(target.manifest);
+        $('updateProgressMsg').textContent = '[2/2] Updating Desktop App...';
+        await window.go.main.App.ApplyExeUpdate(target.manifest);
+      } else if (target.exeUpdateAvailable) {
+        await window.go.main.App.ApplyExeUpdate(target.manifest);
       } else {
-        await window.go.main.App.ApplyCoreUpdate(pendingUpdate.manifest);
+        await window.go.main.App.ApplyCoreUpdate(target.manifest);
       }
       pendingUpdate = null;
       $('updateProgressBox').classList.add('hidden');
@@ -247,6 +280,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const state = await window.go.main.App.GetInitialState();
   if (!state.bootstrapped) {
     showView('setup');
+    populateDesktopDeviceCheck(state);
     window.McsoaSplash?.finishAndDismiss();
     void runSetupFlow();
   } else {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	goruntime "runtime"
 	"strconv"
 	"sync"
 
@@ -34,6 +35,9 @@ type InitialState struct {
 	CoreVersion  string                `json:"coreVersion"`
 	ConfigDir    string                `json:"configDir"`
 	BinariesDir  string                `json:"binariesDir"`
+	OS           string                `json:"os"`
+	Arch         string                `json:"arch"`
+	CPUCores     int                   `json:"cpuCores"`
 	Settings     paths.ManagerSettings `json:"settings"`
 	Status       engine.StatusSnapshot `json:"status"`
 	Logs         []string              `json:"logs"`
@@ -107,6 +111,9 @@ func (a *App) GetInitialState() InitialState {
 		CoreVersion:  paths.ReadInstalledCoreVersion(),
 		ConfigDir:    paths.ConfigDir(),
 		BinariesDir:  paths.BinariesDir(),
+		OS:           goruntime.GOOS,
+		Arch:         goruntime.GOARCH,
+		CPUCores:     goruntime.NumCPU(),
 		Settings:     paths.LoadSettings(),
 		Status:       a.supervisor.Snapshot(),
 		Logs:         a.supervisor.GetLogs(),

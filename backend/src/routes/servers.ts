@@ -21,6 +21,7 @@ serversRoutes.post('/', async (c) => {
       memoryMb?: number;
       port?: number;
       bedrockCrossplay?: boolean;
+      cracked?: boolean;
       installNow?: boolean;
     };
 
@@ -44,6 +45,7 @@ serversRoutes.post('/', async (c) => {
       memoryMb: body.memoryMb,
       port: body.port,
       bedrockCrossplay: Boolean(body.bedrockCrossplay),
+      cracked: Boolean(body.cracked),
       installNow: body.installNow,
     });
 

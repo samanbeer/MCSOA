@@ -298,6 +298,7 @@ class ServerManager {
     memoryMb?: number;
     port?: number;
     bedrockCrossplay?: boolean;
+    cracked?: boolean;
     installNow?: boolean;
   }): Promise<ServerView> {
     const id = store.generateId(input.name);
@@ -330,6 +331,7 @@ class ServerManager {
       dir,
       {
         'server-port': String(port),
+        'online-mode': input.cracked ? 'false' : 'true',
         'sync-chunk-writes': 'false',
         'network-compression-threshold': '512',
         ...(isMobileHost

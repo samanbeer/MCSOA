@@ -1,4 +1,4 @@
-import { Info, Loader2, Plus, Smartphone, X } from 'lucide-react';
+import { Info, Loader2, Plus, Smartphone, Unlock, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { ServerView, SoftwareId, SoftwareVersion } from '../types';
@@ -35,6 +35,7 @@ export function CreateServerModal({
   const [name, setName] = useState('MyServer');
   const [software, setSoftware] = useState<SoftwareId>('paper');
   const [bedrockCrossplay, setBedrockCrossplay] = useState(false);
+  const [cracked, setCracked] = useState(false);
   const [versions, setVersions] = useState<SoftwareVersion[]>([]);
   const [version, setVersion] = useState('');
   const [loadingVersions, setLoadingVersions] = useState(true);
@@ -96,6 +97,7 @@ export function CreateServerModal({
         version,
         memoryMb,
         bedrockCrossplay,
+        cracked,
       });
       onCreated(server);
     } catch (err) {
@@ -168,6 +170,36 @@ export function CreateServerModal({
               type="checkbox"
               checked={bedrockCrossplay}
               onChange={(e) => handleToggleBedrock(e.target.checked)}
+              style={{ width: 20, height: 20, accentColor: '#26b832' }}
+            />
+          </label>
+
+          {/* Cracked / TLauncher Toggle */}
+          <label
+            className="option-card"
+            style={{
+              cursor: 'pointer',
+              borderColor: cracked ? '#26b832' : '#e2e7ef',
+              background: cracked ? '#f0fdf4' : '#f8fafc',
+            }}
+          >
+            <div style={{ flex: 1 }}>
+              <div
+                className="option-label"
+                style={{ display: 'flex', alignItems: 'center', gap: 7 }}
+              >
+                <Unlock size={15} color="#26b832" />
+                Allow Cracked / Non-Premium Players
+              </div>
+              <div className="option-desc">
+                Enable this if you or your friends play using{' '}
+                <strong>TLauncher, SKLauncher</strong>, or other offline accounts.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={cracked}
+              onChange={(e) => setCracked(e.target.checked)}
               style={{ width: 20, height: 20, accentColor: '#26b832' }}
             />
           </label>

@@ -89,6 +89,7 @@ export const api = {
     memoryMb?: number;
     port?: number;
     bedrockCrossplay?: boolean;
+    cracked?: boolean;
   }) =>
     request<{ server: ServerView }>('/api/servers', {
       method: 'POST',

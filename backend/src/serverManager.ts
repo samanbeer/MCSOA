@@ -81,6 +81,8 @@ class ServerManager {
   private tpsHistories = new Map<string, TpsSample[]>();
   private tpsTimers = new Map<string, NodeJS.Timeout>();
   private suppressTpsUntil = new Map<string, number>();
+  private suppressPregenUntil = new Map<string, number>();
+  private pregenActive = new Set<string>();
   private lineSeq = 1;
   private listeners = new Set<EventListener>();
 
@@ -160,6 +162,85 @@ class ServerManager {
     }
     this.updateState(id, { tps: clamped, mspt: roundedMspt });
     this.emit({ type: 'server:tps', serverId: id, sample });
+  }
+
+  private scheduleFirstStartSpawnPregen(id: string): void {
+    const cfg = store.get(id);
+    if (!cfg || this.pregenActive.has(id)) return;
+    const dir = getServerDir(id);
+    const markerFile = path.join(dir, '.mcsoa-pregen-done');
+    if (fs.existsSync(markerFile)) return;
+
+    this.pregenActive.add(id);
+    void (async () => {
+      try {
+        const props = readServerProperties(dir, cfg.port, cfg.name);
+        const parsedVd = Number(props['view-distance'] ?? '10');
+        const radius = Math.max(2, Math.min(16, Number.isFinite(parsedVd) ? Math.floor(parsedVd) : 10));
+
+        // Build 4x4 chunk batches covering [-radius, radius] sorted from spawn center outward
+        const step = 4;
+        const batches: Array<{ x1: number; z1: number; x2: number; z2: number; dist: number }> = [];
+        for (let cx = -radius; cx <= radius; cx += step) {
+          for (let cz = -radius; cz <= radius; cz += step) {
+            const cx2 = Math.min(radius, cx + step - 1);
+            const cz2 = Math.min(radius, cz + step - 1);
+            const midX = (cx + cx2) / 2;
+            const midZ = (cz + cz2) / 2;
+            batches.push({
+              x1: cx * 16,
+              z1: cz * 16,
+              x2: cx2 * 16 + 15,
+              z2: cz2 * 16 + 15,
+              dist: Math.hypot(midX, midZ),
+            });
+          }
+        }
+        batches.sort((a, b) => a.dist - b.dist);
+
+        // Give server 1.5s to settle right after Done!
+        await new Promise((r) => setTimeout(r, 1500));
+
+        for (const b of batches) {
+          const child = this.processes.get(id);
+          const st = this.getOrInitState(id);
+          if (!child || child.killed || st.status !== 'online') return;
+
+          this.suppressPregenUntil.set(id, Date.now() + 2500);
+          try {
+            child.stdin.write(`forceload add ${b.x1} ${b.z1} ${b.x2} ${b.z2}\n`);
+          } catch {
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 450));
+
+          const childAfter = this.processes.get(id);
+          if (!childAfter || childAfter.killed) return;
+          this.suppressPregenUntil.set(id, Date.now() + 2500);
+          try {
+            childAfter.stdin.write(`forceload remove ${b.x1} ${b.z1} ${b.x2} ${b.z2}\n`);
+          } catch {
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 150));
+        }
+
+        const finalChild = this.processes.get(id);
+        if (finalChild && !finalChild.killed) {
+          this.suppressPregenUntil.set(id, Date.now() + 2500);
+          try {
+            finalChild.stdin.write('forceload remove all\n');
+          } catch {
+            // ignore
+          }
+        }
+        fs.writeFileSync(markerFile, new Date().toISOString(), 'utf-8');
+      } catch {
+        // Best-effort silent pre-generation
+      } finally {
+        this.pregenActive.delete(id);
+      }
+    })();
   }
 
   private startTpsPoller(id: string): void {
@@ -851,6 +932,16 @@ class ServerManager {
       return true;
     }
 
+    // Suppress silent spawn chunk pre-generation (forceload) messages
+    if (
+      (this.suppressPregenUntil.get(id) ?? 0) > Date.now() &&
+      /(?:force load|forceload|Marked \d+ chunk|Unmarked \d+ chunk|No force loaded chunks|Chunk \[)/i.test(
+        line
+      )
+    ) {
+      return true;
+    }
+
     // Detect overload warning -> estimate TPS drop immediately
     const behindMatch = line.match(/Running (\d+)ms or (\d+) ticks behind/i);
     if (behindMatch) {
@@ -863,6 +954,7 @@ class ServerManager {
     if (state.status === 'starting' && /Done \([\d.]+s\)!/i.test(line)) {
       this.updateState(id, { status: 'online', tps: 20.0 });
       this.startTpsPoller(id);
+      this.scheduleFirstStartSpawnPregen(id);
       return false;
     }
 

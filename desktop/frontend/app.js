@@ -214,6 +214,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   $('chkAutoOpen').addEventListener('change', saveToggles);
   $('chkStartOS').addEventListener('change', saveToggles);
   $('chkPreventSleep').addEventListener('change', saveToggles);
+  $('chkBeta').addEventListener('change', saveToggles);
 
   $('btnCheckUpdates').addEventListener('click', async () => {
     const btn = $('btnCheckUpdates');

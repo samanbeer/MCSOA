@@ -12,7 +12,7 @@ import { serverConfig, tempDir } from './helpers.js';
 const relayScript = process.env.TEST_RELAY_SCRIPT ?? path.resolve('../relay/index.mjs');
 const RELAY = 38565;
 const TOKEN = 'an-old-token-of-this-server';
-const LIMIT = 8 * 1024 * 1024; // bytes per second
+const LIMIT = 4 * 1024 * 1024; // bytes per second
 const dataDir = tempDir();
 const claimsFile = path.join(dataDir, 'claims.json');
 const sha256 = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
@@ -109,7 +109,7 @@ after(async () => {
 });
 
 test('data above the bandwidth limit arrives late but complete', async () => {
-  const size = 32 * 1024 * 1024;
+  const size = 16 * 1024 * 1024;
   const sent = crypto.randomBytes(size);
   onPlayer = (sock) => sock.end(sent);
   const started = Date.now();

@@ -87,7 +87,12 @@ const FRAME_RESUME = 0x08;
 // Flow control. A TCP stream must arrive complete, so nothing in it is ever dropped: the sender
 // is slowed down instead, and a player who cannot keep up at all is disconnected.
 const PLAYER_PAUSE_BYTES = 512 * 1024;
-const PLAYER_MAX_BYTES = Number(process.env.RELAY_PLAYER_MAX_BUFFER ?? String(16 * 1024 * 1024));
+// A tunnel may pass two seconds' worth of data at once, before a PAUSE can take effect. The
+// buffer has to hold that and more, or a player on a merely busy connection would be cut off.
+const PLAYER_MAX_BYTES = Number(
+  process.env.RELAY_PLAYER_MAX_BUFFER ??
+    String(Math.max(16 * 1024 * 1024, TUNNEL_MAX_BPS * 4 + 8 * 1024 * 1024))
+);
 const TUNNEL_PAUSE_BYTES = 1024 * 1024;
 
 process.on('uncaughtException', (err) => {

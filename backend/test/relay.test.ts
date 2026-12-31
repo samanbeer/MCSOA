@@ -12,6 +12,7 @@ import { serverConfig, tempDir } from './helpers.js';
 const relayScript = process.env.TEST_RELAY_SCRIPT ?? path.resolve('../relay/index.mjs');
 const RELAY = 38565;
 const TOKEN = 'an-old-token-of-this-server';
+const HOUR = 3600_000;
 const LIMIT = 4 * 1024 * 1024; // bytes per second
 const dataDir = tempDir();
 const claimsFile = path.join(dataDir, 'claims.json');
@@ -54,7 +55,21 @@ function closeCode(headers: Record<string, string>, subdomain: string): Promise<
 before(async () => {
   fs.writeFileSync(
     claimsFile,
-    JSON.stringify({ mine: { tokenHash: sha256(TOKEN), ipHash: 'x', lastSeen: Date.now() } })
+    JSON.stringify({
+      mine: { tokenHash: sha256(TOKEN), ipHash: 'x', lastSeen: Date.now() },
+      // Other people behind the same public address, offline since yesterday
+      ...Object.fromEntries(
+        Array.from({ length: 9 }, (_, i) => [
+          `neighbour${i}`,
+          { tokenHash: 'someone', ipHash: sha256('127.0.0.1'), lastSeen: Date.now() - 24 * HOUR },
+        ])
+      ),
+      abandoned: {
+        tokenHash: 'someone',
+        ipHash: sha256('127.0.0.1'),
+        lastSeen: Date.now() - 8 * 24 * HOUR,
+      },
+    })
   );
   relay = spawn(process.execPath, [relayScript], {
     env: {
@@ -225,4 +240,22 @@ test('only the owner can release the subdomain', async () => {
     () => client.relayClient.getRuntime('mine').status !== 'connected',
     'release by the owner'
   );
+});
+
+test('a shared public address does not give away the subdomains of others', async () => {
+  const connect = async (subdomain: string) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${RELAY}/tunnel?subdomain=${subdomain}`, {
+      headers: { 'X-MCSOA-Token': 'token-of-a-stranger' },
+    });
+    const outcome = await new Promise((r) => {
+      ws.once('message', () => r('ready'));
+      ws.once('close', r);
+    });
+    ws.close();
+    return outcome;
+  };
+  // Ten claims exist from this address. "legacy" above took the place of the abandoned one
+  assert.equal(await connect('abandoned'), 4029);
+  assert.equal(await connect('another'), 4029);
+  assert.equal(await connect('neighbour0'), 4009);
 });

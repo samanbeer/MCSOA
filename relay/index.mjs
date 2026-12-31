@@ -33,7 +33,10 @@ const GLOBAL_MAX_BPS = Number(process.env.RELAY_GLOBAL_MAX_BPS ?? String(31.25 *
 
 // Persistent Subdomain Ownership Claims (prevents hijacking on restart)
 const CLAIM_TTL_MS = Number(process.env.RELAY_CLAIM_TTL_DAYS ?? '14') * 24 * 60 * 60 * 1000;
-const MAX_CLAIMS_PER_IP = Number(process.env.RELAY_MAX_CLAIMS_PER_IP ?? '3');
+const MAX_CLAIMS_PER_IP = Number(process.env.RELAY_MAX_CLAIMS_PER_IP ?? '10');
+// Mobile carriers and schools put many people behind one address, so a claim of the same address
+// may belong to someone else. Only one that was unused for this long makes room for a new one.
+const CLAIM_RECYCLE_MS = 7 * 24 * 60 * 60 * 1000;
 const CLAIMS_FILE =
   process.env.RELAY_CLAIMS_FILE ??
   (fs.existsSync('/opt/mcsoa-relay') ? '/opt/mcsoa-relay/claims.json' : path.resolve('./claims.json'));
@@ -91,8 +94,10 @@ const PLAYER_PAUSE_BYTES = 512 * 1024;
 // buffer has to hold that and more, or a player on a merely busy connection would be cut off.
 const PLAYER_MAX_BYTES = Number(
   process.env.RELAY_PLAYER_MAX_BUFFER ??
-    String(Math.max(16 * 1024 * 1024, TUNNEL_MAX_BPS * 4 + 8 * 1024 * 1024))
+    String(TUNNEL_MAX_BPS * 2 + 32 * 1024 * 1024)
 );
+// Whoever takes nothing at all for this long is gone and only holds memory
+const PLAYER_STALL_MS = 30_000;
 const TUNNEL_PAUSE_BYTES = 1024 * 1024;
 
 process.on('uncaughtException', (err) => {
@@ -254,7 +259,15 @@ function forwardToPlayer(entry, connId, socket, data) {
   if (socket.writableLength > PLAYER_PAUSE_BYTES && !socket.mcsoaPaused) {
     socket.mcsoaPaused = true;
     safeWsSend(entry.ws, encodeFrame(FRAME_PAUSE, connId));
+    const taken = () => socket.bytesWritten - socket.writableLength;
+    let lastTaken = taken();
+    const watch = setInterval(() => {
+      if (taken() === lastTaken) socket.destroy();
+      lastTaken = taken();
+    }, PLAYER_STALL_MS);
+    socket.once('close', () => clearInterval(watch));
     socket.once('drain', () => {
+      clearInterval(watch);
       socket.mcsoaPaused = false;
       safeWsSend(entry.ws, encodeFrame(FRAME_RESUME, connId));
     });
@@ -1109,10 +1122,9 @@ wss.on('connection', async (ws, req) => {
         ([, c]) => c && c.ipHash === ipHash && Date.now() - c.lastSeen < CLAIM_TTL_MS
       );
       if (ipClaims.length >= MAX_CLAIMS_PER_IP) {
-        // Automatically recycle the oldest INACTIVE (offline) claim owned by the same IP
-        // so deleting servers or reinstalling the app never locks the user out for 14 days.
+        // Reinstalling the app creates new keys, so abandoned claims have to be given up at some point
         const inactiveOwned = ipClaims
-          .filter(([sub]) => !tunnels.has(sub))
+          .filter(([sub, c]) => !tunnels.has(sub) && Date.now() - c.lastSeen > CLAIM_RECYCLE_MS)
           .sort((a, b) => (a[1].lastSeen ?? 0) - (b[1].lastSeen ?? 0));
         if (inactiveOwned.length > 0) {
           const [evictedSub] = inactiveOwned[0];
@@ -1120,7 +1132,7 @@ wss.on('connection', async (ws, req) => {
           scheduleSaveClaims();
           console.log(`[relay] Recycled oldest inactive claim "${evictedSub}.${BASE_DOMAIN}" for new subdomain "${subdomain}.${BASE_DOMAIN}"`);
         } else {
-          ws.close(4029, `Maximum ${MAX_CLAIMS_PER_IP} active reserved subdomains per IP reached`);
+          ws.close(4029, 'Too many addresses are reserved from this network. Reuse one of yours or try again in a few days');
           return;
         }
       }

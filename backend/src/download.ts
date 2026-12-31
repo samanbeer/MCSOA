@@ -81,9 +81,12 @@ export function reportBytes(
   to: number,
   onProgress?: (percent: number, message: string) => void
 ): (downloaded: number, total: number) => void {
+  let last = -1;
   return (downloaded, total) => {
     if (total <= 0) return;
     const pct = Math.min(to, from + Math.round((downloaded / total) * (to - from)));
+    if (pct === last) return; // Every report is sent to all open dashboards
+    last = pct;
     const mb = (n: number) => (n / 1048576).toFixed(1);
     onProgress?.(pct, `Downloading ${label} (${mb(downloaded)} / ${mb(total)} MB)...`);
   };

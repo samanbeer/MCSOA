@@ -1,6 +1,7 @@
 import type { SoftwareId, SoftwareInfo, SoftwareVersion } from '../types.js';
 import { downloadFabricJar, fetchLatestFabric, listFabricVersions } from './fabric.js';
 import { downloadForgeServer, findForgeBuild, listForgeVersions } from './forge.js';
+import { downloadNeoForgeServer, findNeoForgeBuild, listNeoForgeVersions } from './neoforge.js';
 import { downloadPaperJar, fetchLatestPaperBuild, listPaperVersions } from './paper.js';
 import { downloadVanillaJar, listVanillaVersions } from './vanilla.js';
 
@@ -27,6 +28,15 @@ export const SOFTWARE_CATALOG: SoftwareInfo[] = [
     name: 'Fabric',
     description:
       'Lightweight, fast-updating mod loader ideal for performance mods (Lithium, FerriteCore) and modern modpacks.',
+    badge: 'Mods',
+    supportsPlugins: false,
+    supportsMods: true,
+  },
+  {
+    id: 'neoforge',
+    name: 'NeoForge',
+    description:
+      'Modern successor of Forge for Minecraft 1.20.2 and newer. Most new modpacks are built for it.',
     badge: 'Mods',
     supportsPlugins: false,
     supportsMods: true,
@@ -61,6 +71,8 @@ export async function getLatestBuild(
       return (await fetchLatestFabric()).loader;
     case 'forge':
       return findForgeBuild(version);
+    case 'neoforge':
+      return findNeoForgeBuild(version);
     default:
       return null;
   }
@@ -79,6 +91,8 @@ export async function listVersionsForSoftware(
       return listFabricVersions(includeSnapshots);
     case 'forge':
       return listForgeVersions();
+    case 'neoforge':
+      return listNeoForgeVersions();
     default:
       throw new Error(`Unsupported software: ${software}`);
   }
@@ -99,6 +113,8 @@ export async function downloadServerSoftware(
       return downloadFabricJar(version, serverDir, onProgress);
     case 'forge':
       return downloadForgeServer(version, serverDir, onProgress);
+    case 'neoforge':
+      return downloadNeoForgeServer(version, serverDir, onProgress);
     default:
       throw new Error(`Unsupported software: ${software}`);
   }

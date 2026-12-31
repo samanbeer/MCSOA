@@ -465,7 +465,7 @@ export function SoftwarePage({
               </div>
 
               <div style={{ marginTop: 10, fontSize: 12, color: '#9ca3af', textAlign: 'center' }}>
-                MCSOA will automatically install the matching Forge/Fabric loader &amp; disable client-only mods.
+                MCSOA will automatically install the matching mod loader &amp; disable client-only mods.
               </div>
             </div>
           </div>
@@ -600,7 +600,7 @@ export function SoftwarePage({
         </div>
       )}
 
-      {/* Software Type Selector (Vanilla, Paper, Fabric, Forge + Modpacks) */}
+      {/* Software Type Selector (Vanilla, Paper, Fabric, NeoForge, Forge + Modpacks) */}
       <div className="software-grid">
         {catalog.map((sw) => {
           const isSelected = selectedTab === sw.id;
@@ -680,7 +680,7 @@ export function SoftwarePage({
           </div>
           <p style={{ fontSize: 13, color: '#b0b7c3', lineHeight: 1.45 }}>
             Search Modrinth or CurseForge modpacks, or upload a .zip / .mrpack —
-            automatically installs the matching Forge/Fabric version.
+            automatically installs the matching mod loader.
           </p>
         </button>
       </div>

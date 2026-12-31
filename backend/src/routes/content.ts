@@ -61,7 +61,29 @@ function getContentFolder(
   if (software === 'forge') {
     return { folder: 'mods', loader: 'forge', defaultKind: 'mod' };
   }
+  if (software === 'neoforge') {
+    return { folder: 'mods', loader: 'neoforge', defaultKind: 'mod' };
+  }
   return null;
+}
+
+/** Loader named by a CurseForge manifest, e.g. "neoforge-21.1.77". */
+function softwareFromLoaderId(loaderId = ''): SoftwareId | null {
+  const name = loaderId.toLowerCase().split('-')[0];
+  return name === 'neoforge' || name === 'forge' || name === 'fabric' ? name : null;
+}
+
+/** Server packs without a manifest: the loader most mod files mention in their names. */
+export function guessLoaderFromMods(files: string[]): SoftwareId | null {
+  const count = (re: RegExp) => files.filter((f) => re.test(f)).length;
+  const ranked = (
+    [
+      ['neoforge', count(/neoforge/i)],
+      ['forge', count(/(?<!neo)forge/i)],
+      ['fabric', count(/fabric/i)],
+    ] as Array<[SoftwareId, number]>
+  ).sort((a, b) => b[1] - a[1]);
+  return ranked[0][1] > ranked[1][1] ? ranked[0][0] : null;
 }
 
 interface CurseForgeHash {
@@ -145,6 +167,8 @@ async function installExtractedModpack(
     const detectedVersion = deps.minecraft ?? null;
     const detectedSoftware: SoftwareId | null = deps['fabric-loader']
       ? 'fabric'
+      : deps.neoforge
+      ? 'neoforge'
       : deps.forge
       ? 'forge'
       : null;
@@ -241,19 +265,12 @@ async function installExtractedModpack(
           minecraft?: { version?: string; modLoaders?: Array<{ id: string }> };
         };
         detectedVersion = m.minecraft?.version ?? null;
-        const loaderId = m.minecraft?.modLoaders?.[0]?.id?.toLowerCase() ?? '';
-        if (loaderId.startsWith('forge')) detectedSoftware = 'forge';
-        else if (loaderId.startsWith('fabric')) detectedSoftware = 'fabric';
+        detectedSoftware = softwareFromLoaderId(m.minecraft?.modLoaders?.[0]?.id);
       } catch {}
     }
 
     const modFiles = fs.readdirSync(path.join(serverDir, 'mods'));
-    if (!detectedSoftware) {
-      const hasForge = modFiles.some((f) => /forge/i.test(f));
-      const hasFabric = modFiles.some((f) => /fabric/i.test(f));
-      if (hasForge && !hasFabric) detectedSoftware = 'forge';
-      else if (hasFabric && !hasForge) detectedSoftware = 'fabric';
-    }
+    detectedSoftware ??= guessLoaderFromMods(modFiles);
     if (!detectedVersion) {
       const verCounts = new Map<string, number>();
       for (const f of modFiles) {
@@ -294,12 +311,7 @@ async function installExtractedModpack(
     };
 
     const detectedVersion = manifest.minecraft?.version ?? null;
-    const loaderId = manifest.minecraft?.modLoaders?.[0]?.id?.toLowerCase() ?? '';
-    const detectedSoftware: SoftwareId | null = loaderId.startsWith('forge')
-      ? 'forge'
-      : loaderId.startsWith('fabric')
-      ? 'fabric'
-      : null;
+    const detectedSoftware = softwareFromLoaderId(manifest.minecraft?.modLoaders?.[0]?.id);
 
     wipeOldPack();
     const ovDir = resolveInside(root, manifest.overrides || 'overrides');
@@ -410,7 +422,7 @@ contentRoutes.get('/:id/content/installed', (c) => {
       hasCurseForgeKey: Boolean(getCurseForgeKey()),
       items: [],
       message:
-        'Vanilla servers do not support plugins or mods. Switch to Paper, Fabric, or Forge in Software.',
+        'Vanilla servers do not support plugins or mods. Switch to Paper, Fabric, Forge, or NeoForge in Software.',
     });
   }
 
@@ -473,7 +485,7 @@ contentRoutes.get('/:id/content/search', async (c) => {
 
   if (kind !== 'modpack' && !meta) {
     return c.json(
-      { error: 'Switch to Paper, Fabric, or Forge to search plugins/mods' },
+      { error: 'Switch to Paper, Fabric, Forge, or NeoForge to search plugins/mods' },
       400
     );
   }
@@ -504,6 +516,7 @@ contentRoutes.get('/:id/content/search', async (c) => {
     if (kind === 'mod' && meta) {
       if (meta.loader === 'forge') params.set('modLoaderType', '1');
       if (meta.loader === 'fabric') params.set('modLoaderType', '4');
+      if (meta.loader === 'neoforge') params.set('modLoaderType', '6');
     }
 
     try {
@@ -759,7 +772,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
         }
       }
 
-      if (!meta) return c.json({ error: 'Switch to Paper, Fabric, or Forge first' }, 400);
+      if (!meta) return c.json({ error: 'Switch to Paper, Fabric, Forge, or NeoForge first' }, 400);
       if (!chosen.downloadUrl) {
         return c.json({ error: 'This file blocks direct CurseForge API downloads.' }, 400);
       }
@@ -959,7 +972,7 @@ contentRoutes.post('/:id/content/upload-jar', async (c) => {
 
   const meta = getContentFolder(cfg.software);
   if (!meta) {
-    return c.json({ error: 'Switch to Paper, Fabric, or Forge to upload plugins/mods' }, 400);
+    return c.json({ error: 'Switch to Paper, Fabric, Forge, or NeoForge to upload plugins/mods' }, 400);
   }
 
   const formData = await c.req.formData();

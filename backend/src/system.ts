@@ -270,7 +270,7 @@ export function computeOptimalDistances(software: string = 'paper'): {
       simulationDistance = isProot ? 7 : 8;
     }
     // Forge and unoptimized Vanilla are heavier on mobile CPUs than Paper/Fabric
-    if (software === 'forge' || software === 'vanilla') {
+    if (software === 'forge' || software === 'neoforge' || software === 'vanilla') {
       viewDistance = Math.max(6, viewDistance - 1);
       simulationDistance = Math.max(4, simulationDistance - 1);
     }

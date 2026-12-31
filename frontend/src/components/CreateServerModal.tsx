@@ -14,7 +14,7 @@ function getRecommendedRamLabel(
   bedrock: boolean
 ): string {
   if (bedrock) return '2.5 – 4.0 GB (Paper + GeyserMC)';
-  if (software === 'forge') return '4.0 – 6.0 GB (Modpacks)';
+  if (software === 'forge' || software === 'neoforge') return '4.0 – 6.0 GB (Modpacks)';
   if (software === 'fabric') return '3.0 – 4.0 GB (Modded)';
   return '2.0 – 4.0 GB';
 }
@@ -215,11 +215,12 @@ export function CreateServerModal({
               <option value="paper">Paper (Best for most players — Faster Vanilla + Plugins)</option>
               <option value="vanilla">Vanilla (Official unmodded Minecraft)</option>
               <option value="fabric">Fabric (For lightweight Mods &amp; Modpacks)</option>
+              <option value="neoforge">NeoForge (For modern Mods &amp; Modpacks)</option>
               <option value="forge">Forge (For classic Mods &amp; Modpacks)</option>
             </select>
           </div>
 
-          {(effectiveSoftware === 'forge' || effectiveSoftware === 'fabric') && (
+          {['forge', 'neoforge', 'fabric'].includes(effectiveSoftware) && (
             <div
               style={{
                 display: 'flex',

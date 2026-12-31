@@ -29,7 +29,7 @@
 
 ## Overview
 
-MCSOA (Minecraft Server On Anything) is a free, open-source, self-hosted Minecraft server manager with a clean web interface. It lets you host Vanilla, Paper, Fabric, Forge, and modded servers directly on Windows, macOS (Intel & Apple Silicon), Android, Linux PC, VPS, Raspberry Pi, or iPhone/iPad (Beta).
+MCSOA (Minecraft Server On Anything) is a free, open-source, self-hosted Minecraft server manager with a clean web interface. It lets you host Vanilla, Paper, Fabric, Forge, NeoForge, and modded servers directly on Windows, macOS (Intel & Apple Silicon), Android, Linux PC, VPS, Raspberry Pi, or iPhone/iPad (Beta).
 
 > [!TIP]
 > **Play From Anywhere — Free Built-In Public IP (`*.mcsoa.party`):** MCSOA includes a 100% free universal tunnel out of the box. Your friends can join your server from anywhere in the world with **no router port forwarding, no VPN, and no paid hosting** — works for both **Java Edition** and **Bedrock Crossplay**.
@@ -60,6 +60,7 @@ Think of it as a free, self-hosted exaroton running on your own hardware.
 | Paper | Full | High-performance server with plugin support and 1-click chunk optimization. |
 | Fabric | Full | Lightweight modded server loader. |
 | Forge | Full | Classic and modern Forge server versions. |
+| NeoForge | Full | Successor of Forge for Minecraft 1.20.2 and newer. |
 | Modpacks | Auto-Setup | Search Modrinth or CurseForge, or upload `.zip` / `.mrpack` archives with automatic loader matching. |
 | Java + Bedrock Crossplay | 1-Click | Lets PC (Java) and phone, console, and Windows (Bedrock) players join the same server locally or over the public tunnel. |
 

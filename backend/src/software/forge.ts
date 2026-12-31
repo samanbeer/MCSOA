@@ -1,16 +1,8 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
-import path from 'node:path';
-import { promisify } from 'node:util';
-import { downloadFile, reportBytes, USER_AGENT } from '../download.js';
-import {
-  ensureJavaRuntime,
-  inferRequiredJavaForMcVersion,
-} from '../javaManager.js';
+import { USER_AGENT } from '../download.js';
 import type { SoftwareVersion } from '../types.js';
 import type { InstalledSoftware } from './index.js';
-
-const execFileAsync = promisify(execFile);
+import { runLoaderInstaller } from './installer.js';
 
 const PROMOTIONS_URL =
   'https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json';
@@ -81,49 +73,18 @@ export async function downloadForgeServer(
   }
 
   const fullVer = `${mcVersion}-${forgeVer}`;
-  const installerName = `forge-${fullVer}-installer.jar`;
-  const installerUrl = `${MAVEN_BASE}/${fullVer}/${installerName}`;
-  const installerPath = path.join(serverDir, installerName);
-
-  fs.mkdirSync(serverDir, { recursive: true });
-  onProgress?.(12, `Downloading Forge ${fullVer} installer...`);
-
-  const sha1 = await fetch(`${installerUrl}.sha1`, { headers: { 'User-Agent': USER_AGENT } });
-  if (!sha1.ok) throw new Error(`Forge publishes no checksum for ${fullVer} (HTTP ${sha1.status})`);
-  await downloadFile(installerUrl, installerPath, {
-    checksum: { algorithm: 'sha1', value: await sha1.text() },
-    onProgress: reportBytes(`Forge ${fullVer} installer`, 12, 45, onProgress),
+  const { argsFile, requiredJava } = await runLoaderInstaller({
+    label: `Forge ${fullVer}`,
+    url: `${MAVEN_BASE}/${fullVer}/forge-${fullVer}-installer.jar`,
+    checksum: 'sha1',
+    mcVersion,
+    serverDir,
+    libraryPath: `net/minecraftforge/forge/${fullVer}`,
+    onProgress,
   });
-
-  const requiredJava = inferRequiredJavaForMcVersion(mcVersion);
-  onProgress?.(50, `Preparing Java ${requiredJava} to run Forge installer...`);
-  const javaRes = await ensureJavaRuntime(requiredJava);
-
-  onProgress?.(60, `Running Forge ${fullVer} server installer (this may take 20-40s)...`);
-  await execFileAsync(
-    javaRes.javaPath,
-    ['-jar', installerPath, '--installServer'],
-    { cwd: serverDir, timeout: 180_000, maxBuffer: 10 * 1024 * 1024 }
-  );
-
-  // Clean up installer jar + installer log
-  fs.rmSync(installerPath, { force: true });
-  fs.rmSync(`${installerPath}.log`, { force: true });
-
-  // Modern Forge (1.17+): uses libraries/net/minecraftforge/forge/<fullVer>/unix_args.txt (or win_args.txt)
-  const argsFileName =
-    process.platform === 'win32' ? 'win_args.txt' : 'unix_args.txt';
-  const modernArgsRel = path.posix.join(
-    'libraries',
-    'net',
-    'minecraftforge',
-    'forge',
-    fullVer,
-    argsFileName
-  );
-  if (fs.existsSync(path.join(serverDir, modernArgsRel))) {
+  if (argsFile) {
     onProgress?.(100, `Installed Forge ${fullVer}`);
-    return { jarFile: `@${modernArgsRel}`, requiredJava, build: forgeVer };
+    return { jarFile: argsFile, requiredJava, build: forgeVer };
   }
 
   // Legacy Forge (<= 1.16.5): generates forge-<fullVer>.jar or forge-<fullVer>-universal.jar
@@ -141,7 +102,7 @@ export async function downloadForgeServer(
 
   if (!legacyJar) {
     throw new Error(
-      `Forge installer finished, but could not locate server JAR or ${argsFileName}`
+      `Forge installer finished, but could not locate the server JAR`
     );
   }
 

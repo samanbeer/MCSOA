@@ -49,7 +49,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * all parts. After a pause it checks the result: if another run overwrote the manifest with an
  * older view, the parts still hold everything and the manifest is rebuilt.
  */
-export async function publishPart(tag, name, part, { workDir, settleMs = 8000, attempts = 8 }) {
+export async function publishPart(tag, name, part, { workDir, settleMs = 8000, attempts = 11 }) {
   const partFile = `part-${name}.json`;
   if (!listAssets(tag)) {
     gh('release', 'create', tag, '--latest=false', '--title', 'MCSOA Core (Latest OTA)',
@@ -57,6 +57,7 @@ export async function publishPart(tag, name, part, { workDir, settleMs = 8000, a
   }
   gh('release', 'upload', tag, writeJson(path.join(workDir, partFile), part), '--clobber');
 
+  let missing = 0;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const dir = fs.mkdtempSync(path.join(workDir, 'round-'));
     const wanted = listAssets(tag).filter((a) => a === MANIFEST || /^part-.+\.json$/.test(a));
@@ -69,6 +70,12 @@ export async function publishPart(tag, name, part, { workDir, settleMs = 8000, a
     }
     const read = (f) => (fs.existsSync(path.join(dir, f)) ? readJson(path.join(dir, f)) : null);
     const current = read(MANIFEST);
+    // Replacing an asset deletes it first, so a missing manifest is usually one that another run
+    // is uploading. Building a new one now would lose every field without a part file.
+    if (!current && wanted.some((a) => a !== partFile) && missing++ < 3) {
+      await sleep(settleMs);
+      continue;
+    }
     const merged = { ...current };
     for (const asset of wanted.filter((a) => a !== MANIFEST).sort()) {
       Object.assign(merged, read(asset));

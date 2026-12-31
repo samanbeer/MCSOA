@@ -16,17 +16,21 @@ export function streamFile(
   contentType = 'application/octet-stream',
   onDone?: () => void
 ): Response {
-  const { size } = fs.statSync(file);
+  const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const headers: Record<string, string> = {
+    'Content-Type': contentType,
+    'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+  };
+  const { Bun } = globalThis as { Bun?: { file(path: string): Blob } };
+  if (Bun && !onDone) {
+    // Bun drops Content-Length from streamed bodies, which hides the download progress. It sends
+    // its own file objects piece by piece and with the length.
+    return new Response(Bun.file(file), { headers });
+  }
+  headers['Content-Length'] = String(fs.statSync(file).size);
   const stream = fs.createReadStream(file);
   if (onDone) stream.once('close', onDone);
-  const ascii = filename.replace(/[^\x20-\x7e]|["\\]/g, '_');
-  return new Response(Readable.toWeb(stream) as unknown as ReadableStream, {
-    headers: {
-      'Content-Type': contentType,
-      'Content-Length': String(size),
-      'Content-Disposition': `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
-    },
-  });
+  return new Response(Readable.toWeb(stream) as unknown as ReadableStream, { headers });
 }
 
 /** Name of the uploaded file. Uploads carry the bare file as body and its name in a header. */

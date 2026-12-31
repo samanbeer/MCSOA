@@ -725,7 +725,7 @@ export function AppSettingsPage({ onServerDeleted }: AppSettingsPageProps) {
               </div>
               <button
                 type="button"
-                className="btn-secondary"
+                className="btn-outline"
                 onClick={() => bridge.showAppLogs()}
               >
                 <FileText size={14} />

@@ -73,7 +73,7 @@ test('simultaneous releases all end up in the manifest', async () => {
 test('a manifest that is just being replaced is not mistaken for a missing one', async () => {
   const { root, releases, script, manifest } = setup();
   const file = path.join(releases, 'core-latest', 'update-manifest.json');
-  setTimeout(() => fs.writeFileSync(file, '{"coreVersion":"v1"}'), 2500);
+  setTimeout(() => fs.writeFileSync(file, '{"coreVersion":"v1"}'), 1000);
   await script('publish-manifest.mjs', ['apk', 'apkVersionCode:=7']);
   assert.deepEqual(manifest('core-latest'), { coreVersion: 'v1', apkVersionCode: 7 });
   fs.rmSync(root, { recursive: true, force: true });

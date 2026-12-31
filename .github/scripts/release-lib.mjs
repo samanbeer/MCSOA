@@ -77,7 +77,7 @@ export async function publishPart(tag, name, part, { workDir, settleMs = 8000, a
     const read = (f) => (fs.existsSync(path.join(dir, f)) ? readJson(path.join(dir, f)) : null);
     const current = read(MANIFEST);
     roundsWithoutManifest = current ? 0 : roundsWithoutManifest + 1;
-    if (!complete || (!current && !isNewRelease && roundsWithoutManifest < 5)) {
+    if (!complete || (!current && !isNewRelease && roundsWithoutManifest < 8)) {
       await sleep(settleMs / 2);
       continue;
     }

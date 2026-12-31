@@ -18,6 +18,13 @@ object BackendHealth {
     fun isUp(port: Int): Boolean =
         runCatching { open(port, 400).responseCode == 200 }.getOrDefault(false)
 
+    /** Minecraft servers that are not stopped yet, or null when the backend is gone. */
+    fun runningServers(port: Int): Int? = runCatching {
+        val conn = open(port, 2000)
+        if (conn.responseCode != 200) return null
+        JSONObject(conn.inputStream.bufferedReader().readText()).optInt("runningServers", 0)
+    }.getOrNull()
+
     private fun open(port: Int, timeoutMs: Int): HttpURLConnection {
         val conn = URL("http://127.0.0.1:$port/api/health").openConnection() as HttpURLConnection
         conn.connectTimeout = timeoutMs

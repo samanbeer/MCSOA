@@ -93,6 +93,19 @@ test('panel access', async (t) => {
     ws.close();
   });
 
+  await t.test('installed apps on this device can still stop servers', async () => {
+    for (const agent of ['Go-http-client/1.1', 'Dalvik/2.1.0 (Linux; U; Android 14)']) {
+      const app = { 'User-Agent': agent };
+      const list = await b.call('GET', '/api/servers', undefined, app);
+      assert.equal(list.status, 200);
+      assert.equal(list.body.servers[0].id, 'alpha');
+      assert.equal('port' in list.body.servers[0], false, 'only the status is shared');
+      assert.equal((await b.call('POST', '/api/servers/alpha/stop', undefined, app)).status, 200);
+      assert.equal((await b.call('POST', '/api/servers/alpha/start', {}, app)).status, 401);
+      assert.equal((await b.call('GET', '/api/servers', undefined, { ...app, ...REMOTE })).status, 401);
+    }
+  });
+
   await t.test('password guessing gets blocked', async () => {
     const guess = { username: 'admin', password: 'wrong' };
     const from = { 'X-Forwarded-For': '198.51.100.9' };

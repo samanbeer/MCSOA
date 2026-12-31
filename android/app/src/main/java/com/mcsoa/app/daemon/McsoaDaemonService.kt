@@ -12,6 +12,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.mcsoa.app.AppConfig
 import com.mcsoa.app.ExecutionMode
@@ -43,6 +44,8 @@ class McsoaDaemonService : Service() {
         private const val CHANNEL_ID = "mcsoa_daemon_channel"
         private const val NOTIF_ID = 1001
         private const val MAX_LOG_BYTES = 128 * 1024L
+        private const val SAVE_TIMEOUT_MS = 60_000L
+        private const val IDLE_EXIT_MS = 4_000L
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -154,20 +157,11 @@ class McsoaDaemonService : Service() {
                 "=== Stale MCSOA backend detected (running=${runningHealth.version}, installed=$installedVer) — restarting ==="
             )
             updateState(DaemonState.STARTING, "Restarting updated MCSOA backend...")
-            requestBackendShutdown(activePort)
-            var cleared = false
-            repeat(10) {
-                delay(300)
-                if (!probeHealth(healthUrl)) {
-                    cleared = true
-                    return@repeat
-                }
-            }
-            if (!cleared) {
+            if (!shutDownBackend(activePort)) {
                 selectedEngine.stop { line -> appendLog(line) }
-                repeat(10) {
+                for (i in 1..10) {
                     delay(300)
-                    if (!probeHealth(healthUrl)) return@repeat
+                    if (!probeHealth(healthUrl)) break
                 }
             }
         }
@@ -236,23 +230,13 @@ class McsoaDaemonService : Service() {
     private suspend fun stopEngineGracefully(emitStoppedState: Boolean = true) {
         healthJob?.cancel()
         statsNotifJob?.cancel()
-        updateState(DaemonState.STOPPING, "Stopping MCSOA...")
-        updateNotification("Stopping MCSOA...")
+        updateState(DaemonState.STOPPING, "Saving worlds and stopping...")
+        updateNotification("Saving worlds and stopping...")
 
         val healthUrl = "http://127.0.0.1:$activePort/api/health"
         val isAliveBeforeStop = probeHealth(healthUrl)
 
-        if (isAliveBeforeStop) {
-            // Gracefully stop any running Minecraft servers via MCSOA REST API before killing runtime
-            stopRunningMinecraftServers(activePort)
-
-            // Ask the backend process itself to exit cleanly over loopback (fast: ~150-300ms when idle)
-            requestBackendShutdown(activePort)
-            repeat(8) {
-                delay(150)
-                if (!probeHealth(healthUrl)) return@repeat
-            }
-        }
+        if (isAliveBeforeStop) shutDownBackend(activePort)
 
         val stillAlive = probeHealth(healthUrl)
         val activeEng = engine
@@ -276,57 +260,31 @@ class McsoaDaemonService : Service() {
         }
     }
 
-    private suspend fun stopRunningMinecraftServers(port: Int) {
-        try {
-            val conn = URL("http://127.0.0.1:$port/api/servers").openConnection() as HttpURLConnection
-            conn.connectTimeout = 2000
-            conn.readTimeout = 2000
-            if (conn.responseCode != 200) return
-            val body = conn.inputStream.bufferedReader().readText()
-            val arr = if (body.trimStart().startsWith("{")) {
-                JSONObject(body).optJSONArray("servers") ?: JSONArray()
-            } else {
-                JSONArray(body)
+    /**
+     * Asks the backend to save and stop all Minecraft servers and to exit, and waits for it. The
+     * backend ends a server that hangs after about 45 s itself, so killing it earlier could only
+     * lose a world. Works with the dashboard login enabled. Returns whether the backend is gone.
+     */
+    private suspend fun shutDownBackend(port: Int): Boolean {
+        requestBackendShutdown(port)
+        val start = SystemClock.elapsedRealtime()
+        var idleSince = start
+        var misses = 0
+        while (true) {
+            delay(200)
+            val running = BackendHealth.runningServers(port)
+            if (running == null) {
+                // A busy phone may miss one answer while it saves the world
+                if (++misses >= 3) return true
+                continue
             }
-            val runningIds = mutableListOf<String>()
-            for (i in 0 until arr.length()) {
-                val obj = arr.getJSONObject(i)
-                val status = obj.optString("status")
-                if (status == "online" || status == "starting") {
-                    runningIds.add(obj.getString("id"))
-                }
+            misses = 0
+            val now = SystemClock.elapsedRealtime()
+            if (running > 0) idleSince = now
+            if (now - idleSince > IDLE_EXIT_MS || now - start > SAVE_TIMEOUT_MS) {
+                appendLog("[DAEMON] The backend did not exit in time (servers still running: $running).")
+                return false
             }
-            if (runningIds.isEmpty()) return
-
-            appendLog("[DAEMON] Sending graceful stop to ${runningIds.size} running Minecraft server(s)...")
-            for (id in runningIds) {
-                try {
-                    val stopConn = URL("http://127.0.0.1:$port/api/servers/$id/stop").openConnection() as HttpURLConnection
-                    stopConn.requestMethod = "POST"
-                    stopConn.connectTimeout = 2000
-                    stopConn.readTimeout = 2000
-                    stopConn.responseCode
-                } catch (_: Exception) {
-                }
-            }
-            // Wait up to 15s for servers to save chunks and exit cleanly
-            repeat(15) {
-                delay(1000)
-                try {
-                    val hConn = URL("http://127.0.0.1:$port/api/health").openConnection() as HttpURLConnection
-                    hConn.connectTimeout = 1500
-                    hConn.readTimeout = 1500
-                    val healthText = hConn.inputStream.bufferedReader().readText()
-                    if (healthText.contains("\"runningServers\":0")) {
-                        appendLog("[DAEMON] All Minecraft servers saved and stopped cleanly.")
-                        return
-                    }
-                } catch (_: Exception) {
-                    return
-                }
-            }
-        } catch (_: Exception) {
-            // Backend already down or unreachable
         }
     }
 

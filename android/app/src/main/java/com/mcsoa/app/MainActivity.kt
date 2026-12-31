@@ -562,8 +562,7 @@ class MainActivity : AppCompatActivity() {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 databaseEnabled = true
-                allowFileAccess = true
-                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                allowFileAccess = false
                 cacheMode = WebSettings.LOAD_DEFAULT
                 mediaPlaybackRequiresUserGesture = false
                 setSupportZoom(false)
@@ -585,7 +584,9 @@ class MainActivity : AppCompatActivity() {
                     return if (uri.host == "127.0.0.1" || uri.host == "localhost") {
                         false
                     } else {
-                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
+                            Toast.makeText(this@MainActivity, "No app can open this link.", Toast.LENGTH_SHORT).show()
+                        }
                         true
                     }
                 }

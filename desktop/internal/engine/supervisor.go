@@ -124,13 +124,7 @@ func (s *Supervisor) Start(settings paths.ManagerSettings) error {
 			return nil
 		}
 		s.appendLog(fmt.Sprintf("[MCSOA] Stale engine detected (running=%s, installed=%s) — restarting...", health.Version, installed))
-		s.requestBackendShutdown(s.port)
-		for i := 0; i < 16; i++ {
-			time.Sleep(250 * time.Millisecond)
-			if !s.probeHealth(s.port) {
-				break
-			}
-		}
+		s.shutDownBackend(s.port)
 	}
 
 	bunPath := paths.BunExePath()
@@ -234,17 +228,9 @@ func (s *Supervisor) Stop() {
 	s.mu.Unlock()
 
 	s.setState("stopping", "Saving Minecraft worlds & stopping...")
-	s.appendLog("[MCSOA] Gracefully stopping running Minecraft servers...")
-	s.stopRunningMinecraftServers(port)
-
-	// Ask the backend itself to exit cleanly over loopback (also stops adopted processes where cmd == nil)
-	s.requestBackendShutdown(port)
-	for i := 0; i < 8; i++ {
-		time.Sleep(250 * time.Millisecond)
-		if !s.probeHealth(port) {
-			break
-		}
-	}
+	s.appendLog("[MCSOA] Saving worlds and stopping Minecraft servers...")
+	// Also stops an adopted backend, where cmd == nil
+	s.shutDownBackend(port)
 
 	if cmd != nil && cmd.Process != nil {
 		_ = cmd.Process.Kill()
@@ -266,12 +252,13 @@ func (s *Supervisor) streamPipe(r io.Reader) {
 }
 
 type healthInfo struct {
-	Version string `json:"version"`
-	Stale   bool   `json:"stale"`
+	Version        string `json:"version"`
+	Stale          bool   `json:"stale"`
+	RunningServers int    `json:"runningServers"`
 }
 
 func (s *Supervisor) fetchHealthInfo(port int) (healthInfo, bool) {
-	client := &http.Client{Timeout: 800 * time.Millisecond}
+	client := &http.Client{Timeout: 2 * time.Second}
 	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/api/health", port))
 	if err != nil {
 		return healthInfo{}, false
@@ -308,58 +295,30 @@ func (s *Supervisor) probeHealth(port int) bool {
 	return resp.StatusCode == 200
 }
 
-func (s *Supervisor) stopRunningMinecraftServers(port int) {
-	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/api/servers", port))
-	if err != nil {
-		return
-	}
-	defer resp.Body.Close()
-
-	var payload struct {
-		Servers []struct {
-			ID     string `json:"id"`
-			Status string `json:"status"`
-		} `json:"servers"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
-		return
-	}
-
-	var running []string
-	for _, srv := range payload.Servers {
-		if srv.Status == "online" || srv.Status == "starting" {
-			running = append(running, srv.ID)
+// shutDownBackend asks the backend to save and stop all Minecraft servers and to exit, and waits
+// for it. The backend ends a server that hangs after about 45 s itself, so killing it earlier could
+// only lose a world. It works with the dashboard login enabled.
+func (s *Supervisor) shutDownBackend(port int) {
+	s.requestBackendShutdown(port)
+	start := time.Now()
+	idleSince := start
+	misses := 0
+	for time.Since(idleSince) < 4*time.Second && time.Since(start) < 60*time.Second {
+		time.Sleep(250 * time.Millisecond)
+		health, up := s.fetchHealthInfo(port)
+		if !up {
+			// A busy computer may miss one answer while it saves the world
+			if misses++; misses >= 3 {
+				return
+			}
+			continue
+		}
+		misses = 0
+		if health.RunningServers > 0 {
+			idleSince = time.Now()
 		}
 	}
-	if len(running) == 0 {
-		return
-	}
-
-	for _, id := range running {
-		req, _ := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/api/servers/%s/stop", port, id), nil)
-		if r, err := client.Do(req); err == nil {
-			r.Body.Close()
-		}
-	}
-
-	// Wait up to 15s for graceful world save
-	for i := 0; i < 15; i++ {
-		time.Sleep(1 * time.Second)
-		r, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/api/health", port))
-		if err != nil {
-			return
-		}
-		var h struct {
-			RunningServers int `json:"runningServers"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&h)
-		r.Body.Close()
-		if h.RunningServers == 0 {
-			s.appendLog("[MCSOA] All Minecraft servers saved cleanly.")
-			return
-		}
-	}
+	s.appendLog("[MCSOA] The engine did not exit in time.")
 }
 
 func DetectLanIP() string {

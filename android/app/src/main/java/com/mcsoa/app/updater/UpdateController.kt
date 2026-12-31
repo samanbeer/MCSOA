@@ -162,7 +162,7 @@ class UpdateController(
         isApplyingCore = true
         host.leaveDashboard()
         banner.visibility = View.GONE
-        showProgress(badge, title, "Preparing update...", 2)
+        showProgress(badge, title, "Saving worlds and stopping servers...", 2)
 
         scope.launch {
             try {
@@ -219,13 +219,14 @@ class UpdateController(
         if (!initiallyUp && host.daemonState == DaemonState.STOPPED) return
 
         host.stopDaemon()
-        var waitedMs = 0
-        while (waitedMs < 8_000) {
-            delay(150)
-            waitedMs += 150
+        // Longer than the service itself waits for worlds to be saved. Files are never replaced
+        // under a backend that is still running.
+        repeat(STOP_TIMEOUT_MS / 250) {
+            delay(250)
             if (host.daemonState == DaemonState.STOPPED) return
-            if (waitedMs >= 450 && !withContext(Dispatchers.IO) { BackendHealth.isUp(port) }) return
+            if (!withContext(Dispatchers.IO) { BackendHealth.isUp(port) }) return
         }
+        throw IllegalStateException("MCSOA did not stop in time. Stop your servers and try again.")
     }
 
     private fun finishUpdate() {
@@ -246,6 +247,10 @@ class UpdateController(
         percentText.text = "$clamped%"
         progressBar.isIndeterminate = false
         progressBar.progress = clamped
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 90_000
     }
 
     private fun toast(text: String, length: Int = Toast.LENGTH_LONG) {

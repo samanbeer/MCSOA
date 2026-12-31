@@ -34,6 +34,7 @@ struct RootContentView: View {
     @State private var isTrollStore = mcsoa_is_trollstore()
     @State private var maxRamMb = JetsamGuard.recommendedMaxRamMb()
     @State private var showSettingsSheet = false
+    @State private var showRestartNotice = false
 
     var body: some View {
         ZStack {
@@ -59,6 +60,11 @@ struct RootContentView: View {
                 updater: updater,
                 onApplyCoreUpdate: applyPendingCoreUpdate
             )
+        }
+        .alert("Update installed", isPresented: $showRestartNotice) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Close MCSOA completely and open it again to start using the new version.")
         }
         .task {
             await bootstrap()
@@ -194,7 +200,9 @@ struct RootContentView: View {
             }
             do {
                 try await updater.downloadAndInstallCore(manifest: manifest)
-                webViewReloadToken = UUID()
+                // The embedded Node.js runs until the app ends, so the new version needs a restart
+                showSettingsSheet = false
+                showRestartNotice = true
             } catch {
                 updater.lastError = error.localizedDescription
             }

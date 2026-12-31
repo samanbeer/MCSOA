@@ -292,6 +292,26 @@ function nodeHeader(req: import('node:http').IncomingMessage) {
   };
 }
 
+/**
+ * Android apps up to 0.1.23 and desktop apps up to 0.1.14 stop servers through the normal API
+ * before they end this process. With login enabled they would be refused, see no running server
+ * and kill everything before the worlds are saved. They get exactly what /api/internal already
+ * offers on this device: the server status and stopping.
+ */
+function answerInstalledApp(req: Request, pathname: string): Response | null {
+  if (!/^(?:Go-http-client|Dalvik)\//.test(req.headers.get('user-agent') ?? '')) return null;
+  if (resolveRole(true, null)) return null; // No login needed, the normal routes answer
+  if (req.method === 'GET' && pathname === '/api/servers') {
+    return Response.json({ servers: buildInternalStatusPayload().servers });
+  }
+  const stop = pathname.match(/^\/api\/servers\/([\w-]+)\/stop$/);
+  if (req.method === 'POST' && stop) {
+    void serverManager.stopServer(stop[1]);
+    return Response.json({ ok: true });
+  }
+  return null;
+}
+
 /** Checks shared by both runtimes. Returns a response when the request must not go further. */
 function guardRequest(req: Request, peerIp: string | null | undefined): Response | null {
   const header = (name: string) => req.headers.get(name);
@@ -315,6 +335,8 @@ function guardRequest(req: Request, peerIp: string | null | undefined): Response
       return Response.json({ ok: true });
     }
   }
+  const legacy = ctx.isLocal ? answerInstalledApp(req, pathname) : null;
+  if (legacy) return legacy;
   if (!isLanAccessAllowed() && !isLoopbackIp(peerIp)) {
     return new Response(
       'MCSOA Dashboard LAN access is disabled on this device. Enable "Allow LAN Dashboard Access" in MCSOA -> Access.',

@@ -173,6 +173,14 @@ Note: Every player joining through the public address gets their own local addre
 
 Note: Opening the panel from another device always requires signing in. Users and their roles are managed in the **Access** tab.
 
+## Anonymous usage statistics
+
+MCSOA sends a small message to the MCSOA relay every 15 minutes. It is **on by default** and contains only a random installation ID, the platform and processor type, the MCSOA version, and the number of servers, running servers and online players. It contains no names, addresses, chat or worlds, and the relay does not store IP addresses with it. Records are deleted after 30 days.
+
+Turn it off in the panel under **Access → Anonymous Usage Statistics**, or start MCSOA with `MCSOA_TELEMETRY=0`.
+
+---
+
 ## Development
 
 - Tests: `npm ci` in `relay` and `backend`, then `npm test` in `backend`. They run on every branch and before each release.

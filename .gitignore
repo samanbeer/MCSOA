@@ -2,6 +2,7 @@ node_modules/
 dist/
 backend/dist/
 frontend/dist/
+*.tsbuildinfo
 data/
 video/.hyperframes/
 android/.gradle/

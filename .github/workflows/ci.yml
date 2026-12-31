@@ -55,6 +55,25 @@ jobs:
         env:
           TEST_RUNTIME: bun
 
+  # The iOS app embeds Node 18
+  backend-on-ios-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "18.20.4"
+      - run: npm ci && npm run build
+        working-directory: backend
+      - name: Start the backend and wait for an answer
+        working-directory: backend
+        env:
+          MC_DATA_DIR: /tmp/mcsoa-data
+          MCSOA_TELEMETRY: "0"
+        run: |
+          node dist/index.js &
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:3000/api/servers
+
   frontend:
     runs-on: ubuntu-latest
     steps:

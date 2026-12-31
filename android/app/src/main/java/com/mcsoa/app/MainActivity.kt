@@ -2,7 +2,6 @@ package com.mcsoa.app
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.ActivityManager
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -14,13 +13,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.PowerManager
-import android.os.StatFs
 import android.provider.Settings
-import android.system.Os
-import android.system.OsConstants
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.JavascriptInterface
+import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -44,12 +40,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.mcsoa.app.bootstrap.RootfsInstaller
+import com.mcsoa.app.daemon.BackendHealth
 import com.mcsoa.app.daemon.DaemonContract
 import com.mcsoa.app.daemon.DaemonState
 import com.mcsoa.app.daemon.McsoaDaemonService
 import com.mcsoa.app.ui.MinecraftSplashView
-import com.mcsoa.app.updater.UpdateCheckResult
-import com.mcsoa.app.updater.UpdateManager
+import com.mcsoa.app.ui.startAnimatedDeviceCheck
+import com.mcsoa.app.updater.UpdateController
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,8 +56,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.io.File
 
 /**
  * Main UI Process (`com.mcsoa.app`).
@@ -87,15 +82,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnRetryStart: Button
     private lateinit var btnViewLogs: Button
     private lateinit var btnNativeSettings: ImageButton
-    private lateinit var updateBanner: LinearLayout
-    private lateinit var updateBannerText: TextView
-    private lateinit var updateBannerAction: TextView
-    private lateinit var updateOverlay: LinearLayout
-    private lateinit var tvUpdateBadge: TextView
-    private lateinit var tvUpdateTitle: TextView
-    private lateinit var tvUpdateStatus: TextView
-    private lateinit var tvUpdatePercent: TextView
-    private lateinit var updateProgressBar: ProgressBar
     private lateinit var mcSplashView: MinecraftSplashView
     private lateinit var firstRunInstallOverlay: LinearLayout
     private lateinit var tvFirstRunStep: TextView
@@ -106,10 +92,59 @@ class MainActivity : AppCompatActivity() {
     private var lastLoadedUrl: String? = null
     private var healthWatchJob: Job? = null
     private var currentDaemonState: DaemonState = DaemonState.STOPPED
-    private var isApplyingCoreUpdate: Boolean = false
     private var currentLanUrl: String = ""
-    private var pendingUpdate: UpdateCheckResult? = null
-    private var lastUpdateCheckMs: Long = 0L
+
+    private lateinit var updates: UpdateController
+    private val storageScanner by lazy { StorageScanner(this) }
+
+    private val updateHost = object : UpdateController.Host {
+        override val daemonState: DaemonState get() = currentDaemonState
+
+        override fun leaveDashboard() {
+            healthWatchJob?.cancel()
+            mcSplashView.hideImmediately()
+            destroyWebViewToFreeRam()
+        }
+
+        override fun startDaemon() = startDaemonService()
+        override fun stopDaemon() = stopDaemonService()
+
+        override fun startUpdated(port: Int) {
+            mcSplashView.startLoadingLoop("Starting updated MCSOA...")
+            startDaemonService()
+            startHealthWatcher(port, lastLoadedUrl ?: "http://127.0.0.1:$port/server")
+        }
+
+        override fun refreshDaemonStatus() = queryDaemonStatus()
+    }
+
+    private val bridgeActions = object : McsoaAndroidBridge.Actions {
+        override fun askForNotifications() = requestNotificationPermissionIfNeeded()
+        override fun askForBatteryExemption() = ensureBatteryOptimizationExempt(forcePrompt = true)
+        override fun verifyRoot() = verifyRootBeforeAction(
+            onGranted = {
+                Toast.makeText(this@MainActivity, "Root access verified.", Toast.LENGTH_SHORT).show()
+            },
+            onFallbackToProot = {}
+        )
+
+        override fun switchExecutionMode() = toggleExecutionMode()
+        override fun checkForUpdates() = updates.check(force = true)
+        override fun showLogs() = showLogsDialog()
+        override fun restart() = restartDaemonService()
+        override fun stop() {
+            stopDaemonService()
+            finish()
+        }
+
+        override fun runScript(script: String) {
+            webView?.evaluateJavascript(script, null)
+        }
+
+        override fun clearWebCache() {
+            runCatching { webView?.clearCache(true) }
+        }
+    }
 
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
     private val filePickerLauncher =
@@ -138,6 +173,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         bindViews()
+        updates = UpdateController(this, scope, updateHost)
         setupBackNavigation()
         requestNotificationPermissionIfNeeded()
 
@@ -160,9 +196,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         val config = AppConfig.load(this)
-        if (config.bootstrapped && !isApplyingCoreUpdate) {
+        if (config.bootstrapped && !updates.isApplyingCore) {
             openMainMenuOrStart(config)
-            checkForUpdatesIfNeeded()
+            updates.check()
         }
     }
 
@@ -201,15 +237,6 @@ class MainActivity : AppCompatActivity() {
         btnRetryStart = findViewById(R.id.btnRetryStart)
         btnViewLogs = findViewById(R.id.btnViewLogs)
         btnNativeSettings = findViewById(R.id.btnNativeSettings)
-        updateBanner = findViewById(R.id.updateBanner)
-        updateBannerText = findViewById(R.id.updateBannerText)
-        updateBannerAction = findViewById(R.id.updateBannerAction)
-        updateOverlay = findViewById(R.id.updateOverlay)
-        tvUpdateBadge = findViewById(R.id.tvUpdateBadge)
-        tvUpdateTitle = findViewById(R.id.tvUpdateTitle)
-        tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
-        tvUpdatePercent = findViewById(R.id.tvUpdatePercent)
-        updateProgressBar = findViewById(R.id.updateProgressBar)
         mcSplashView = findViewById(R.id.mcSplashView)
         firstRunInstallOverlay = findViewById(R.id.firstRunInstallOverlay)
         tvFirstRunStep = findViewById(R.id.tvFirstRunStep)
@@ -225,12 +252,6 @@ class MainActivity : AppCompatActivity() {
         }
         btnViewLogs.setOnClickListener { showLogsDialog() }
         btnNativeSettings.setOnClickListener { showNativeSettingsDialog() }
-
-        val openUpdateDialog = View.OnClickListener {
-            pendingUpdate?.let { showUpdateDialog(it) }
-        }
-        updateBanner.setOnClickListener(openUpdateDialog)
-        updateBannerAction.setOnClickListener(openUpdateDialog)
 
         rgMode.setOnCheckedChangeListener { _, checkedId ->
             tvPpkHint.visibility =
@@ -308,81 +329,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startAnimatedDeviceCheck() {
-        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memInfo = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(memInfo)
-        val totalRamGb = memInfo.totalMem.toDouble() / (1024.0 * 1024.0 * 1024.0)
-        val cpuCores = Runtime.getRuntime().availableProcessors()
-        val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64"
-        val statFs = StatFs(filesDir.absolutePath)
-        val freeGb = statFs.availableBytes.toDouble() / (1024.0 * 1024.0 * 1024.0)
-        val deviceName = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
-
-        val tvHeader = findViewById<TextView>(R.id.tvDeviceCheckHeader)
-        val tvModel = findViewById<TextView>(R.id.tvDeviceModel)
-        val rowRam = findViewById<View>(R.id.rowCheckRam)
-        val rowCpu = findViewById<View>(R.id.rowCheckCpu)
-        val rowStorage = findViewById<View>(R.id.rowCheckStorage)
-        val rowAndroid = findViewById<View>(R.id.rowCheckAndroid)
-        val cardVerdict = findViewById<View>(R.id.cardDeviceVerdict)
-
-        tvHeader.text = "Analyzing your phone..."
-        tvModel.text = deviceName
-
-        findViewById<TextView>(R.id.tvCheckRamVal).text = String.format("%.1f GB RAM", totalRamGb)
-        val ramBadge = findViewById<TextView>(R.id.tvCheckRamBadge)
-        if (totalRamGb >= 5.5) {
-            ramBadge.text = "Great"
-            ramBadge.setTextColor(0xFF4ADE80.toInt())
-        } else if (totalRamGb >= 3.5) {
-            ramBadge.text = "Good"
-            ramBadge.setTextColor(0xFF4ADE80.toInt())
-        } else {
-            ramBadge.text = "Low RAM"
-            ramBadge.setTextColor(0xFFFBBF24.toInt())
-        }
-
-        findViewById<TextView>(R.id.tvCheckCpuVal).text = "$cpuCores CPU cores ($abi)"
-        findViewById<TextView>(R.id.tvCheckCpuBadge).text = if (cpuCores >= 6) "Fast" else "OK"
-
-        findViewById<TextView>(R.id.tvCheckStorageVal).text = String.format("%.1f GB free", freeGb)
-        val stBadge = findViewById<TextView>(R.id.tvCheckStorageBadge)
-        if (freeGb >= 2.0) {
-            stBadge.text = "Plenty"
-            stBadge.setTextColor(0xFF4ADE80.toInt())
-        } else {
-            stBadge.text = "Low space"
-            stBadge.setTextColor(0xFFF87171.toInt())
-        }
-
-        findViewById<TextView>(R.id.tvCheckAndroidVal).text = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
-
-        val playersTier = when {
-            totalRamGb >= 7.5 && cpuCores >= 8 -> "Ideal for 10–20 players"
-            totalRamGb >= 5.5 -> "Ideal for 5–10 players"
-            totalRamGb >= 3.5 -> "Ideal for 2–5 players"
-            else -> "Best for 1–3 players"
-        }
-        findViewById<TextView>(R.id.tvVerdictTitle).text = "✓ Your phone is ready! ($playersTier)"
-        findViewById<TextView>(R.id.tvVerdictDetail).text =
-            "Pro Tip: Choose Paper when creating your server — it's faster than Vanilla and gives the smoothest 20 TPS experience on this phone."
-
-        val rows = listOf(rowRam, rowCpu, rowStorage, rowAndroid, cardVerdict)
-        rows.forEach { v ->
-            v.alpha = 0f
-            v.translationY = 24f
-        }
-
-        scope.launch {
-            for (v in rows) {
-                delay(420)
-                v.animate().alpha(1f).translationY(0f).setDuration(320).start()
-            }
-            tvHeader.text = "Phone Check Complete ✓"
-        }
-    }
-
     private fun humanizeInstallMessage(raw: String): String {
         return when {
             raw.contains("rootfs", ignoreCase = true) -> "Setting up server engine (1/3)..."
@@ -401,7 +347,7 @@ class MainActivity : AppCompatActivity() {
         firstRunProgressBar.progress = 0
         tvFirstRunPercent.text = "0%"
         tvFirstRunStep.text = "Preparing MCSOA setup..."
-        startAnimatedDeviceCheck()
+        startAnimatedDeviceCheck(this, scope)
 
         scope.launch {
             try {
@@ -491,38 +437,15 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun probeFreshHealth(port: Int): Boolean {
-        return runCatching {
-            val conn = java.net.URL("http://127.0.0.1:$port/api/health")
-                .openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = 500
-            conn.readTimeout = 500
-            if (conn.responseCode != 200) return false
-            val body = conn.inputStream.bufferedReader().readText()
-            val json = JSONObject(body)
-            !json.optBoolean("stale", false)
-        }.getOrDefault(false)
-    }
-
-    private fun probeAnyHealth(port: Int): Boolean {
-        return runCatching {
-            val conn = java.net.URL("http://127.0.0.1:$port/api/health")
-                .openConnection() as java.net.HttpURLConnection
-            conn.connectTimeout = 400
-            conn.readTimeout = 400
-            conn.responseCode == 200
-        }.getOrDefault(false)
-    }
-
     private fun startHealthWatcher(port: Int, targetUrl: String) {
         healthWatchJob?.cancel()
         healthWatchJob = scope.launch {
             repeat(120) {
                 delay(400)
-                if (isApplyingCoreUpdate || currentDaemonState == DaemonState.ERROR || currentDaemonState == DaemonState.STOPPED) {
+                if (updates.isApplyingCore || currentDaemonState == DaemonState.ERROR || currentDaemonState == DaemonState.STOPPED) {
                     return@launch
                 }
-                val healthy = withContext(Dispatchers.IO) { probeFreshHealth(port) }
+                val healthy = withContext(Dispatchers.IO) { BackendHealth.isFresh(port) }
                 if (healthy) {
                     currentDaemonState = DaemonState.RUNNING
                     overlayContainer.visibility = View.GONE
@@ -541,7 +464,7 @@ class MainActivity : AppCompatActivity() {
         mcSplashView.startLoadingLoop("Starting MCSOA...")
 
         scope.launch {
-            val alreadyUp = withContext(Dispatchers.IO) { probeFreshHealth(config.port) }
+            val alreadyUp = withContext(Dispatchers.IO) { BackendHealth.isFresh(config.port) }
             if (alreadyUp) {
                 // Backend is already up & current: attach WebView behind splash and adopt service silently
                 overlayContainer.visibility = View.GONE
@@ -561,7 +484,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun onDaemonStateChanged(state: DaemonState, message: String, localUrl: String) {
         currentDaemonState = state
-        if (isApplyingCoreUpdate && (state == DaemonState.STOPPING || state == DaemonState.STOPPED)) {
+        if (updates.isApplyingCore && (state == DaemonState.STOPPING || state == DaemonState.STOPPED)) {
             return
         }
         when (state) {
@@ -651,7 +574,10 @@ class MainActivity : AppCompatActivity() {
             }
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            addJavascriptInterface(McsoaAndroidBridge(), "McsoaAndroid")
+            addJavascriptInterface(
+                McsoaAndroidBridge(this@MainActivity, scope, storageScanner, bridgeActions),
+                "McsoaAndroid"
+            )
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return false
@@ -694,6 +620,8 @@ class MainActivity : AppCompatActivity() {
                 try {
                     val req = DownloadManager.Request(Uri.parse(dlUrl)).apply {
                         setMimeType(mimeType)
+                        // The download runs outside the WebView and needs its login
+                        CookieManager.getInstance().getCookie(dlUrl)?.let { addRequestHeader("Cookie", it) }
                         setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                         setDestinationInExternalPublicDir(
                             Environment.DIRECTORY_DOWNLOADS,
@@ -726,284 +654,6 @@ class MainActivity : AppCompatActivity() {
             wv.removeAllViews()
             wv.destroy()
         } catch (_: Exception) {
-        }
-    }
-
-    private fun checkForUpdatesIfNeeded(force: Boolean = false) {
-        val now = System.currentTimeMillis()
-        if (!force && now - lastUpdateCheckMs < 60_000L) return
-        lastUpdateCheckMs = now
-
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { UpdateManager.checkForUpdates(this@MainActivity) }.getOrNull()
-            } ?: return@launch
-
-            if (!result.coreUpdateAvailable && !result.apkUpdateAvailable) {
-                updateBanner.visibility = View.GONE
-                if (force) {
-                    Toast.makeText(this@MainActivity, "MCSOA is up to date!", Toast.LENGTH_SHORT).show()
-                }
-                return@launch
-            }
-
-            // Respect user's "Skip this version" choice on automatic checks (newer versions still notify & jump directly)
-            val cfg = AppConfig.load(this@MainActivity)
-            val effectiveApk = result.apkUpdateAvailable &&
-                (force || result.manifest.apkVersionCode > cfg.skippedApkVersionCode)
-            val effectiveCore = result.coreUpdateAvailable &&
-                (force || result.manifest.coreVersion != cfg.skippedCoreVersion)
-
-            if (!effectiveApk && !effectiveCore) {
-                updateBanner.visibility = View.GONE
-                return@launch
-            }
-
-            val filteredResult = result.copy(
-                apkUpdateAvailable = effectiveApk,
-                coreUpdateAvailable = effectiveCore
-            )
-            pendingUpdate = filteredResult
-            val isCombined = filteredResult.apkUpdateAvailable && filteredResult.coreUpdateAvailable
-            val label = when {
-                isCombined -> "MCSOA Update v${filteredResult.manifest.apkVersionName} (App + Core) available"
-                filteredResult.apkUpdateAvailable -> "New MCSOA App v${filteredResult.manifest.apkVersionName} available"
-                else -> "MCSOA Core ${filteredResult.manifest.coreVersion} available"
-            }
-
-            if (filteredResult.runningServers > 0) {
-                // NEVER kick players mid-game: show non-intrusive banner with What's New
-                updateBannerText.text = "$label (server online — tap for What's New)"
-                updateBanner.visibility = View.VISIBLE
-            } else {
-                updateBanner.visibility = View.VISIBLE
-                updateBannerText.text = label
-                showUpdateDialog(filteredResult)
-            }
-        }
-    }
-
-    private fun showUpdateDialog(result: UpdateCheckResult) {
-        val m = result.manifest
-        val isApk = result.apkUpdateAvailable
-        val isCore = result.coreUpdateAvailable
-        val isCombined = isApk && isCore
-
-        val title = when {
-            isCombined -> "MCSOA Update v${m.apkVersionName}"
-            isApk -> "App Update v${m.apkVersionName}"
-            else -> "MCSOA Update (${m.coreVersion})"
-        }
-        val notes = when {
-            isCombined -> "App v${m.apkVersionName}:\n${m.apkChangelog}\n\nCore (${m.coreVersion}):\n${m.coreChangelog}"
-            isApk -> m.apkChangelog
-            else -> m.coreChangelog
-        }
-        val serverWarn = if (result.runningServers > 0) {
-            "\n\n⚠ ${result.runningServers} Minecraft server(s) are currently running. Updating will safely save and restart them."
-        } else {
-            "\n\nYour worlds, plugins, and server data are preserved."
-        }
-
-        val actionLabel = "Update"
-
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage("What's New:\n$notes$serverWarn")
-            .setPositiveButton(actionLabel) { _, _ ->
-                when {
-                    isCombined -> performCombinedUpdate(result)
-                    isApk -> performApkUpdate(result)
-                    else -> performCoreOtaUpdate(result)
-                }
-            }
-            .setNeutralButton("Skip version") { _, _ ->
-                val cfg = AppConfig.load(this)
-                val updated = cfg.copy(
-                    skippedApkVersionCode = if (isApk) m.apkVersionCode else cfg.skippedApkVersionCode,
-                    skippedCoreVersion = if (isCore) m.coreVersion else cfg.skippedCoreVersion
-                )
-                AppConfig.save(this, updated)
-                updateBanner.visibility = View.GONE
-                pendingUpdate = null
-            }
-            .setNegativeButton("Later", null)
-            .show()
-    }
-
-    private fun showUpdateOverlay(
-        badge: String,
-        title: String,
-        status: String,
-        percent: Int = 0
-    ) {
-        updateOverlay.visibility = View.VISIBLE
-        tvUpdateBadge.text = badge
-        tvUpdateTitle.text = title
-        tvUpdateStatus.text = status
-        val clamped = percent.coerceIn(0, 100)
-        tvUpdatePercent.text = "$clamped%"
-        updateProgressBar.isIndeterminate = false
-        updateProgressBar.progress = clamped
-    }
-
-    private fun hideUpdateOverlay() {
-        updateOverlay.visibility = View.GONE
-    }
-
-    private suspend fun waitUntilStoppedFast(port: Int) {
-        // Fast path: if backend is already down and daemon is stopped, return immediately
-        val initiallyUp = withContext(Dispatchers.IO) { probeAnyHealth(port) }
-        if (!initiallyUp && currentDaemonState == DaemonState.STOPPED) return
-
-        stopDaemonService()
-        var waitedMs = 0
-        while (waitedMs < 8_000) {
-            delay(150)
-            waitedMs += 150
-            if (currentDaemonState == DaemonState.STOPPED) return
-            if (waitedMs >= 450) {
-                val stillUp = withContext(Dispatchers.IO) { probeAnyHealth(port) }
-                if (!stillUp) return
-            }
-        }
-    }
-
-    private fun performCombinedUpdate(result: UpdateCheckResult) {
-        isApplyingCoreUpdate = true
-        healthWatchJob?.cancel()
-        mcSplashView.hideImmediately()
-        updateBanner.visibility = View.GONE
-        destroyWebViewToFreeRam()
-        showUpdateOverlay(
-            badge = "STEP 1 OF 2 • CORE",
-            title = "Updating to v${result.manifest.apkVersionName}",
-            status = "Preparing update...",
-            percent = 2
-        )
-
-        scope.launch {
-            try {
-                val cfg = AppConfig.load(this@MainActivity)
-                waitUntilStoppedFast(cfg.port)
-
-                // Step 1/2: Apply Core OTA bundle to disk first so the newly installed APK boots directly on the latest Core
-                withContext(Dispatchers.IO) {
-                    UpdateManager.applyCoreUpdate(this@MainActivity, result.manifest) { pct, msg ->
-                        runOnUiThread {
-                            showUpdateOverlay(
-                                badge = "STEP 1 OF 2 • CORE",
-                                title = "Updating to v${result.manifest.apkVersionName}",
-                                status = msg,
-                                percent = (pct * 0.45).toInt().coerceIn(0, 45)
-                            )
-                        }
-                    }
-                }
-
-                // Step 2/2: Download & install native APK
-                val installedSilently = withContext(Dispatchers.IO) {
-                    UpdateManager.downloadAndInstallApk(this@MainActivity, result.manifest) { pct, msg ->
-                        runOnUiThread {
-                            showUpdateOverlay(
-                                badge = "STEP 2 OF 2 • APP",
-                                title = "Updating to v${result.manifest.apkVersionName}",
-                                status = msg,
-                                percent = (45 + (pct * 0.55).toInt()).coerceIn(45, 100)
-                            )
-                        }
-                    }
-                }
-
-                pendingUpdate = null
-                isApplyingCoreUpdate = false
-                hideUpdateOverlay()
-                if (installedSilently) {
-                    mcSplashView.startLoadingLoop("Starting updated MCSOA...")
-                    startDaemonService()
-                    startHealthWatcher(cfg.port, lastLoadedUrl ?: "http://127.0.0.1:${cfg.port}/server")
-                }
-            } catch (e: Exception) {
-                isApplyingCoreUpdate = false
-                hideUpdateOverlay()
-                Toast.makeText(this@MainActivity, "Combined update failed: ${e.message}", Toast.LENGTH_LONG).show()
-                startDaemonService()
-            }
-        }
-    }
-
-    private fun performCoreOtaUpdate(result: UpdateCheckResult) {
-        isApplyingCoreUpdate = true
-        healthWatchJob?.cancel()
-        mcSplashView.hideImmediately()
-        updateBanner.visibility = View.GONE
-        destroyWebViewToFreeRam()
-        showUpdateOverlay(
-            badge = "MCSOA CORE UPDATE",
-            title = "Updating MCSOA",
-            status = "Preparing update...",
-            percent = 5
-        )
-
-        scope.launch {
-            try {
-                val cfg = AppConfig.load(this@MainActivity)
-                waitUntilStoppedFast(cfg.port)
-                withContext(Dispatchers.IO) {
-                    UpdateManager.applyCoreUpdate(this@MainActivity, result.manifest) { pct, msg ->
-                        runOnUiThread {
-                            showUpdateOverlay(
-                                badge = "MCSOA CORE UPDATE",
-                                title = "Updating MCSOA",
-                                status = msg,
-                                percent = pct
-                            )
-                        }
-                    }
-                }
-                pendingUpdate = null
-                isApplyingCoreUpdate = false
-                hideUpdateOverlay()
-                mcSplashView.startLoadingLoop("Starting updated MCSOA...")
-                startDaemonService()
-                startHealthWatcher(cfg.port, lastLoadedUrl ?: "http://127.0.0.1:${cfg.port}/server")
-            } catch (e: Exception) {
-                isApplyingCoreUpdate = false
-                hideUpdateOverlay()
-                Toast.makeText(this@MainActivity, "Update failed: ${e.message}", Toast.LENGTH_LONG).show()
-                startDaemonService()
-            }
-        }
-    }
-
-    private fun performApkUpdate(result: UpdateCheckResult) {
-        updateBanner.visibility = View.GONE
-        showUpdateOverlay(
-            badge = "MCSOA APP UPDATE",
-            title = "Updating to v${result.manifest.apkVersionName}",
-            status = "Downloading MCSOA APK...",
-            percent = 5
-        )
-        scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    UpdateManager.downloadAndInstallApk(this@MainActivity, result.manifest) { pct, msg ->
-                        runOnUiThread {
-                            showUpdateOverlay(
-                                badge = "MCSOA APP UPDATE",
-                                title = "Updating to v${result.manifest.apkVersionName}",
-                                status = msg,
-                                percent = pct
-                            )
-                        }
-                    }
-                }
-                hideUpdateOverlay()
-            } catch (e: Exception) {
-                hideUpdateOverlay()
-                Toast.makeText(this@MainActivity, "APK update failed: ${e.message}", Toast.LENGTH_LONG).show()
-                queryDaemonStatus()
-            }
         }
     }
 
@@ -1048,7 +698,7 @@ class MainActivity : AppCompatActivity() {
         }
         view.findViewById<View>(R.id.btnSettingsCheckUpdate).setOnClickListener {
             dialog.dismiss()
-            checkForUpdatesIfNeeded(force = true)
+            updates.check(force = true)
         }
         view.findViewById<View>(R.id.btnSettingsLogs).setOnClickListener {
             dialog.dismiss()
@@ -1206,270 +856,6 @@ class MainActivity : AppCompatActivity() {
             ) {
                 notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
-        }
-    }
-
-    @Volatile
-    private var cachedStorageJson: String? = null
-    @Volatile
-    private var cachedStorageAtMs: Long = 0L
-    @Volatile
-    private var storageScanRunning: Boolean = false
-
-    private fun dirSizeFast(root: File, excludePaths: Set<String> = emptySet()): Long {
-        if (!root.exists()) return 0L
-        var total = 0L
-        val stack = ArrayDeque<File>()
-        stack.add(root)
-        val skipDirs = setOf("proc", "sys", "dev")
-        val rootfsAbs = AppConfig.rootfsDir(this).absolutePath
-        while (stack.isNotEmpty()) {
-            val cur = stack.removeLast()
-            val abs = cur.absolutePath
-            if (abs in excludePaths) continue
-            if (cur.parent == rootfsAbs && cur.name in skipDirs) continue
-            val st = try {
-                Os.lstat(abs)
-            } catch (_: Exception) {
-                continue
-            }
-            if (OsConstants.S_ISLNK(st.st_mode)) continue
-            if (OsConstants.S_ISREG(st.st_mode)) {
-                total += st.st_size
-            } else if (OsConstants.S_ISDIR(st.st_mode)) {
-                cur.listFiles()?.forEach { child -> stack.add(child) }
-            }
-        }
-        return total
-    }
-
-    private fun computeAndroidStorageJson(): String {
-        val statFs = StatFs(filesDir.absolutePath)
-        val systemTotalBytes = statFs.totalBytes
-        val systemFreeBytes = statFs.availableBytes
-
-        val rootfsDir = AppConfig.rootfsDir(this)
-        val mcsoaDataDir = File(AppConfig.mcsoaAppDir(this), "data")
-        // Single-pass: rootfs outside data/ + data/ + cacheDir (no double scanning!)
-        val rootfsBytes = dirSizeFast(rootfsDir, excludePaths = setOf(mcsoaDataDir.absolutePath))
-        val dataBytes = dirSizeFast(mcsoaDataDir)
-        val cacheBytes = dirSizeFast(cacheDir)
-        val mcsoaTotalBytes = rootfsBytes + dataBytes + cacheBytes
-
-        return JSONObject().apply {
-            put("systemTotalBytes", systemTotalBytes)
-            put("systemFreeBytes", systemFreeBytes)
-            put("mcsoaTotalBytes", mcsoaTotalBytes)
-            put("rootfsBytes", rootfsBytes)
-            put("cacheBytes", cacheBytes)
-            put("scanning", false)
-        }.toString()
-    }
-
-    inner class McsoaAndroidBridge {
-
-        @JavascriptInterface
-        fun isAndroidApp(): Boolean = true
-
-        @JavascriptInterface
-        fun getAppInfoJson(): String {
-            val cfg = AppConfig.load(this@MainActivity)
-            val coreVer = AppConfig.readInstalledCoreVersion(this@MainActivity)
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            val batteryAllowed = pm.isIgnoringBatteryOptimizations(packageName)
-            val notifAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ContextCompat.checkSelfPermission(
-                    this@MainActivity,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
-            } else {
-                true
-            }
-            val installUnknownAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                packageManager.canRequestPackageInstalls()
-            } else {
-                true
-            }
-            val rootGranted = if (cfg.mode == ExecutionMode.ROOT_CHROOT) {
-                runCatching { Shell.getShell().isRoot }.getOrDefault(false)
-            } else {
-                false
-            }
-
-            // Instant (< 1ms) StatFs + cached breakdown; heavy directory walk runs asynchronously on IO thread
-            val statFs = StatFs(filesDir.absolutePath)
-            val cached = cachedStorageJson?.let { runCatching { JSONObject(it) }.getOrNull() }
-            val storage = JSONObject().apply {
-                put("systemTotalBytes", statFs.totalBytes)
-                put("systemFreeBytes", statFs.availableBytes)
-                put("mcsoaTotalBytes", cached?.optLong("mcsoaTotalBytes", -1L) ?: -1L)
-                put("rootfsBytes", cached?.optLong("rootfsBytes", -1L) ?: -1L)
-                put("cacheBytes", cached?.optLong("cacheBytes", -1L) ?: -1L)
-                put("scanning", cached == null)
-            }
-
-            val perms = JSONObject().apply {
-                put("notifications", notifAllowed)
-                put("batteryOptimization", batteryAllowed)
-                put("installUnknownApps", installUnknownAllowed)
-                put("rootAccess", rootGranted)
-            }
-            return JSONObject().apply {
-                put("appVersion", BuildConfig.VERSION_NAME)
-                put("appVersionCode", BuildConfig.VERSION_CODE)
-                put("coreVersion", coreVer)
-                put("mode", cfg.mode.id)
-                put("modeLabel", cfg.mode.label)
-                put("isRootMode", cfg.mode == ExecutionMode.ROOT_CHROOT)
-                put("permissions", perms)
-                put("storage", storage)
-            }.toString()
-        }
-
-        @JavascriptInterface
-        fun getBetaUpdates(): Boolean = AppConfig.load(this@MainActivity).betaUpdates
-
-        @JavascriptInterface
-        fun setBetaUpdates(enabled: Boolean) {
-            val cfg = AppConfig.load(this@MainActivity)
-            AppConfig.save(this@MainActivity, cfg.copy(betaUpdates = enabled))
-        }
-
-        @JavascriptInterface
-        fun requestStorageScan(force: Boolean) {
-            val now = System.currentTimeMillis()
-            val cached = cachedStorageJson
-            if (!force && cached != null && now - cachedStorageAtMs < 60_000L) {
-                runOnUiThread {
-                    webView?.evaluateJavascript(
-                        "window.__mcsoaOnStorageReady && window.__mcsoaOnStorageReady($cached)",
-                        null
-                    )
-                }
-                return
-            }
-            if (storageScanRunning) return
-            storageScanRunning = true
-            scope.launch(Dispatchers.IO) {
-                try {
-                    val json = computeAndroidStorageJson()
-                    cachedStorageJson = json
-                    cachedStorageAtMs = System.currentTimeMillis()
-                    runOnUiThread {
-                        webView?.evaluateJavascript(
-                            "window.__mcsoaOnStorageReady && window.__mcsoaOnStorageReady($json)",
-                            null
-                        )
-                    }
-                } finally {
-                    storageScanRunning = false
-                }
-            }
-        }
-
-        @JavascriptInterface
-        fun requestPermission(type: String) {
-            runOnUiThread {
-                when (type) {
-                    "notifications" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            if (ContextCompat.checkSelfPermission(
-                                    this@MainActivity,
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                ) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                Toast.makeText(this@MainActivity, "Notifications are already enabled.", Toast.LENGTH_SHORT).show()
-                            }
-                        } else {
-                            runCatching {
-                                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                                })
-                            }
-                        }
-                    }
-                    "battery" -> ensureBatteryOptimizationExempt(forcePrompt = true)
-                    "install_unknown" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            runCatching {
-                                startActivity(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        Uri.parse("package:$packageName")
-                                    )
-                                )
-                            }
-                        }
-                    }
-                    "root" -> {
-                        verifyRootBeforeAction(
-                            onGranted = {
-                                Toast.makeText(this@MainActivity, "Root access verified.", Toast.LENGTH_SHORT).show()
-                            },
-                            onFallbackToProot = {}
-                        )
-                    }
-                }
-            }
-        }
-
-        @JavascriptInterface
-        fun switchExecutionMode() {
-            runOnUiThread { toggleExecutionMode() }
-        }
-
-        @JavascriptInterface
-        fun checkForUpdates() {
-            runOnUiThread { checkForUpdatesIfNeeded(force = true) }
-        }
-
-        @JavascriptInterface
-        fun showAppLogs() {
-            runOnUiThread { showLogsDialog() }
-        }
-
-        @JavascriptInterface
-        fun restartMcsoa() {
-            runOnUiThread { restartDaemonService() }
-        }
-
-        @JavascriptInterface
-        fun stopMcsoa() {
-            runOnUiThread {
-                stopDaemonService()
-                finish()
-            }
-        }
-
-        @JavascriptInterface
-        fun clearAndroidCache(): String {
-            val before = dirSizeFast(cacheDir)
-            // Clean downloaded update archives and cache files; preserve active proot_tmp if in use
-            File(cacheDir, "updates").deleteRecursively()
-            cacheDir.listFiles()?.forEach { f ->
-                if (f.name == "proot_tmp") {
-                    // Only remove files older than 5 minutes inside proot_tmp
-                    val cutoff = System.currentTimeMillis() - 5 * 60_000L
-                    f.listFiles()?.forEach { tmp ->
-                        if (tmp.lastModified() < cutoff) tmp.deleteRecursively()
-                    }
-                } else {
-                    f.deleteRecursively()
-                }
-            }
-            runOnUiThread {
-                runCatching { webView?.clearCache(true) }
-            }
-            val after = dirSizeFast(cacheDir)
-            val freed = (before - after).coerceAtLeast(0L)
-            cachedStorageJson = null
-            cachedStorageAtMs = 0L
-            return JSONObject().apply {
-                put("ok", true)
-                put("freedBytes", freed)
-            }.toString()
         }
     }
 }

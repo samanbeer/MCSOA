@@ -85,6 +85,59 @@ test('stopped server', async (t) => {
   });
 });
 
+test('links do not lead out of the server folder', async (t) => {
+  const outside = path.join(b.dataDir, 'secret');
+  fs.mkdirSync(outside, { recursive: true });
+  fs.writeFileSync(path.join(outside, 'auth.json'), 'top secret');
+  // A junction needs no special rights on Windows and is a plain directory link elsewhere
+  fs.symlinkSync(outside, b.serverPath('alpha', 'link'), 'junction');
+
+  await t.test('files behind a link cannot be read, written or listed', async () => {
+    const files = '/api/servers/alpha/files';
+    assert.equal((await b.call('GET', `${files}/content?path=link/auth.json`)).status, 400);
+    assert.equal((await b.call('GET', `${files}/download?path=link/auth.json`)).status, 400);
+    assert.equal((await b.call('GET', `${files}?path=link`)).status, 400);
+    for (const name of ['auth.json', 'new.txt']) {
+      const body = { path: `link/${name}`, content: 'x' };
+      assert.equal((await b.call('PUT', `${files}/content`, body)).status, 400);
+    }
+    assert.equal((await b.call('DELETE', `${files}?path=link/auth.json`)).status, 400);
+    assert.deepEqual(fs.readdirSync(outside), ['auth.json']);
+    assert.equal(fs.readFileSync(path.join(outside, 'auth.json'), 'utf-8'), 'top secret');
+  });
+
+  await t.test('the link itself can be removed, its target stays', async () => {
+    assert.equal((await b.call('DELETE', '/api/servers/alpha/files?path=link')).status, 200);
+    assert.equal(fs.existsSync(b.serverPath('alpha', 'link')), false);
+    assert.ok(fs.existsSync(path.join(outside, 'auth.json')));
+    for (const bad of ['world/../..', '..', 'world/..', '../beta']) {
+      const res = await b.call('DELETE', `/api/servers/alpha/files?path=${encodeURIComponent(bad)}`);
+      assert.equal(res.status, 400, bad);
+    }
+    assert.ok(fs.existsSync(b.serverPath('beta', 'world', 'level.dat')));
+  });
+
+  await t.test('an uploaded world with a link is refused', async () => {
+    // level.dat and the symbolic link "a" -> ../../../auth.json
+    const archive = Buffer.from(
+      'H4sIANXgNmsC/+3TQQ5AMBCF4TmKE1TRcp4mJCJCQonjKzbSjRUb/5dJ3mQ2bzV9sza9qp2X9+ig' +
+      'NObMIM4gu+3HvbKFlUTLB5bZuylUyj9tgj9zH3Q8/3+0Z9pWhSS5Uuk1bvGt6uZx4P8BAAAAAAAA' +
+      'AAAAAACAmx3/HCB+ACgAAA==',
+      'base64'
+    );
+    const res = await fetch(`http://127.0.0.1:${b.port}/api/servers/alpha/worlds/upload`, {
+      method: 'POST',
+      headers: { 'X-File-Name': 'w.tar.gz' },
+      body: archive,
+    });
+    assert.ok(res.status >= 400, String(res.status));
+    assert.equal(
+      fs.readFileSync(b.serverPath('alpha', 'world', 'level.dat'), 'utf-8'),
+      'level of alpha'
+    );
+  });
+});
+
 test('running server', async (t) => {
   const dataDir = tempDir();
   extraDirs.push(dataDir);

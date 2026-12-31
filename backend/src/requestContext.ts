@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+
 /**
  * Who is making a request, decided once at the HTTP/WebSocket entry point where the peer
  * address is known, and read later by the auth middleware.
@@ -8,6 +10,14 @@ export interface RequestContext {
   /** True only for a browser or app on this very device, addressing it by a loopback name. */
   isLocal: boolean;
 }
+
+/**
+ * On a phone every installed app can reach 127.0.0.1. The Android and iOS apps therefore start the
+ * backend with a secret and send it along; loopback alone proves nothing there. Removed from the
+ * environment so that Minecraft servers do not inherit it.
+ */
+const LOCAL_SECRET = process.env.MCSOA_LOCAL_SECRET ?? '';
+delete process.env.MCSOA_LOCAL_SECRET;
 
 type HeaderGetter = (name: string) => string | null | undefined;
 
@@ -26,6 +36,14 @@ function isLoopbackHost(host: string | null | undefined): boolean {
   return name === 'localhost' || name.endsWith('.localhost') || isLoopbackIp(name);
 }
 
+function hasLocalSecret(header: HeaderGetter): boolean {
+  if (!LOCAL_SECRET) return true;
+  const sent =
+    header('x-mcsoa-local') ?? (header('cookie') ?? '').match(/(?:^|;\s*)mc_local=([^;]+)/)?.[1];
+  const digest = (s: string) => crypto.createHash('sha256').update(s).digest();
+  return Boolean(sent) && crypto.timingSafeEqual(digest(sent!), digest(LOCAL_SECRET));
+}
+
 export function describeRequest(
   peerIp: string | null | undefined,
   header: HeaderGetter
@@ -40,7 +58,8 @@ export function describeRequest(
       : (peerIp ?? 'unknown').replace(/^::ffff:/i, '');
   return {
     clientIp,
-    isLocal: peerIsLoopback && !viaProxy && isLoopbackHost(header('host')),
+    isLocal:
+      peerIsLoopback && !viaProxy && isLoopbackHost(header('host')) && hasLocalSecret(header),
   };
 }
 

@@ -48,6 +48,28 @@ export async function createTarGz(
   }
 }
 
+/** Links in a foreign archive could point at any file of this device, such as the login data. */
+function assertNoLinks(dir: string): void {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      assertNoLinks(full);
+    } else if (!entry.isFile() || fs.lstatSync(full).nlink > 1) {
+      throw new Error(`The archive contains a link (${entry.name}), which is not allowed`);
+    }
+  }
+}
+
+/** For archives that come from outside: uploads and modpacks. */
+export async function extractForeignArchive(
+  archivePath: string,
+  destDir: string,
+  kind: 'zip' | 'tar.gz'
+): Promise<void> {
+  await extractArchive(archivePath, destDir, kind);
+  assertNoLinks(destDir);
+}
+
 export async function extractArchive(
   archivePath: string,
   destDir: string,

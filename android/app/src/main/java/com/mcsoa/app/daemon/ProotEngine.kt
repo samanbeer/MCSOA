@@ -2,6 +2,7 @@ package com.mcsoa.app.daemon
 
 import android.content.Context
 import com.mcsoa.app.AppConfig
+import com.mcsoa.app.LocalSecret
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -64,6 +65,7 @@ class ProotEngine(
             "TERM=xterm-256color",
             "PORT=$port",
             "MCSOA_MOBILE=1",
+            "${LocalSecret.ENV}=${LocalSecret.get(context)}",
             "PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "/bin/bash", "/opt/mcsoa/start.sh"
         )

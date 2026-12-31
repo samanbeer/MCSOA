@@ -66,6 +66,37 @@ test('panel access', async (t) => {
     assert.ok(!JSON.stringify(list.body).includes('SECRET_TOKEN'));
   });
 
+  await t.test('a viewer cannot reach passwords and keys of a server', async () => {
+    fs.writeFileSync(
+      b.serverPath('alpha', 'server.properties'),
+      'rcon.password=hunter2\nmanagement-server-secret=abc\nmotd=Hello\n'
+    );
+    const viewer = await b.login('viewer');
+    const operator = await b.login('operator');
+    const base = '/api/servers/alpha';
+    for (const p of [
+      '/files',
+      '/files/content?path=server.properties',
+      '/files/download?path=server.properties',
+      '/backups/x.tar.gz/download',
+      '/worlds/world/download',
+      '/%66iles/content?path=server.properties',
+    ]) {
+      assert.equal((await b.call('GET', base + p, undefined, viewer)).status, 403, p);
+      assert.notEqual((await b.call('GET', base + p, undefined, operator)).status, 403, p);
+    }
+    for (const p of ['', '/options', '/console', '/logs', '/players', '/worlds', '/backups', '/tunnel']) {
+      assert.equal((await b.call('GET', base + p, undefined, viewer)).status, 200, p);
+    }
+    assert.equal((await b.call('GET', '/api/system/storage', undefined, viewer)).status, 200);
+    const seen = (await b.call('GET', `${base}/options`, undefined, viewer)).body.properties;
+    assert.equal(seen.motd, 'Hello');
+    assert.equal(seen['rcon.password'], undefined);
+    assert.equal(seen['management-server-secret'], undefined);
+    const full = (await b.call('GET', `${base}/options`, undefined, operator)).body.properties;
+    assert.equal(full['rcon.password'], 'hunter2');
+  });
+
   await t.test('removing a user ends their sessions and open sockets', async () => {
     const admin = await b.login('admin');
     const viewer = await b.login('viewer');
@@ -129,4 +160,34 @@ test('throttle doubles the wait and forgets after an hour', () => {
   now += 2 * 3600_000;
   throttle.fail('ip');
   assert.equal(throttle.retryAfter('ip'), 0);
+});
+
+test('in the phone apps only the app itself counts as local', async () => {
+  const phone = await TestBackend.start([serverConfig('alpha')], { MCSOA_LOCAL_SECRET: 's3cret' });
+  try {
+    const dalvik = { 'User-Agent': 'Dalvik/2.1.0' };
+    assert.equal((await phone.call('GET', '/api/health')).status, 200);
+    assert.equal((await phone.call('GET', '/api/servers')).status, 401);
+    assert.equal((await phone.call('GET', '/api/servers', undefined, dalvik)).status, 401);
+    assert.equal((await phone.call('POST', '/api/internal/shutdown')).status, 403);
+    assert.equal(await phone.socket(), null);
+    for (const wrong of ['', 'nope']) {
+      const cookie = { Cookie: `mc_local=${wrong}` };
+      assert.equal((await phone.call('GET', '/api/servers', undefined, cookie)).status, 401);
+    }
+    const webView = { Cookie: 'other=1; mc_local=s3cret' };
+    const native = { 'X-MCSOA-Local': 's3cret' };
+    assert.equal((await phone.call('GET', '/api/servers', undefined, webView)).status, 200);
+    assert.equal((await phone.call('GET', '/api/internal/status', undefined, native)).status, 200);
+    const ws = await phone.socket(webView);
+    assert.ok(ws);
+    ws.close();
+    // The secret does not turn another device into this one
+    assert.equal(
+      (await phone.call('GET', '/api/servers', undefined, { ...native, ...REMOTE })).status,
+      401
+    );
+  } finally {
+    await phone.stop();
+  }
 });

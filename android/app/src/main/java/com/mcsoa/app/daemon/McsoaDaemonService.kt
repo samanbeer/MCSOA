@@ -16,6 +16,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.mcsoa.app.AppConfig
 import com.mcsoa.app.ExecutionMode
+import com.mcsoa.app.LocalSecret
 import com.mcsoa.app.MainActivity
 import com.mcsoa.app.R
 import kotlinx.coroutines.CoroutineScope
@@ -310,6 +311,7 @@ class McsoaDaemonService : Service() {
     private fun requestBackendShutdown(port: Int) {
         try {
             val conn = URL("http://127.0.0.1:$port/api/internal/shutdown").openConnection() as HttpURLConnection
+            LocalSecret.sign(this, conn)
             conn.requestMethod = "POST"
             conn.connectTimeout = 1500
             conn.readTimeout = 1500
@@ -524,6 +526,7 @@ class McsoaDaemonService : Service() {
     private fun httpGetText(url: String): String? {
         return try {
             val conn = URL(url).openConnection() as HttpURLConnection
+            LocalSecret.sign(this, conn)
             conn.connectTimeout = 1500
             conn.readTimeout = 2000
             if (conn.responseCode != 200) return null

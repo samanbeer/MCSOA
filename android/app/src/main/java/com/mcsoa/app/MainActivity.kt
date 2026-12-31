@@ -92,7 +92,6 @@ class MainActivity : AppCompatActivity() {
     private var lastLoadedUrl: String? = null
     private var healthWatchJob: Job? = null
     private var currentDaemonState: DaemonState = DaemonState.STOPPED
-    private var currentLanUrl: String = ""
 
     private lateinit var updates: UpdateController
     private val storageScanner by lazy { StorageScanner(this) }
@@ -163,9 +162,7 @@ class MainActivity : AppCompatActivity() {
             val stateName = intent.getStringExtra(DaemonContract.EXTRA_STATE) ?: return
             val state = runCatching { DaemonState.valueOf(stateName) }.getOrDefault(DaemonState.STOPPED)
             val msg = intent.getStringExtra(DaemonContract.EXTRA_MESSAGE) ?: ""
-            val localUrl = intent.getStringExtra(DaemonContract.EXTRA_URL) ?: "http://127.0.0.1:3000/server"
-            currentLanUrl = intent.getStringExtra(DaemonContract.EXTRA_LAN_URL) ?: localUrl
-            onDaemonStateChanged(state, msg, localUrl)
+            onDaemonStateChanged(state, msg)
         }
     }
 
@@ -188,12 +185,13 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         val filter = IntentFilter(DaemonContract.BROADCAST_STATE)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(daemonReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(daemonReceiver, filter)
-        }
+        // On older versions this guards the receiver with a permission only MCSOA holds
+        ContextCompat.registerReceiver(
+            this,
+            daemonReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
 
         val config = AppConfig.load(this)
         if (config.bootstrapped && !updates.isApplyingCore) {
@@ -482,7 +480,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun onDaemonStateChanged(state: DaemonState, message: String, localUrl: String) {
+    private fun onDaemonStateChanged(state: DaemonState, message: String) {
         currentDaemonState = state
         if (updates.isApplyingCore && (state == DaemonState.STOPPING || state == DaemonState.STOPPED)) {
             return
@@ -493,7 +491,7 @@ class MainActivity : AppCompatActivity() {
                 overlayContainer.visibility = View.GONE
                 webViewContainer.visibility = View.VISIBLE
                 btnNativeSettings.visibility = View.GONE
-                attachWebViewIfNeeded(lastLoadedUrl ?: localUrl)
+                attachWebViewIfNeeded(lastLoadedUrl ?: "${panelOrigin()}/server")
             }
             DaemonState.STARTING, DaemonState.STOPPING -> {
                 if (webView == null || mcSplashView.visibility == View.VISIBLE) {
@@ -549,9 +547,16 @@ class MainActivity : AppCompatActivity() {
         btnNativeSettings.visibility = View.VISIBLE
     }
 
+    private fun panelOrigin(): String = "http://127.0.0.1:${AppConfig.load(this).port}"
+
+    /** Exact match: another app may run its own server on a different port of this phone. */
+    private fun isPanel(uri: Uri): Boolean =
+        uri.scheme == "http" && "http://${uri.host}:${uri.port}" == panelOrigin()
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun attachWebViewIfNeeded(url: String) {
-        if (webView != null) return
+        if (webView != null || !isPanel(Uri.parse(url))) return
+        CookieManager.getInstance().setCookie(panelOrigin(), LocalSecret.cookie(this))
         val wv = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -580,8 +585,8 @@ class MainActivity : AppCompatActivity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return false
-                    // Keep localhost inside WebView; open external links (e.g. Minecraft EULA, GitHub) in browser
-                    return if (uri.host == "127.0.0.1" || uri.host == "localhost") {
+                    // Only the panel stays inside; other links (e.g. Minecraft EULA, GitHub) open in the browser
+                    return if (isPanel(uri)) {
                         false
                     } else {
                         runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
@@ -592,7 +597,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onPageFinished(view: WebView?, loadedUrl: String?) {
-                    if (loadedUrl != null && loadedUrl.startsWith("http://127.0.0.1")) {
+                    if (loadedUrl != null && isPanel(Uri.parse(loadedUrl))) {
                         lastLoadedUrl = loadedUrl
                         mcSplashView.finishAndDismiss()
                     }
@@ -645,7 +650,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun destroyWebViewToFreeRam() {
         val wv = webView ?: return
-        lastLoadedUrl = wv.url ?: lastLoadedUrl
+        wv.url?.takeIf { isPanel(Uri.parse(it)) }?.let { lastLoadedUrl = it }
         webView = null
         try {
             webViewContainer.removeAllViews()

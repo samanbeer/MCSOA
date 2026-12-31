@@ -3,6 +3,7 @@ package com.mcsoa.app.daemon
 import android.content.Context
 import android.os.Build
 import com.mcsoa.app.AppConfig
+import com.mcsoa.app.LocalSecret
 import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
 import java.io.File
@@ -73,6 +74,7 @@ class RootChrootEngine(
         // exponential mount-table explosion on APK restart/update and freezes Android UI).
         // When the chroot process exits (even via SIGKILL or app update), the kernel
         // automatically destroys the private mount namespace with zero leaked mounts.
+        val secret = LocalSecret.get(context)
         val launchCmd = """
             set -e
             ROOTFS="$rootfs"
@@ -97,6 +99,7 @@ class RootChrootEngine(
                     set -e
                     ROOTFS="${'$'}1"
                     PORT="${'$'}2"
+                    SECRET="${'$'}3"
                     mount --make-rslave / 2>/dev/null || mount --make-rprivate / 2>/dev/null || true
                     mount --bind "${'$'}ROOTFS" "${'$'}ROOTFS"
                     mount --make-private "${'$'}ROOTFS" 2>/dev/null || true
@@ -111,9 +114,10 @@ class RootChrootEngine(
                       TERM=xterm-256color \
                       PORT="${'$'}PORT" \
                       MCSOA_MOBILE=1 \
+                      ${LocalSecret.ENV}="${'$'}SECRET" \
                       PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
                       /bin/bash /opt/mcsoa/start.sh
-                ' -- "${'$'}ROOTFS" "$port"
+                ' -- "${'$'}ROOTFS" "$port" "$secret"
             else
                 # Fallback when unshare is unavailable: guard every mount with /proc/mounts
                 # and mark every bind-mount private so it never propagates across /data peers.
@@ -137,6 +141,7 @@ class RootChrootEngine(
                   TERM=xterm-256color \
                   PORT=$port \
                   MCSOA_MOBILE=1 \
+                  ${LocalSecret.ENV}=$secret \
                   PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
                   /bin/bash /opt/mcsoa/start.sh
             fi

@@ -12,6 +12,8 @@ final class LocalBridgeServer {
 
     private var activeServerId: String?
     private var maxRamMb: Int = 1536
+    /// Set before the backend starts; see `LocalSecrets`.
+    var requiresToken: Bool = true
     private var allowMultiJvm: Bool = false
     private var lastExitCode: Int?
     private var nextSeq: Int = 1
@@ -107,6 +109,17 @@ final class LocalBridgeServer {
         let headLines = (parts.first ?? "").components(separatedBy: "\r\n")
         let reqLine = (headLines.first ?? "").components(separatedBy: " ")
         guard reqLine.count >= 2 else { return (400, ["error": "Malformed HTTP request"]) }
+
+        var headers: [String: String] = [:]
+        for line in headLines.dropFirst() {
+            guard let colon = line.firstIndex(of: ":") else { continue }
+            headers[line[..<colon].lowercased()] =
+                line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+        }
+        // Only browsers send Origin, and no web page has any business here
+        if headers["origin"] != nil || (requiresToken && headers["x-mcsoa-bridge"] != LocalSecrets.bridge) {
+            return (403, ["error": "Forbidden"])
+        }
 
         let method = reqLine[0]
         let fullPath = reqLine[1]

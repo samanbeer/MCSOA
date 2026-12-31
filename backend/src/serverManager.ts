@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { analyzeCrash } from './crashAnalyzer.js';
+import { bridgeFetch } from './iosBridge.js';
 import { downloadFile, pickChecksum, USER_AGENT } from './download.js';
 import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
 import { relayClient } from './relayClient.js';
@@ -263,11 +264,7 @@ class ServerManager {
       if (isBridge) {
         const bridgeUrl = process.env.MCSOA_IOS_JVM_BRIDGE;
         if (bridgeUrl) {
-          void fetch(`${bridgeUrl}/command`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ serverId: id, command: tpsCmd }),
-          }).catch(() => {});
+          void bridgeFetch(`${bridgeUrl}/command`, { serverId: id, command: tpsCmd }).catch(() => {});
         }
         return;
       }
@@ -1150,16 +1147,12 @@ class ServerManager {
     javaRes: { javaPath: string; majorVersion: number },
     bridgeUrl: string
   ): Promise<ServerView> {
-    const startResp = await fetch(`${bridgeUrl}/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const startResp = await bridgeFetch(`${bridgeUrl}/start`, {
         serverId: id,
         cwd: dir,
         args,
         requiredJava: cfg.requiredJava,
-      }),
-    });
+      });
 
     const startData = (await startResp.json().catch(() => ({}))) as {
       ok?: boolean;
@@ -1192,7 +1185,7 @@ class ServerManager {
     let lastSeq = 0;
     const pollBridge = async () => {
       try {
-        const resp = await fetch(`${bridgeUrl}/logs?since=${lastSeq}`);
+        const resp = await bridgeFetch(`${bridgeUrl}/logs?since=${lastSeq}`);
         if (!resp.ok) return;
         const data = (await resp.json()) as {
           lines?: Array<{ seq: number; stream: 'stdout' | 'stderr'; text: string }>;
@@ -1265,11 +1258,7 @@ class ServerManager {
       this.updateState(id, { status: 'stopping' });
       this.appendConsole(id, 'system', 'Sending stop command to iOS JVM...');
       if (bridgeUrl) {
-        await fetch(`${bridgeUrl}/stop`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ serverId: id }),
-        }).catch(() => {});
+        await bridgeFetch(`${bridgeUrl}/stop`, { serverId: id }).catch(() => {});
       }
       const deadline = Date.now() + 20_000;
       while (this.bridgeActive.has(id) && Date.now() < deadline) {
@@ -1332,11 +1321,7 @@ class ServerManager {
     if (this.bridgeActive.has(id)) {
       const bridgeUrl = process.env.MCSOA_IOS_JVM_BRIDGE;
       if (!bridgeUrl) return false;
-      void fetch(`${bridgeUrl}/command`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serverId: id, command }),
-      }).catch(() => {});
+      void bridgeFetch(`${bridgeUrl}/command`, { serverId: id, command }).catch(() => {});
       return true;
     }
     const child = this.processes.get(id);

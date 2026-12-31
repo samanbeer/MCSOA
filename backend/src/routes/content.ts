@@ -3,10 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { type Checksum, downloadFile, pickChecksum, USER_AGENT } from '../download.js';
-import { extractArchive } from '../archive.js';
+import { extractForeignArchive } from '../archive.js';
 import { saveUpload, uploadName } from '../fileTransfer.js';
 import { disableClientOnlyModsInDir } from '../modInspector.js';
-import { resolveChild, resolveInside } from '../safePath.js';
+import { assertNoLinkOutside, resolveChild, resolveInside } from '../safePath.js';
 import { serverManager } from '../serverManager.js';
 import { DATA_DIR, ensureDataDirs, getServerDir, store } from '../store.js';
 import type { SoftwareId } from '../types.js';
@@ -221,6 +221,7 @@ async function installExtractedModpack(
           const safeRel = f.path.replace(/\\/g, '/').replace(/^\/+/, '');
           try {
             const dest = resolveInside(serverDir, safeRel);
+            assertNoLinkOutside(serverDir, dest);
             await downloadFile(f.downloads[0], dest, { checksum: pickChecksum(f.hashes) });
             installed++;
           } catch {
@@ -746,7 +747,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
             percent: 12,
             message: 'Extracting modpack archive...',
           });
-          await extractArchive(tmpZip, tmpDir, 'zip');
+          await extractForeignArchive(tmpZip, tmpDir, 'zip');
           const result = await installExtractedModpack(tmpDir, serverDir, {
             cleanOldMods: autoSetup,
             onProgress: (stage, percent, message) =>
@@ -866,7 +867,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
           percent: 12,
           message: 'Extracting Modrinth modpack...',
         });
-        await extractArchive(tmpPack, tmpDir, 'zip');
+        await extractForeignArchive(tmpPack, tmpDir, 'zip');
         const result = await installExtractedModpack(tmpDir, serverDir, {
           cleanOldMods: autoSetup,
           onProgress: (stage, percent, message) =>
@@ -941,7 +942,7 @@ contentRoutes.post('/:id/content/upload-modpack', async (c) => {
       message: `Extracting uploaded "${filename}"...`,
     });
     await saveUpload(c, tmpZip);
-    await extractArchive(tmpZip, tmpDir, 'zip');
+    await extractForeignArchive(tmpZip, tmpDir, 'zip');
     const autoSetup = c.req.query('autoSetupLoader') !== 'false';
     const result = await installExtractedModpack(tmpDir, getServerDir(id), {
       cleanOldMods: autoSetup,

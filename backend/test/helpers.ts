@@ -62,7 +62,10 @@ export class TestBackend {
     private child: ChildProcess
   ) {}
 
-  static async start(servers = [serverConfig('alpha'), serverConfig('beta')]) {
+  static async start(
+    servers = [serverConfig('alpha'), serverConfig('beta')],
+    env: Record<string, string> = {}
+  ) {
     const dataDir = tempDir();
     for (const s of servers) {
       const dir = path.join(dataDir, 'servers', s.id);
@@ -80,6 +83,7 @@ export class TestBackend {
         MCSOA_MOBILE: '',
         HOST: '127.0.0.1',
         PORT: String(port),
+        ...env,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

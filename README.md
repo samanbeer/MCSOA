@@ -171,6 +171,8 @@ Once finished, open `http://<your-ip>:3000/server` in your browser. The first vi
 
 Note: Every player joining through the public address gets their own local address (`127.x.x.x`) on your server, so IP bans affect only that player. Direct bans of real IP addresses do not apply to them.
 
+Note: Behind a reverse proxy on the same device, the proxy has to send `X-Forwarded-For`. Without it, every visitor looks like someone sitting at that device.
+
 Note: Opening the panel from another device always requires signing in. Users and their roles are managed in the **Access** tab.
 
 ## Anonymous usage statistics

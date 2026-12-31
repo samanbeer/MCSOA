@@ -26,6 +26,8 @@ final class NodeRunner: ObservableObject {
         setenv("MCSOA_MOBILE", "1", 1)
         setenv("MCSOA_IOS_JVM_BRIDGE", bridgeURL, 1)
         setenv("MCSOA_IOS_MAX_RAM_MB", "\(maxRamMb)", 1)
+        setenv("MCSOA_LOCAL_SECRET", LocalSecrets.panel, 1)
+        setenv("MCSOA_IOS_BRIDGE_TOKEN", LocalSecrets.bridge, 1)
         setenv("NODE_ENV", "production", 1)
 
         isRunning = true

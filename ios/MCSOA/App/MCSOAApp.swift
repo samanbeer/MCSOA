@@ -176,6 +176,9 @@ struct RootContentView: View {
 
         guard updater.isCoreInstalled else { return }
 
+        // Core versions before this file existed do not send the token yet
+        let helper = updater.mcsoaRootURL.appendingPathComponent("backend/dist/iosBridge.js").path
+        bridgeServer.requiresToken = FileManager.default.fileExists(atPath: helper)
         nodeRunner.start(mcsoaRoot: updater.mcsoaRootURL, maxRamMb: maxRamMb)
         let ok = await nodeRunner.waitUntilHealthy(timeoutSeconds: 25)
         if ok {
@@ -312,7 +315,18 @@ struct MCSOAWebView: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 0.05, green: 0.06, blue: 0.08, alpha: 1)
         webView.scrollView.bounces = true
-        webView.load(URLRequest(url: url))
+        let cookie = HTTPCookie(properties: [
+            .name: "mc_local",
+            .value: LocalSecrets.panel,
+            .domain: url.host ?? "127.0.0.1",
+            .path: "/",
+        ])
+        let request = URLRequest(url: url)
+        if let cookie = cookie {
+            config.websiteDataStore.httpCookieStore.setCookie(cookie) { webView.load(request) }
+        } else {
+            webView.load(request)
+        }
         return webView
     }
 

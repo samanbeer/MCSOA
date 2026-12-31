@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { Hono } from 'hono';
+import { assertNoLinkOutside } from '../safePath.js';
 import { getServerDir, store } from '../store.js';
 
 export const logsRoutes = new Hono();
@@ -53,6 +54,7 @@ logsRoutes.get('/:id/logs/:filename', (c) => {
   if (!fs.existsSync(filePath)) {
     return c.json({ error: 'Log file not found' }, 404);
   }
+  assertNoLinkOutside(getServerDir(id), filePath);
 
   try {
     let content: string;

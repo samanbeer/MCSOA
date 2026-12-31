@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 /**
@@ -18,4 +19,27 @@ export function resolveInside(root: string, rel: string): string {
   const full = path.resolve(base, rel);
   if (!full.startsWith(base + path.sep)) throw new Error('Path is outside the server folder');
   return full;
+}
+
+/**
+ * Refuses a path that leaves `root` through a symbolic link. The other checks only look at the
+ * text of a path, while reading and writing follow links.
+ */
+export function assertNoLinkOutside(root: string, full: string): void {
+  let existing = full;
+  while (!fs.existsSync(existing)) {
+    // A link to something missing does not "exist", yet writing to it creates its target
+    if (fs.lstatSync(existing, { throwIfNoEntry: false })) break;
+    existing = path.dirname(existing);
+  }
+  const base = fs.realpathSync(root);
+  let real: string;
+  try {
+    real = fs.realpathSync(existing);
+  } catch {
+    throw new Error('Path is a broken link');
+  }
+  if (real !== base && !real.startsWith(base + path.sep)) {
+    throw new Error('Path leads outside the server folder');
+  }
 }

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { extractArchive } from './archive.js';
+import { bridgeFetch } from './iosBridge.js';
 import { downloadFile, reportBytes, USER_AGENT } from './download.js';
 import { RUNTIMES_DIR } from './store.js';
 import { setSystemJavaVersionCache } from './system.js';
@@ -144,7 +145,7 @@ export async function ensureJavaRuntime(
   if (iosBridge) {
     onProgress?.(50, 'Connecting to bundled iOS OpenJDK runtime...');
     try {
-      const res = await fetch(`${iosBridge}/status`);
+      const res = await bridgeFetch(`${iosBridge}/status`);
       if (res.ok) {
         const data = (await res.json()) as { bundledJava?: number[] };
         const versions = data.bundledJava ?? [21];

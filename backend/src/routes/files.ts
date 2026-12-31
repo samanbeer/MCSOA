@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { saveUpload, streamFile, uploadName } from '../fileTransfer.js';
+import { assertNoLinkOutside, resolveChild } from '../safePath.js';
 import { getServerDir, store } from '../store.js';
 
 export const filesRoutes = new Hono();
@@ -15,6 +16,7 @@ function resolveSafePath(serverId: string, relPath = ''): { root: string; full: 
   if (full !== root && !full.startsWith(root + path.sep)) {
     throw new Error('Path traversal is not allowed');
   }
+  if (fs.existsSync(root)) assertNoLinkOutside(root, full);
   const normalizedRel = path.relative(root, full).replace(/\\/g, '/');
   return { root, full, rel: normalizedRel };
 }
@@ -155,9 +157,12 @@ filesRoutes.delete('/:id/files', (c) => {
   try {
     const targetPath = c.req.query('path') ?? '';
     if (!targetPath) return c.json({ error: 'Cannot delete server root' }, 400);
-    const { full, root } = resolveSafePath(id, targetPath);
+    // Checked through the parent, so a link that leads outside can itself be removed
+    const parent = resolveSafePath(id, path.posix.dirname(targetPath.replace(/\\/g, '/')));
+    const root = parent.root;
+    const full = resolveChild(parent.full, path.basename(targetPath));
     if (full === root) return c.json({ error: 'Cannot delete server root' }, 400);
-    if (!fs.existsSync(full)) return c.json({ error: 'Not found' }, 404);
+    if (!fs.lstatSync(full, { throwIfNoEntry: false })) return c.json({ error: 'Not found' }, 404);
     fs.rmSync(full, { recursive: true, force: true });
     return c.json({ ok: true });
   } catch (err) {

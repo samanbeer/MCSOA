@@ -235,6 +235,19 @@ function isAdminOnly(method: string, reqPath: string): boolean {
   return reqPath === '/api/system/telemetry-settings' || reqPath.endsWith('/content/settings');
 }
 
+/**
+ * What a viewer may read. Files, backups and world downloads are missing on purpose: they contain
+ * passwords and keys of plugins, the RCON password and the like.
+ */
+const VIEWER_PATHS =
+  /^\/api\/(?:system(?:\/(?:telemetry|telemetry-settings|storage))?|software(?:\/[^/]+\/versions)?|servers(?:\/[^/]+(?:\/(?:console|logs(?:\/[^/]+)?|players|worlds|backups|tunnel|options|eula\/raw|content\/(?:installed|search|settings)))?)?)$/;
+
+/** Role of the caller of a route that already passed the middleware. */
+export function currentRole(c: Context): UserRole | null {
+  const { isLocal } = getRequestContext(c.req.raw);
+  return resolveRole(isLocal, extractToken((name) => c.req.header(name)));
+}
+
 export async function authMiddleware(c: Context, next: Next) {
   if (PUBLIC_PATHS.has(c.req.path)) return next();
   const { isLocal } = getRequestContext(c.req.raw);
@@ -251,6 +264,9 @@ export async function authMiddleware(c: Context, next: Next) {
   }
   if (role === 'viewer' && c.req.method !== 'GET') {
     return c.json({ error: 'Viewer role is read-only' }, 403);
+  }
+  if (role === 'viewer' && !VIEWER_PATHS.test(c.req.path)) {
+    return c.json({ error: 'Viewers cannot open or download files' }, 403);
   }
   if (role !== 'admin' && isAdminOnly(c.req.method, c.req.path)) {
     return c.json({ error: 'Only an admin can manage access and app settings' }, 403);
@@ -324,7 +340,10 @@ accessRoutes.post('/setup', async (c) => {
   const body = (await c.req.json()) as { username?: string; password?: string; code?: string };
   if (!isLocal) {
     const setup = ensureSetupCode();
-    if (!setup || !safeEqual((body.code ?? '').trim().toUpperCase(), setup.code)) {
+    if (!setup) {
+      return c.json({ error: 'Open MCSOA on this device and add a user under Access first' }, 403);
+    }
+    if ( !safeEqual((body.code ?? '').trim().toUpperCase(), setup.code)) {
       throttle.fail(clientIp);
       return c.json({ error: 'Wrong setup code' }, 403);
     }

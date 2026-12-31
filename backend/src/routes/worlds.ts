@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Hono } from 'hono';
-import { createTarGz, extractArchive, replaceDir } from '../archive.js';
+import { createTarGz, extractForeignArchive, replaceDir } from '../archive.js';
 import { saveUpload, streamFile, uploadName } from '../fileTransfer.js';
 import { readServerProperties, writeServerProperties } from '../properties.js';
 import { resolveChild, resolveInside } from '../safePath.js';
@@ -182,7 +182,7 @@ worldsRoutes.post('/:id/worlds/upload', async (c) => {
 
   try {
     await saveUpload(c, tmpArchive);
-    await extractArchive(tmpArchive, tmpExtract, kind);
+    await extractForeignArchive(tmpArchive, tmpExtract, kind);
 
     // If archive has a single top-level folder containing level.dat, unwrap it
     let sourceDir = tmpExtract;

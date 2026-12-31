@@ -132,13 +132,13 @@ final class UpdateManager: ObservableObject {
 
         progress = 0.6
         statusMessage = "Verifying SHA-256 checksum..."
-        if let expected = manifest.coreSha256?.lowercased(), !expected.isEmpty {
-            let fileData = try Data(contentsOf: tmpURL)
-            let digest = SHA256.hash(data: fileData)
-            let actual = digest.map { String(format: "%02x", $0) }.joined()
-            guard actual == expected else {
-                throw NSError(domain: "MCSOAUpdate", code: 4, userInfo: [NSLocalizedDescriptionKey: "SHA-256 mismatch for mcsoa-core.tar.gz"])
-            }
+        guard let expected = manifest.coreSha256?.lowercased(), !expected.isEmpty else {
+            throw NSError(domain: "MCSOAUpdate", code: 5, userInfo: [NSLocalizedDescriptionKey: "The update has no checksum"])
+        }
+        let actual = SHA256.hash(data: try Data(contentsOf: tmpURL))
+            .map { String(format: "%02x", $0) }.joined()
+        guard actual == expected else {
+            throw NSError(domain: "MCSOAUpdate", code: 4, userInfo: [NSLocalizedDescriptionKey: "SHA-256 mismatch for mcsoa-core.tar.gz"])
         }
 
         progress = 0.8

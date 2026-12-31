@@ -1,12 +1,12 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { promisify } from 'node:util';
 import { Hono } from 'hono';
+import { extractArchive } from '../archive.js';
 import { disableClientOnlyModsInDir } from '../modInspector.js';
+import { resolveChild, resolveInside } from '../safePath.js';
 import { serverManager } from '../serverManager.js';
 import { DATA_DIR, ensureDataDirs, getServerDir, store } from '../store.js';
 import type { SoftwareId } from '../types.js';
@@ -14,8 +14,6 @@ import type { SoftwareId } from '../types.js';
 function disableKnownClientOnlyMods(modsDir: string): number {
   return disableClientOnlyModsInDir(modsDir).disabledCount;
 }
-
-const execFileAsync = promisify(execFile);
 
 export const contentRoutes = new Hono();
 
@@ -87,19 +85,6 @@ async function downloadFileTo(
   await pipeline(stream, fs.createWriteStream(destPath));
 }
 
-async function extractZip(archivePath: string, destDir: string): Promise<void> {
-  fs.mkdirSync(destDir, { recursive: true });
-  if (process.platform === 'win32') {
-    await execFileAsync('powershell', [
-      '-NoProfile',
-      '-Command',
-      `Expand-Archive -Force -Path '${archivePath}' -DestinationPath '${destDir}'`,
-    ]);
-  } else {
-    await execFileAsync('unzip', ['-q', '-o', archivePath, '-d', destDir]);
-  }
-}
-
 async function installExtractedModpack(
   extractDir: string,
   serverDir: string,
@@ -116,7 +101,9 @@ async function installExtractedModpack(
   detectedVersion: string | null;
   note?: string;
 }> {
-  if (options?.cleanOldMods) {
+  // Called only once the pack is known to be usable: this deletes the current world
+  const wipeOldPack = () => {
+    if (!options?.cleanOldMods) return;
     // Cleanly wipe old modpack folders & previous world so the new modpack starts fresh
     const wipeDirs = [
       'mods',
@@ -135,7 +122,7 @@ async function installExtractedModpack(
         fs.rmSync(target, { recursive: true, force: true });
       }
     }
-  }
+  };
 
   // Unwrap single top-level directory if present
   let root = extractDir;
@@ -170,14 +157,6 @@ async function installExtractedModpack(
       ? 'forge'
       : null;
 
-    options?.onProgress?.('overrides', 16, `Applying overrides for "${index.name ?? 'modpack'}"...`);
-    for (const ov of ['overrides', 'server-overrides']) {
-      const ovDir = path.join(root, ov);
-      if (fs.existsSync(ovDir)) {
-        fs.cpSync(ovDir, serverDir, { recursive: true, force: true });
-      }
-    }
-
     const files = index.files ?? [];
     let installed = 0;
     let processed = 0;
@@ -196,6 +175,15 @@ async function installExtractedModpack(
       );
     }
 
+    wipeOldPack();
+    options?.onProgress?.('overrides', 16, `Applying overrides for "${index.name ?? 'modpack'}"...`);
+    for (const ov of ['overrides', 'server-overrides']) {
+      const ovDir = path.join(root, ov);
+      if (fs.existsSync(ovDir)) {
+        fs.cpSync(ovDir, serverDir, { recursive: true, force: true });
+      }
+    }
+
     options?.onProgress?.('mods', 20, `Downloading ${queue.length} mod(s)...`);
 
     for (let i = 0; i < queue.length; i += 5) {
@@ -203,9 +191,8 @@ async function installExtractedModpack(
       await Promise.all(
         batch.map(async (f) => {
           const safeRel = f.path.replace(/\\/g, '/').replace(/^\/+/, '');
-          const dest = path.resolve(serverDir, safeRel);
-          if (!dest.startsWith(path.resolve(serverDir))) return;
           try {
+            const dest = resolveInside(serverDir, safeRel);
             await downloadFileTo(f.downloads[0], dest);
             installed++;
           } catch {
@@ -241,6 +228,7 @@ async function installExtractedModpack(
   // Case 2: CurseForge Server Pack (already has mods/ folder)
   const modsDir = path.join(root, 'mods');
   if (fs.existsSync(modsDir) && fs.statSync(modsDir).isDirectory()) {
+    wipeOldPack();
     options?.onProgress?.('mods', 35, 'Copying server pack mods & configs...');
     const copyDirs = ['mods', 'config', 'defaultconfigs', 'kubejs', 'scripts', 'datapacks'];
     for (const d of copyDirs) {
@@ -321,7 +309,8 @@ async function installExtractedModpack(
       ? 'fabric'
       : null;
 
-    const ovDir = path.join(root, manifest.overrides || 'overrides');
+    wipeOldPack();
+    const ovDir = resolveInside(root, manifest.overrides || 'overrides');
     if (fs.existsSync(ovDir)) {
       fs.cpSync(ovDir, serverDir, { recursive: true, force: true });
     }
@@ -665,6 +654,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
   const meta = getContentFolder(cfg.software);
   const kind = body.kind ?? meta?.defaultKind ?? 'modpack';
   const autoSetup = body.autoSetupLoader !== false && kind === 'modpack';
+  if (kind === 'modpack') serverManager.assertStopped(id, 'modpack installation');
   const serverDir = getServerDir(id);
 
   try {
@@ -734,7 +724,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
             percent: 12,
             message: 'Extracting modpack archive...',
           });
-          await extractZip(tmpZip, tmpDir);
+          await extractArchive(tmpZip, tmpDir, 'zip');
           const result = await installExtractedModpack(tmpDir, serverDir, {
             cleanOldMods: autoSetup,
             onProgress: (stage, percent, message) =>
@@ -847,7 +837,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
           percent: 12,
           message: 'Extracting Modrinth modpack...',
         });
-        await extractZip(tmpPack, tmpDir);
+        await extractArchive(tmpPack, tmpDir, 'zip');
         const result = await installExtractedModpack(tmpDir, serverDir, {
           cleanOldMods: autoSetup,
           onProgress: (stage, percent, message) =>
@@ -907,6 +897,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
 contentRoutes.post('/:id/content/upload-modpack', async (c) => {
   const id = c.req.param('id');
   if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+  serverManager.assertStopped(id, 'modpack installation');
 
   const formData = await c.req.formData();
   const file = formData.get('file');
@@ -924,7 +915,7 @@ contentRoutes.post('/:id/content/upload-modpack', async (c) => {
       message: `Extracting uploaded "${file.name}"...`,
     });
     fs.writeFileSync(tmpZip, Buffer.from(await file.arrayBuffer()));
-    await extractZip(tmpZip, tmpDir);
+    await extractArchive(tmpZip, tmpDir, 'zip');
     const autoSetup = String(formData.get('autoSetupLoader') ?? 'true') !== 'false';
     const result = await installExtractedModpack(tmpDir, getServerDir(id), {
       cleanOldMods: autoSetup,
@@ -991,9 +982,9 @@ contentRoutes.post('/:id/content/:filename/toggle', (c) => {
   const meta = getContentFolder(cfg.software);
   if (!meta) return c.json({ error: 'Not supported' }, 400);
 
-  const filename = path.basename(decodeURIComponent(c.req.param('filename')));
+  const filename = c.req.param('filename');
   const dir = path.join(getServerDir(id), meta.folder);
-  const src = path.join(dir, filename);
+  const src = resolveChild(dir, filename);
   if (!fs.existsSync(src)) return c.json({ error: 'File not found' }, 404);
 
   let nextName: string;
@@ -1017,8 +1008,7 @@ contentRoutes.delete('/:id/content/:filename', (c) => {
   const meta = getContentFolder(cfg.software);
   if (!meta) return c.json({ error: 'Not supported' }, 400);
 
-  const filename = path.basename(decodeURIComponent(c.req.param('filename')));
-  const target = path.join(getServerDir(id), meta.folder, filename);
+  const target = resolveChild(path.join(getServerDir(id), meta.folder), c.req.param('filename'));
   if (!fs.existsSync(target)) return c.json({ error: 'File not found' }, 404);
   fs.rmSync(target, { force: true });
   return c.json({ ok: true });

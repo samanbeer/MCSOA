@@ -83,6 +83,8 @@ class ServerManager {
   private suppressTpsUntil = new Map<string, number>();
   private suppressPregenUntil = new Map<string, number>();
   private pregenActive = new Set<string>();
+  /** Servers whose files are being replaced or packed, with what is happening to them. */
+  private busyFiles = new Map<string, string>();
   private lineSeq = 1;
   private listeners = new Set<EventListener>();
 
@@ -300,6 +302,71 @@ class ServerManager {
       else clearInterval(timer);
       this.tpsTimers.delete(id);
     }
+  }
+
+  private assertFilesFree(id: string): void {
+    const what = this.busyFiles.get(id);
+    if (what) throw new Error(`Wait until the ${what} finishes`);
+  }
+
+  private async holdFiles<T>(id: string, what: string, fn: () => Promise<T>): Promise<T> {
+    this.assertFilesFree(id);
+    this.busyFiles.set(id, what);
+    try {
+      return await fn();
+    } finally {
+      this.busyFiles.delete(id);
+    }
+  }
+
+  assertStopped(id: string, what: string): void {
+    const { status } = this.getOrInitState(id);
+    if (
+      (status !== 'offline' && status !== 'crashed') ||
+      this.processes.has(id) ||
+      this.bridgeActive.has(id)
+    ) {
+      throw new Error(`Stop the server before the ${what}`);
+    }
+  }
+
+  /** Runs `fn` while the server is stopped and cannot be started. */
+  async withServerStopped<T>(id: string, what: string, fn: () => Promise<T>): Promise<T> {
+    this.assertStopped(id, what);
+    return this.holdFiles(id, what, fn);
+  }
+
+  /** Runs `fn` while the world on disk is complete: a running server saves it and pauses saving. */
+  async withFrozenWorld<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    const { status } = this.getOrInitState(id);
+    if (status !== 'online') return this.withServerStopped(id, 'backup', fn);
+    return this.holdFiles(id, 'backup', async () => {
+      this.writeCommand(id, 'save-off');
+      try {
+        const saved = this.waitForConsole(id, /Saved the (?:game|world)/i, 60_000);
+        this.writeCommand(id, 'save-all flush');
+        if (!(await saved)) throw new Error('The server did not finish saving the world in time');
+        return await fn();
+      } finally {
+        this.writeCommand(id, 'save-on');
+      }
+    });
+  }
+
+  private waitForConsole(id: string, pattern: RegExp, timeoutMs: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const finish = (found: boolean) => {
+        clearTimeout(timer);
+        off();
+        resolve(found);
+      };
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      const off = this.onEvent((event) => {
+        if (!('serverId' in event) || event.serverId !== id) return;
+        if (event.type === 'server:console' && pattern.test(event.line.text)) finish(true);
+        if (event.type === 'server:status' && event.state.status !== 'online') finish(false);
+      });
+    });
   }
 
   private updateState(id: string, patch: Partial<ServerRuntimeState>): void {
@@ -557,6 +624,7 @@ class ServerManager {
   ): Promise<ServerView> {
     const cfg = store.get(id);
     if (!cfg) throw new Error(`Server "${id}" not found`);
+    this.assertFilesFree(id);
 
     const state = this.getOrInitState(id);
     if (
@@ -654,6 +722,7 @@ class ServerManager {
   async startServer(id: string): Promise<ServerView> {
     const cfg = store.get(id);
     if (!cfg) throw new Error(`Server "${id}" not found`);
+    this.assertFilesFree(id);
 
     const state = this.getOrInitState(id);
     if (
@@ -662,6 +731,9 @@ class ServerManager {
       state.status === 'installing'
     ) {
       return this.getServerView(cfg);
+    }
+    if (this.processes.has(id) || this.bridgeActive.has(id)) {
+      throw new Error('The previous server process is still shutting down');
     }
 
     const dir = getServerDir(id);
@@ -820,7 +892,7 @@ class ServerManager {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 
-    this.processes.set(id, child);
+    this.attachProcess(id, child, dir);
     this.updateState(id, {
       status: 'starting',
       pid: child.pid ?? null,
@@ -829,6 +901,13 @@ class ServerManager {
       javaVersion: javaRes.majorVersion,
       installProgress: null,
     });
+
+    return this.getServerView(freshCfg);
+  }
+
+  /** Tracks a server process: its output, its failure to start and its end. */
+  private attachProcess(id: string, child: ChildProcessWithoutNullStreams, dir: string): void {
+    this.processes.set(id, child);
 
     const handleChunk = (stream: 'stdout' | 'stderr') => {
       let partial = '';
@@ -850,6 +929,7 @@ class ServerManager {
     child.stderr.on('data', handleChunk('stderr'));
 
     child.on('error', (err) => {
+      if (child.pid !== undefined) return; // It runs; the exit handler covers its end
       this.processes.delete(id);
       this.appendConsole(id, 'stderr', `Process error: ${err.message}`);
       this.updateState(id, {
@@ -892,8 +972,6 @@ class ServerManager {
             `Server exited unexpectedly with code ${code ?? signal}`,
       });
     });
-
-    return this.getServerView(freshCfg);
   }
 
   private parseServerLine(id: string, line: string): boolean {
@@ -1143,28 +1221,30 @@ class ServerManager {
       child.kill('SIGTERM');
     }
 
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => {
-        if (this.processes.has(id)) {
-          this.appendConsole(
-            id,
-            'stderr',
-            'Server did not stop within 30s, sending SIGTERM...'
-          );
-          child.kill('SIGTERM');
-          setTimeout(() => {
-            if (this.processes.has(id)) {
-              child.kill('SIGKILL');
-            }
-          }, 5000);
-        }
-        resolve();
-      }, 30_000);
+    // Resolve only after the process is really gone: a second one must never open the same world
+    if (await this.waitForExit(child, 30_000)) return;
+    this.appendConsole(id, 'stderr', 'Server did not stop within 30s, sending SIGTERM...');
+    child.kill('SIGTERM');
+    if (await this.waitForExit(child, 5_000)) return;
+    child.kill('SIGKILL');
+    await this.waitForExit(child, 10_000);
+  }
 
-      child.once('exit', () => {
+  private waitForExit(
+    child: ChildProcessWithoutNullStreams,
+    timeoutMs: number
+  ): Promise<boolean> {
+    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const onExit = () => {
         clearTimeout(timer);
-        resolve();
-      });
+        resolve(true);
+      };
+      const timer = setTimeout(() => {
+        child.off('exit', onExit);
+        resolve(false);
+      }, timeoutMs);
+      child.once('exit', onExit);
     });
   }
 
@@ -1175,33 +1255,39 @@ class ServerManager {
     return this.startServer(id);
   }
 
-  sendCommand(id: string, command: string): boolean {
-    const trimmed = command.trim();
-    if (!trimmed) return false;
+  /** Passes a command to the server without echoing it to the console. */
+  private writeCommand(id: string, command: string): boolean {
     if (this.bridgeActive.has(id)) {
       const bridgeUrl = process.env.MCSOA_IOS_JVM_BRIDGE;
       if (!bridgeUrl) return false;
-      this.appendConsole(id, 'system', `> ${trimmed}`);
       void fetch(`${bridgeUrl}/command`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serverId: id, command: trimmed }),
+        body: JSON.stringify({ serverId: id, command }),
       }).catch(() => {});
       return true;
     }
     const child = this.processes.get(id);
-    if (!child) return false;
-    this.appendConsole(id, 'system', `> ${trimmed}`);
-    child.stdin.write(`${trimmed}\n`);
+    if (!child?.stdin.writable) return false;
+    child.stdin.write(`${command}\n`);
     return true;
   }
 
+  sendCommand(id: string, command: string): boolean {
+    const trimmed = command.trim();
+    if (!trimmed || !(this.processes.has(id) || this.bridgeActive.has(id))) return false;
+    this.appendConsole(id, 'system', `> ${trimmed}`);
+    return this.writeCommand(id, trimmed);
+  }
+
   async deleteServer(id: string): Promise<boolean> {
-    relayClient.releaseSubdomain(id);
-    relayClient.disconnect(id);
+    this.assertFilesFree(id);
     if (this.processes.has(id) || this.bridgeActive.has(id)) {
       await this.stopServer(id);
+      if (this.processes.has(id)) throw new Error('The server process could not be stopped');
     }
+    relayClient.releaseSubdomain(id);
+    relayClient.disconnect(id);
     this.stopBridgePoller(id);
     this.states.delete(id);
     this.consoles.delete(id);

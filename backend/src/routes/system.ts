@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { resolveChild } from '../safePath.js';
 import { serverManager } from '../serverManager.js';
 import { DATA_DIR, RUNTIMES_DIR, getServerDir, store } from '../store.js';
 import {
@@ -231,10 +232,7 @@ systemRoutes.delete('/storage/runtime/:name', (c) => {
   if (!/^[a-zA-Z0-9._-]+$/.test(name)) {
     return c.json({ error: 'Invalid runtime name' }, 400);
   }
-  const target = path.resolve(RUNTIMES_DIR, name);
-  if (!target.startsWith(path.resolve(RUNTIMES_DIR))) {
-    return c.json({ error: 'Forbidden path' }, 403);
-  }
+  const target = resolveChild(RUNTIMES_DIR, name);
   if (!fs.existsSync(target)) {
     return c.json({ error: 'Runtime not found' }, 404);
   }
@@ -263,13 +261,10 @@ systemRoutes.delete('/storage/runtime/:name', (c) => {
 });
 
 systemRoutes.delete('/storage/backup/:serverId/:filename', (c) => {
-  const serverId = c.req.param('serverId').replace(/[^a-zA-Z0-9_-]/g, '');
-  const filename = path.basename(c.req.param('filename'));
-  const backupsRoot = path.resolve(DATA_DIR, 'backups');
-  const target = path.resolve(backupsRoot, serverId, filename);
-  if (!target.startsWith(backupsRoot)) {
-    return c.json({ error: 'Forbidden path' }, 403);
-  }
+  const target = resolveChild(
+    resolveChild(path.join(DATA_DIR, 'backups'), c.req.param('serverId')),
+    c.req.param('filename')
+  );
   if (!fs.existsSync(target)) {
     return c.json({ error: 'Backup not found' }, 404);
   }

@@ -1,14 +1,12 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { Hono } from 'hono';
+import { createTarGz, extractArchive, replaceDir } from '../archive.js';
 import { readServerProperties, writeServerProperties } from '../properties.js';
+import { resolveChild, resolveInside } from '../safePath.js';
 import { serverManager } from '../serverManager.js';
 import { getServerDir, store } from '../store.js';
-
-const execFileAsync = promisify(execFile);
 
 export const worldsRoutes = new Hono();
 
@@ -29,6 +27,12 @@ function dirSizeBytes(dir: string): number {
   return total;
 }
 
+function isWorldDir(dir: string): boolean {
+  return ['level.dat', 'region', 'dimensions', 'DIM-1', 'DIM1'].some((entry) =>
+    fs.existsSync(path.join(dir, entry))
+  );
+}
+
 function detectWorlds(serverDir: string, levelName: string) {
   if (!fs.existsSync(serverDir)) return [];
   const entries = fs.readdirSync(serverDir, { withFileTypes: true });
@@ -43,10 +47,7 @@ function detectWorlds(serverDir: string, levelName: string) {
     if (!d.isDirectory()) continue;
     const full = path.join(serverDir, d.name);
     const isWorld =
-      fs.existsSync(path.join(full, 'level.dat')) ||
-      fs.existsSync(path.join(full, 'region')) ||
-      fs.existsSync(path.join(full, 'DIM-1')) ||
-      fs.existsSync(path.join(full, 'DIM1')) ||
+      isWorldDir(full) ||
       d.name === levelName ||
       d.name === `${levelName}_nether` ||
       d.name === `${levelName}_the_end`;
@@ -90,9 +91,6 @@ worldsRoutes.post('/:id/worlds/regenerate', async (c) => {
   const id = c.req.param('id');
   const view = serverManager.getServerViewById(id);
   if (!view) return c.json({ error: 'Server not found' }, 404);
-  if (view.status !== 'offline' && view.status !== 'crashed') {
-    return c.json({ error: 'Stop the server before regenerating the world' }, 400);
-  }
 
   const body = (await c.req.json().catch(() => ({}))) as {
     seed?: string;
@@ -103,12 +101,11 @@ worldsRoutes.post('/:id/worlds/regenerate', async (c) => {
   const props = readServerProperties(dir, view.port, view.name);
   const levelName = props['level-name'] || 'world';
 
-  for (const name of [levelName, `${levelName}_nether`, `${levelName}_the_end`]) {
-    const target = path.join(dir, name);
-    if (fs.existsSync(target)) {
-      fs.rmSync(target, { recursive: true, force: true });
+  await serverManager.withServerStopped(id, 'world reset', async () => {
+    for (const name of [levelName, `${levelName}_nether`, `${levelName}_the_end`]) {
+      fs.rmSync(resolveInside(dir, name), { recursive: true, force: true });
     }
-  }
+  });
 
   const updates: Record<string, string> = {};
   if (typeof body.seed === 'string') updates['level-seed'] = body.seed;
@@ -122,33 +119,31 @@ worldsRoutes.post('/:id/worlds/regenerate', async (c) => {
   return c.json({ ok: true });
 });
 
-worldsRoutes.delete('/:id/worlds/:worldName', (c) => {
+worldsRoutes.delete('/:id/worlds/:worldName', async (c) => {
   const id = c.req.param('id');
-  const worldName = path.basename(c.req.param('worldName'));
-  const view = serverManager.getServerViewById(id);
-  if (!view) return c.json({ error: 'Server not found' }, 404);
-  if (view.status !== 'offline' && view.status !== 'crashed') {
-    return c.json({ error: 'Stop the server before deleting a world' }, 400);
-  }
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
 
-  const target = path.join(getServerDir(id), worldName);
-  if (!fs.existsSync(target)) return c.json({ error: 'World not found' }, 404);
-  fs.rmSync(target, { recursive: true, force: true });
+  const target = resolveChild(getServerDir(id), c.req.param('worldName'));
+  if (!isWorldDir(target)) return c.json({ error: 'World not found' }, 404);
+  await serverManager.withServerStopped(id, 'world deletion', async () => {
+    fs.rmSync(target, { recursive: true, force: true });
+  });
   return c.json({ ok: true });
 });
 
 worldsRoutes.get('/:id/worlds/:worldName/download', async (c) => {
   const id = c.req.param('id');
-  const worldName = path.basename(c.req.param('worldName'));
+  const worldName = c.req.param('worldName');
   if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
 
   const serverDir = getServerDir(id);
-  const worldDir = path.join(serverDir, worldName);
-  if (!fs.existsSync(worldDir)) return c.json({ error: 'World not found' }, 404);
+  if (!isWorldDir(resolveChild(serverDir, worldName))) return c.json({ error: 'World not found' }, 404);
 
   const tmpFile = path.join(os.tmpdir(), `mc_world_${id}_${Date.now()}.tar.gz`);
   try {
-    await execFileAsync('tar', ['-czf', tmpFile, '-C', serverDir, worldName]);
+    await serverManager.withFrozenWorld(id, () =>
+      createTarGz(tmpFile, serverDir, [worldName], ['session.lock'])
+    );
     const buf = fs.readFileSync(tmpFile);
     return new Response(buf, {
       headers: {
@@ -165,9 +160,7 @@ worldsRoutes.post('/:id/worlds/upload', async (c) => {
   const id = c.req.param('id');
   const view = serverManager.getServerViewById(id);
   if (!view) return c.json({ error: 'Server not found' }, 404);
-  if (view.status !== 'offline' && view.status !== 'crashed') {
-    return c.json({ error: 'Stop the server before uploading a world' }, 400);
-  }
+  serverManager.assertStopped(id, 'world upload');
 
   const formData = await c.req.formData();
   const file = formData.get('file');
@@ -178,33 +171,23 @@ worldsRoutes.post('/:id/worlds/upload', async (c) => {
   const serverDir = getServerDir(id);
   const props = readServerProperties(serverDir, view.port, view.name);
   const levelName = props['level-name'] || 'world';
-  const targetDir = path.join(serverDir, levelName);
+  const targetDir = resolveInside(serverDir, levelName);
 
-  const tmpArchive = path.join(
-    os.tmpdir(),
-    `mc_upload_${Date.now()}_${path.basename(file.name)}`
-  );
-  const tmpExtract = path.join(os.tmpdir(), `mc_extract_${Date.now()}`);
+  const kind = /\.(?:tar\.gz|tgz)$/i.test(file.name)
+    ? 'tar.gz'
+    : /\.zip$/i.test(file.name)
+    ? 'zip'
+    : null;
+  if (!kind) return c.json({ error: 'Upload a .zip or .tar.gz world archive' }, 400);
+
+  const stamp = `${id}-${Date.now()}`;
+  const tmpArchive = path.join(os.tmpdir(), `mc_upload_${stamp}.${kind}`);
+  // Next to the server folder, so putting it in place is a plain rename
+  const tmpExtract = path.join(path.dirname(serverDir), `.upload-${stamp}`);
 
   try {
     fs.writeFileSync(tmpArchive, Buffer.from(await file.arrayBuffer()));
-    fs.mkdirSync(tmpExtract, { recursive: true });
-
-    if (file.name.endsWith('.tar.gz') || file.name.endsWith('.tgz')) {
-      await execFileAsync('tar', ['-xzf', tmpArchive, '-C', tmpExtract]);
-    } else if (file.name.endsWith('.zip')) {
-      if (process.platform === 'win32') {
-        await execFileAsync('powershell', [
-          '-NoProfile',
-          '-Command',
-          `Expand-Archive -Force -Path '${tmpArchive}' -DestinationPath '${tmpExtract}'`,
-        ]);
-      } else {
-        await execFileAsync('unzip', ['-q', '-o', tmpArchive, '-d', tmpExtract]);
-      }
-    } else {
-      return c.json({ error: 'Upload a .zip or .tar.gz world archive' }, 400);
-    }
+    await extractArchive(tmpArchive, tmpExtract, kind);
 
     // If archive has a single top-level folder containing level.dat, unwrap it
     let sourceDir = tmpExtract;
@@ -217,8 +200,13 @@ worldsRoutes.post('/:id/worlds/upload', async (c) => {
       sourceDir = path.join(tmpExtract, topEntries[0].name);
     }
 
-    fs.rmSync(targetDir, { recursive: true, force: true });
-    fs.cpSync(sourceDir, targetDir, { recursive: true });
+    if (!isWorldDir(sourceDir)) {
+      return c.json({ error: 'The archive does not contain a Minecraft world (level.dat)' }, 400);
+    }
+    await serverManager.withServerStopped(id, 'world upload', async () => {
+      fs.mkdirSync(path.dirname(targetDir), { recursive: true });
+      replaceDir(sourceDir, targetDir);
+    });
 
     return c.json({ ok: true, world: levelName });
   } catch (err) {

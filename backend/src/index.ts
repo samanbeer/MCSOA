@@ -47,6 +47,7 @@ const FRONTEND_DIST = path.join(PROJECT_ROOT, 'frontend', 'dist');
 const app = new Hono();
 
 app.use('/api/*', authMiddleware);
+app.onError((err, c) => c.json({ error: err.message }, 400));
 
 function readCoreVersion(): string {
   try {

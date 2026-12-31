@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
+import { extractArchive } from './archive.js';
 import { RUNTIMES_DIR } from './store.js';
 import { setSystemJavaVersionCache } from './system.js';
 
@@ -225,15 +226,7 @@ export async function ensureJavaRuntime(
 
   onProgress?.(90, `Extracting Java ${requiredMajor} runtime...`);
 
-  if (ext === 'tar.gz') {
-    await execFileAsync('tar', ['-xzf', archivePath, '-C', runtimeDir]);
-  } else {
-    await execFileAsync('powershell', [
-      '-NoProfile',
-      '-Command',
-      `Expand-Archive -Force -Path '${archivePath}' -DestinationPath '${runtimeDir}'`,
-    ]);
-  }
+  await extractArchive(archivePath, runtimeDir, ext);
 
   fs.rmSync(archivePath, { force: true });
 

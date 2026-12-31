@@ -44,9 +44,13 @@ export function AccessPage({ onLoginRequired }: AccessPageProps) {
     e.preventDefault();
     setError(null);
     try {
-      await api.createUser(username.trim(), password, role);
+      const res = await api.createUser(username.trim(), password, role);
       setUsername('');
       setPassword('');
+      if (!enabled && res.enabled) {
+        onLoginRequired?.();
+        return;
+      }
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -124,7 +128,7 @@ export function AccessPage({ onLoginRequired }: AccessPageProps) {
             </div>
             <div className="option-desc">
               {allowLanAccess
-                ? `Other devices on your Wi-Fi can open this panel at http://${lanIp || 'this-device'}:${window.location.port || '3000'} (password login is enforced).`
+                ? `Other devices on your Wi-Fi can open this panel at http://${lanIp || 'this-device'}:${window.location.port || '3000'} (password login is enforced).${users.length === 0 ? ' Add an admin below first; until then only this device can use the panel.' : ''}`
                 : isMobile
                 ? 'Private by default on mobile — dashboard is accessible only on this device. Enabling LAN access requires a dashboard password below.'
                 : 'Dashboard is accessible only from this device (localhost). Enabling LAN access requires a dashboard password below.'}
@@ -194,11 +198,11 @@ export function AccessPage({ onLoginRequired }: AccessPageProps) {
             type="password"
             className="option-input"
             style={{ flex: '1 1 160px' }}
-            placeholder="Password (min 4 chars)"
+            placeholder="Password (min 8 chars)"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            minLength={4}
+            minLength={8}
           />
           <select
             className="option-select"

@@ -171,6 +171,7 @@ EOF
   ok "MCSOA is ready!"
   echo -e "  ${BOLD}Start manually:${NC} PORT=$PORT_NUM $INSTALL_DIR/start.sh"
   echo -e "  ${BOLD}Open in browser:${NC} http://${LAN_IP}:${PORT_NUM}/server"
+  echo -e "  ${BOLD}Setup code (first visit from another device):${NC} cat $INSTALL_DIR/data/setup-code.txt"
   exit 0
 fi
 

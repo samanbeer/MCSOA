@@ -1,8 +1,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
+import { LoginThrottle } from '../loginThrottle.js';
+import { getRequestContext } from '../requestContext.js';
 import { DATA_DIR, ensureDataDirs } from '../store.js';
 import { detectLanIp } from '../system.js';
 
@@ -38,6 +41,22 @@ export function isMobileEnvironment(): boolean {
 }
 
 const AUTH_FILE = path.join(DATA_DIR, 'auth.json');
+const SETUP_CODE_FILE = path.join(DATA_DIR, 'setup-code.txt');
+const MIN_PASSWORD_LENGTH = 8;
+
+const scrypt = promisify(crypto.scrypt) as (
+  password: string,
+  salt: string,
+  keylen: number
+) => Promise<Buffer>;
+const throttle = new LoginThrottle();
+
+/** Equal-time comparison, so response timing reveals nothing about the expected value. */
+function safeEqual(a: string, b: string): boolean {
+  const ha = crypto.createHash('sha256').update(a).digest();
+  const hb = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 
 function loadAuth(): AuthConfig {
   ensureDataDirs();
@@ -57,6 +76,11 @@ function loadAuth(): AuthConfig {
     if (typeof parsed.allowLanAccess !== 'boolean') {
       parsed.allowLanAccess = defaultLan;
     }
+    // Managing users needs an admin. Older versions let any role do it, so an install could
+    // have been left without one.
+    if (parsed.users.length > 0 && !parsed.users.some((u) => u.role === 'admin')) {
+      parsed.users[0].role = 'admin';
+    }
     return parsed;
   } catch {
     return {
@@ -74,19 +98,52 @@ export function isLanAccessAllowed(): boolean {
   return authConfig.allowLanAccess ?? !isMobileEnvironment();
 }
 
-export function isLoopbackIp(rawIp: string | null | undefined): boolean {
-  if (!rawIp) return true;
-  const ip = rawIp.trim();
-  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1' || ip === 'localhost';
-}
-
 function saveAuth(): void {
   ensureDataDirs();
-  fs.writeFileSync(AUTH_FILE, JSON.stringify(authConfig, null, 2), 'utf-8');
+  const tmp = `${AUTH_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(authConfig, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  fs.renameSync(tmp, AUTH_FILE);
+  if (authConfig.users.length > 0) fs.rmSync(SETUP_CODE_FILE, { force: true });
 }
 
-function hashPassword(password: string, salt: string): string {
-  return crypto.scryptSync(password, salt, 64).toString('hex');
+/**
+ * Until the first user exists, only this device can use the panel. Another device on the network
+ * may create that first user, but only with this code, which is readable on the host alone.
+ */
+export function ensureSetupCode(): { code: string; file: string } | null {
+  if (authConfig.users.length > 0 || !isLanAccessAllowed()) return null;
+  ensureDataDirs();
+  let code = '';
+  try {
+    code = fs.readFileSync(SETUP_CODE_FILE, 'utf-8').trim();
+  } catch {
+    // Not created yet
+  }
+  if (code.length < 8) {
+    code = crypto.randomBytes(5).toString('hex').toUpperCase();
+    fs.writeFileSync(SETUP_CODE_FILE, `${code}\n`, { encoding: 'utf-8', mode: 0o600 });
+  }
+  return { code, file: SETUP_CODE_FILE };
+}
+
+async function hashPassword(password: string, salt: string): Promise<string> {
+  return (await scrypt(password, salt, 64)).toString('hex');
+}
+
+async function createStoredUser(
+  username: string,
+  password: string,
+  role: UserRole
+): Promise<StoredUser> {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return {
+    id: crypto.randomUUID(),
+    username,
+    role,
+    salt,
+    hash: await hashPassword(password, salt),
+    createdAt: new Date().toISOString(),
+  };
 }
 
 function signToken(user: StoredUser): string {
@@ -105,7 +162,13 @@ function signToken(user: StoredUser): string {
   return `${payload}.${sig}`;
 }
 
-export function verifyToken(token: string): { sub: string; username: string; role: UserRole } | null {
+export interface Session {
+  sub: string;
+  username: string;
+  role: UserRole;
+}
+
+export function verifyToken(token: string): Session | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -113,7 +176,7 @@ export function verifyToken(token: string): { sub: string; username: string; rol
     .createHmac('sha256', authConfig.secret)
     .update(payload)
     .digest('base64url');
-  if (sig !== expected) return null;
+  if (!safeEqual(sig, expected)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8')) as {
       sub: string;
@@ -122,43 +185,75 @@ export function verifyToken(token: string): { sub: string; username: string; rol
       exp: number;
     };
     if (Date.now() > parsed.exp) return null;
-    return { sub: parsed.sub, username: parsed.username, role: parsed.role };
+    // The stored user decides, so deleting a user or changing a role applies at once
+    const user = authConfig.users.find((u) => u.id === parsed.sub);
+    return user ? { sub: user.id, username: user.username, role: user.role } : null;
   } catch {
     return null;
   }
 }
 
-function extractToken(c: Context): string | null {
-  const authHeader = c.req.header('Authorization');
+type HeaderGetter = (name: string) => string | null | undefined;
+
+export function extractToken(header: HeaderGetter): string | null {
+  const authHeader = header('authorization');
   if (authHeader?.startsWith('Bearer ')) {
     return authHeader.slice(7).trim();
   }
-  const cookie = c.req.header('Cookie') ?? '';
-  const match = cookie.match(/(?:^|;\s*)mc_token=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
+  const match = (header('cookie') ?? '').match(/(?:^|;\s*)mc_token=([^;]+)/);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+/** The one rule for who must sign in, shared by the REST API and the WebSocket. */
+export function isLoginRequired(isLocal: boolean): boolean {
+  return !isLocal || (authConfig.enabled && authConfig.users.length > 0);
+}
+
+/** What a caller may do right now, or null when it has to sign in first. */
+export function resolveRole(isLocal: boolean, token: string | null): UserRole | null {
+  if (!isLoginRequired(isLocal)) return 'admin';
+  return (token ? verifyToken(token)?.role : null) ?? null;
+}
+
+const PUBLIC_PATHS = new Set([
+  '/api/health',
+  '/api/auth/status',
+  '/api/auth/login',
+  '/api/auth/logout',
+  '/api/auth/setup',
+]);
+
+/** Settings of the whole installation rather than of one Minecraft server. */
+function isAdminOnly(method: string, reqPath: string): boolean {
+  if (reqPath.startsWith('/api/auth/')) return true;
+  if (method === 'GET') return false;
+  return reqPath === '/api/system/telemetry-settings' || reqPath.endsWith('/content/settings');
 }
 
 export async function authMiddleware(c: Context, next: Next) {
-  if (!authConfig.enabled || authConfig.users.length === 0) {
-    return next();
+  if (PUBLIC_PATHS.has(c.req.path)) return next();
+  const { isLocal } = getRequestContext(c.req.raw);
+  const role = resolveRole(isLocal, extractToken((name) => c.req.header(name)));
+  if (!role) {
+    return c.json(
+      {
+        error: 'Authentication required',
+        authRequired: true,
+        setupRequired: authConfig.users.length === 0,
+      },
+      401
+    );
   }
-  const reqPath = c.req.path;
-  if (
-    reqPath === '/api/health' ||
-    reqPath === '/api/auth/status' ||
-    reqPath === '/api/auth/login' ||
-    reqPath === '/api/auth/logout'
-  ) {
-    return next();
-  }
-  const token = extractToken(c);
-  const session = token ? verifyToken(token) : null;
-  if (!session) {
-    return c.json({ error: 'Authentication required', authRequired: true }, 401);
-  }
-  // Viewer role is read-only
-  if (session.role === 'viewer' && c.req.method !== 'GET') {
+  if (role === 'viewer' && c.req.method !== 'GET') {
     return c.json({ error: 'Viewer role is read-only' }, 403);
+  }
+  if (role !== 'admin' && isAdminOnly(c.req.method, c.req.path)) {
+    return c.json({ error: 'Only an admin can manage access and app settings' }, 403);
   }
   return next();
 }
@@ -166,24 +261,20 @@ export async function authMiddleware(c: Context, next: Next) {
 export const accessRoutes = new Hono();
 
 accessRoutes.get('/status', (c) => {
-  const token = extractToken(c);
+  const { isLocal } = getRequestContext(c.req.raw);
+  const token = extractToken((name) => c.req.header(name));
   const user = token ? verifyToken(token) : null;
+  const required = isLoginRequired(isLocal);
   return c.json({
-    enabled: authConfig.enabled,
+    enabled: required,
     hasUsers: authConfig.users.length > 0,
-    authenticated: !authConfig.enabled || Boolean(user),
+    setupRequired: required && authConfig.users.length === 0,
+    authenticated: !required || Boolean(user),
     user,
   });
 });
 
-accessRoutes.post('/login', async (c) => {
-  const body = (await c.req.json()) as { username?: string; password?: string };
-  const username = body.username?.trim().toLowerCase();
-  const password = body.password ?? '';
-  const user = authConfig.users.find((u) => u.username.toLowerCase() === username);
-  if (!user || hashPassword(password, user.salt) !== user.hash) {
-    return c.json({ error: 'Invalid username or password' }, 401);
-  }
+function startSession(c: Context, user: StoredUser) {
   const token = signToken(user);
   c.header(
     'Set-Cookie',
@@ -194,6 +285,67 @@ accessRoutes.post('/login', async (c) => {
     token,
     user: { sub: user.id, username: user.username, role: user.role },
   });
+}
+
+function tooManyAttempts(c: Context, seconds: number) {
+  c.header('Retry-After', String(seconds));
+  return c.json({ error: `Too many failed attempts. Try again in ${seconds} s.` }, 429);
+}
+
+accessRoutes.post('/login', async (c) => {
+  const { clientIp } = getRequestContext(c.req.raw);
+  const wait = throttle.retryAfter(clientIp);
+  if (wait > 0) return tooManyAttempts(c, wait);
+
+  const body = (await c.req.json()) as { username?: string; password?: string };
+  const username = body.username?.trim().toLowerCase();
+  const password = body.password ?? '';
+  // Counted up front, so parallel guesses cannot slip through while hashing runs
+  throttle.fail(clientIp);
+  const user = authConfig.users.find((u) => u.username.toLowerCase() === username);
+  // Hash even for unknown names, so timing does not reveal which users exist
+  const hash = await hashPassword(password, user?.salt ?? 'unknown-user');
+  if (!user || !safeEqual(hash, user.hash)) {
+    return c.json({ error: 'Invalid username or password' }, 401);
+  }
+  throttle.succeed(clientIp);
+  return startSession(c, user);
+});
+
+/** Creates the first admin. From another device it needs the code stored on the host. */
+accessRoutes.post('/setup', async (c) => {
+  const { clientIp, isLocal } = getRequestContext(c.req.raw);
+  if (authConfig.users.length > 0) {
+    return c.json({ error: 'The panel is already set up. Sign in instead.' }, 409);
+  }
+  const wait = throttle.retryAfter(clientIp);
+  if (wait > 0) return tooManyAttempts(c, wait);
+
+  const body = (await c.req.json()) as { username?: string; password?: string; code?: string };
+  if (!isLocal) {
+    const setup = ensureSetupCode();
+    if (!setup || !safeEqual((body.code ?? '').trim().toUpperCase(), setup.code)) {
+      throttle.fail(clientIp);
+      return c.json({ error: 'Wrong setup code' }, 403);
+    }
+  }
+  const username = body.username?.trim();
+  const password = body.password ?? '';
+  if (!username || password.length < MIN_PASSWORD_LENGTH) {
+    return c.json(
+      { error: `Username and password (min ${MIN_PASSWORD_LENGTH} chars) are required` },
+      400
+    );
+  }
+  const user = await createStoredUser(username, password, 'admin');
+  if (authConfig.users.length > 0) {
+    return c.json({ error: 'The panel is already set up. Sign in instead.' }, 409);
+  }
+  authConfig.users.push(user);
+  authConfig.enabled = true;
+  saveAuth();
+  throttle.succeed(clientIp);
+  return startSession(c, user);
 });
 
 accessRoutes.post('/logout', (c) => {
@@ -248,30 +400,31 @@ accessRoutes.post('/users', async (c) => {
   };
   const username = body.username?.trim();
   const password = body.password ?? '';
-  const role: UserRole = body.role && ['admin', 'operator', 'viewer'].includes(body.role)
+  const isFirstUser = authConfig.users.length === 0;
+  // The first user must be able to manage the rest
+  const role: UserRole = isFirstUser
+    ? 'admin'
+    : body.role && ['admin', 'operator', 'viewer'].includes(body.role)
     ? body.role
     : 'operator';
 
-  if (!username || password.length < 4) {
-    return c.json({ error: 'Username and password (min 4 chars) are required' }, 400);
+  if (!username || password.length < MIN_PASSWORD_LENGTH) {
+    return c.json(
+      { error: `Username and password (min ${MIN_PASSWORD_LENGTH} chars) are required` },
+      400
+    );
   }
   if (authConfig.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
     return c.json({ error: 'User already exists' }, 409);
   }
 
-  const salt = crypto.randomBytes(16).toString('hex');
-  const user: StoredUser = {
-    id: crypto.randomUUID(),
-    username,
-    role,
-    salt,
-    hash: hashPassword(password, salt),
-    createdAt: new Date().toISOString(),
-  };
+  const user = await createStoredUser(username, password, role);
   authConfig.users.push(user);
+  if (isFirstUser && isLanAccessAllowed()) authConfig.enabled = true;
   saveAuth();
 
   return c.json({
+    enabled: authConfig.enabled,
     user: { id: user.id, username: user.username, role: user.role, createdAt: user.createdAt },
   });
 });
@@ -279,7 +432,11 @@ accessRoutes.post('/users', async (c) => {
 accessRoutes.delete('/users/:id', (c) => {
   const id = c.req.param('id');
   const before = authConfig.users.length;
-  authConfig.users = authConfig.users.filter((u) => u.id !== id);
+  const others = authConfig.users.filter((u) => u.id !== id);
+  if (others.length > 0 && !others.some((u) => u.role === 'admin')) {
+    return c.json({ error: 'At least one admin has to remain' }, 400);
+  }
+  authConfig.users = others;
   if (authConfig.users.length === 0) {
     authConfig.enabled = false;
     authConfig.allowLanAccess = false;

@@ -1,7 +1,7 @@
-import { Lock } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getWsUrl } from './api';
 import { CreateServerModal } from './components/CreateServerModal';
+import { LoginScreen } from './components/LoginScreen';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -58,9 +58,7 @@ function tabFromPath(pathname: string): NavTab | null {
 
 export default function App() {
   const [authRequired, setAuthRequired] = useState(false);
-  const [loginUser, setLoginUser] = useState('');
-  const [loginPass, setLoginPass] = useState('');
-  const [loginError, setLoginError] = useState<string | null>(null);
+  const [setupRequired, setSetupRequired] = useState(false);
 
   const [system, setSystem] = useState<SystemStats | null>(null);
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPoint[]>([]);
@@ -95,6 +93,7 @@ export default function App() {
   const loadInitialData = useCallback(async () => {
     const auth = await api.getAuthStatus().catch(() => null);
     if (auth && auth.enabled && !auth.authenticated) {
+      setSetupRequired(auth.setupRequired);
       setAuthRequired(true);
       return;
     }
@@ -210,7 +209,11 @@ export default function App() {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (evt) => {
+        if (evt.code === 4401) {
+          // Signed out on the server: show the login instead of reconnecting forever
+          void loadInitialData();
+        }
         if (!closed) {
           reconnectTimer = setTimeout(connect, 2000);
         }
@@ -223,7 +226,7 @@ export default function App() {
       if (reconnectTimer) clearTimeout(reconnectTimer);
       wsRef.current?.close();
     };
-  }, [authRequired]);
+  }, [authRequired, loadInitialData]);
 
   useEffect(() => {
     if (!selectedServerId || authRequired) return;
@@ -242,18 +245,6 @@ export default function App() {
       )
       .catch(() => {});
   }, [selectedServerId, authRequired]);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError(null);
-    try {
-      await api.login(loginUser.trim(), loginPass);
-      setLoginPass('');
-      await loadInitialData();
-    } catch (err) {
-      setLoginError(err instanceof Error ? err.message : String(err));
-    }
-  };
 
   const handleServerUpdated = useCallback((updated: ServerView) => {
     setServers((prev) => {
@@ -353,54 +344,7 @@ export default function App() {
   );
 
   if (authRequired) {
-    return (
-      <div
-        style={{
-          minHeight: '100vh',
-          background: '#111214',
-          display: 'grid',
-          placeItems: 'center',
-          padding: 16,
-        }}
-      >
-        <form className="modal-card" style={{ maxWidth: 400 }} onSubmit={handleLogin}>
-          <div className="modal-header">
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Lock size={18} color="#26b832" />
-              Sign in to MCSOA
-            </span>
-          </div>
-          <div className="modal-body">
-            {loginError && <div className="alert-error">{loginError}</div>}
-            <div className="form-field">
-              <label>Username</label>
-              <input
-                className="option-input"
-                value={loginUser}
-                onChange={(e) => setLoginUser(e.target.value)}
-                required
-                autoFocus
-              />
-            </div>
-            <div className="form-field">
-              <label>Password</label>
-              <input
-                type="password"
-                className="option-input"
-                value={loginPass}
-                onChange={(e) => setLoginPass(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-          <div className="modal-footer">
-            <button type="submit" className="btn-green" style={{ width: '100%', justifyContent: 'center' }}>
-              Sign In
-            </button>
-          </div>
-        </form>
-      </div>
-    );
+    return <LoginScreen setup={setupRequired} onSignedIn={loadInitialData} />;
   }
 
   const renderMain = () => {
@@ -425,9 +369,7 @@ export default function App() {
       return (
         <AccessPage
           onLoginRequired={() => {
-            setLoginUser('');
-            setLoginPass('');
-            setLoginError(null);
+            setSetupRequired(false);
             setAuthRequired(true);
           }}
         />

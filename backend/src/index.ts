@@ -1,14 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
-import { cors } from 'hono/cors';
 import { detectSystemJava } from './javaManager.js';
 import { relayClient } from './relayClient.js';
 import {
   accessRoutes,
   authMiddleware,
+  ensureSetupCode,
+  extractToken,
   isLanAccessAllowed,
-  isLoopbackIp,
+  resolveRole,
 } from './routes/access.js';
 import { backupsRoutes } from './routes/backups.js';
 import { contentRoutes } from './routes/content.js';
@@ -21,6 +22,13 @@ import { softwareRoutes } from './routes/software.js';
 import { systemRoutes } from './routes/system.js';
 import { tunnelsRoutes } from './routes/tunnels.js';
 import { worldsRoutes } from './routes/worlds.js';
+import {
+  describeRequest,
+  isLoopbackIp,
+  getRequestContext,
+  isSameOrigin,
+  setRequestContext,
+} from './requestContext.js';
 import { serverManager } from './serverManager.js';
 import { PROJECT_ROOT } from './store.js';
 import {
@@ -38,7 +46,6 @@ const FRONTEND_DIST = path.join(PROJECT_ROOT, 'frontend', 'dist');
 
 const app = new Hono();
 
-app.use('/api/*', cors());
 app.use('/api/*', authMiddleware);
 
 function readCoreVersion(): string {
@@ -170,6 +177,29 @@ app.get('*', (c) => {
 // Unified WebSocket hub supporting both Bun native WebSockets and Node `ws`
 interface WsClient {
   send(data: string): void;
+  close(code?: number, reason?: string): void;
+}
+
+interface WsSession {
+  isLocal: boolean;
+  token: string | null;
+}
+
+// Sessions are checked on every use, so signing out users or enabling login cuts open sockets off
+const wsSessions = new WeakMap<WsClient, WsSession>();
+
+function getWsRole(client: WsClient) {
+  const session = wsSessions.get(client);
+  return session ? resolveRole(session.isLocal, session.token) : null;
+}
+
+function dropWsClient(client: WsClient): void {
+  wsClients.delete(client);
+  try {
+    client.close(4401, 'Authentication required');
+  } catch {
+    // Already closed
+  }
 }
 
 const wsClients = new Set<WsClient>();
@@ -178,6 +208,10 @@ function broadcastEvent(event: WsEvent): void {
   if (wsClients.size === 0) return;
   const payload = JSON.stringify(event);
   for (const client of wsClients) {
+    if (!getWsRole(client)) {
+      dropWsClient(client);
+      continue;
+    }
     try {
       client.send(payload);
     } catch {
@@ -187,6 +221,11 @@ function broadcastEvent(event: WsEvent): void {
 }
 
 function handleClientMessage(client: WsClient, raw: string): void {
+  const role = getWsRole(client);
+  if (!role) {
+    dropWsClient(client);
+    return;
+  }
   try {
     const msg = JSON.parse(raw) as {
       type?: string;
@@ -201,7 +240,7 @@ function handleClientMessage(client: WsClient, raw: string): void {
         lines,
       };
       client.send(JSON.stringify(reply));
-    } else if (msg.type === 'command' && msg.serverId && msg.command) {
+    } else if (msg.type === 'command' && role !== 'viewer' && msg.serverId && msg.command) {
       serverManager.sendCommand(msg.serverId, msg.command);
     }
   } catch {
@@ -241,6 +280,48 @@ function buildInternalStatusPayload() {
   };
 }
 
+function nodeHeader(req: import('node:http').IncomingMessage) {
+  return (name: string) => {
+    const value = req.headers[name];
+    return Array.isArray(value) ? value.join(', ') : value;
+  };
+}
+
+/** Checks shared by both runtimes. Returns a response when the request must not go further. */
+function guardRequest(req: Request, peerIp: string | null | undefined): Response | null {
+  const header = (name: string) => req.headers.get(name);
+  const ctx = describeRequest(peerIp, header);
+  setRequestContext(req, ctx);
+  const { pathname } = new URL(req.url);
+  const isWebSocket = pathname === '/ws';
+
+  if ((isWebSocket || (req.method !== 'GET' && req.method !== 'HEAD')) && !isSameOrigin(header)) {
+    return Response.json({ error: 'Cross-origin request blocked' }, { status: 403 });
+  }
+  if (pathname.startsWith('/api/internal/')) {
+    if (!ctx.isLocal) return new Response('Forbidden', { status: 403 });
+    if (req.method === 'GET' && pathname === '/api/internal/status') {
+      return Response.json(buildInternalStatusPayload(), {
+        headers: { 'Cache-Control': 'no-store' },
+      });
+    }
+    if (req.method === 'POST' && pathname === '/api/internal/shutdown') {
+      setTimeout(() => void shutdown('LOOPBACK_API'), 80);
+      return Response.json({ ok: true });
+    }
+  }
+  if (!isLanAccessAllowed() && !isLoopbackIp(peerIp)) {
+    return new Response(
+      'MCSOA Dashboard LAN access is disabled on this device. Enable "Allow LAN Dashboard Access" in MCSOA -> Access.',
+      { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
+    );
+  }
+  if (isWebSocket && !resolveRole(ctx.isLocal, extractToken(header))) {
+    return Response.json({ error: 'Authentication required' }, { status: 401 });
+  }
+  return null;
+}
+
 async function startServer(): Promise<void> {
   const bunGlobal = (
     globalThis as unknown as {
@@ -251,12 +332,12 @@ async function startServer(): Promise<void> {
           fetch: (
             req: Request,
             server: {
-              upgrade: (req: Request) => boolean;
+              upgrade: (req: Request, opts: { data: WsSession }) => boolean;
               requestIP?: (req: Request) => { address: string } | null;
             }
           ) => Response | Promise<Response> | undefined;
           websocket: {
-            open: (ws: WsClient) => void;
+            open: (ws: WsClient & { data: WsSession }) => void;
             close: (ws: WsClient) => void;
             message: (ws: WsClient, message: string | Uint8Array) => void;
           };
@@ -270,35 +351,12 @@ async function startServer(): Promise<void> {
       hostname: HOST,
       port: PORT,
       fetch(req, server) {
-        const clientIp = server.requestIP?.(req)?.address;
-        const url = new URL(req.url);
-        if (req.method === 'GET' && url.pathname === '/api/internal/status') {
-          if (!isLoopbackIp(clientIp)) {
-            return new Response('Forbidden', { status: 403 });
-          }
-          return new Response(JSON.stringify(buildInternalStatusPayload()), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-          });
-        }
-        if (req.method === 'POST' && url.pathname === '/api/internal/shutdown') {
-          if (!isLoopbackIp(clientIp)) {
-            return new Response('Forbidden', { status: 403 });
-          }
-          setTimeout(() => void shutdown('LOOPBACK_API'), 80);
-          return new Response(JSON.stringify({ ok: true }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
-        if (!isLanAccessAllowed() && !isLoopbackIp(clientIp)) {
-          return new Response(
-            'MCSOA Dashboard LAN access is disabled on this device. Enable "Allow LAN Dashboard Access" in MCSOA -> Access.',
-            { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
-          );
-        }
-        if (url.pathname === '/ws') {
-          if (server.upgrade(req)) {
+        const blocked = guardRequest(req, server.requestIP?.(req)?.address);
+        if (blocked) return blocked;
+        if (new URL(req.url).pathname === '/ws') {
+          const header = (name: string) => req.headers.get(name);
+          const { isLocal } = getRequestContext(req);
+          if (server.upgrade(req, { data: { isLocal, token: extractToken(header) } })) {
             return undefined;
           }
           return new Response('WebSocket upgrade failed', { status: 400 });
@@ -307,6 +365,7 @@ async function startServer(): Promise<void> {
       },
       websocket: {
         open(ws) {
+          wsSessions.set(ws, ws.data);
           wsClients.add(ws);
           const stats = getSystemStats();
           ws.send(
@@ -351,33 +410,8 @@ async function startServer(): Promise<void> {
     const httpServer = serve({
       fetch: (req, env) => {
         const incoming = (env as { incoming?: { socket?: { remoteAddress?: string } } })?.incoming;
-        const clientIp = incoming?.socket?.remoteAddress;
-        const url = new URL(req.url);
-        if (req.method === 'GET' && url.pathname === '/api/internal/status') {
-          if (!isLoopbackIp(clientIp)) {
-            return new Response('Forbidden', { status: 403 });
-          }
-          return new Response(JSON.stringify(buildInternalStatusPayload()), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-          });
-        }
-        if (req.method === 'POST' && url.pathname === '/api/internal/shutdown') {
-          if (!isLoopbackIp(clientIp)) {
-            return new Response('Forbidden', { status: 403 });
-          }
-          setTimeout(() => void shutdown('LOOPBACK_API'), 80);
-          return new Response(JSON.stringify({ ok: true }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        }
-        if (!isLanAccessAllowed() && !isLoopbackIp(clientIp)) {
-          return new Response(
-            'MCSOA Dashboard LAN access is disabled on this device. Enable "Allow LAN Dashboard Access" in MCSOA -> Access.',
-            { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }
-          );
-        }
+        const blocked = guardRequest(req, incoming?.socket?.remoteAddress);
+        if (blocked) return blocked;
         return app.fetch(req, env);
       },
       hostname: HOST,
@@ -387,20 +421,27 @@ async function startServer(): Promise<void> {
     const wss = new WebSocketServer({
       server: httpServer as unknown as import('node:http').Server,
       path: '/ws',
+      verifyClient: ({ req }: { req: import('node:http').IncomingMessage }) => {
+        const header = nodeHeader(req);
+        const peerIp = req.socket.remoteAddress;
+        if (!isLanAccessAllowed() && !isLoopbackIp(peerIp)) return false;
+        const { isLocal } = describeRequest(peerIp, header);
+        return isSameOrigin(header) && Boolean(resolveRole(isLocal, extractToken(header)));
+      },
     });
 
     wss.on('connection', (ws, req) => {
-      if (!isLanAccessAllowed() && !isLoopbackIp(req.socket.remoteAddress)) {
-        ws.close(4003, 'LAN dashboard access is disabled');
-        return;
-      }
       const client: WsClient = {
         send: (data: string) => {
           if (ws.readyState === ws.OPEN) {
             ws.send(data);
           }
         },
+        close: (code, reason) => ws.close(code, reason),
       };
+      const header = nodeHeader(req);
+      const { isLocal } = describeRequest(req.socket.remoteAddress, header);
+      wsSessions.set(client, { isLocal, token: extractToken(header) });
       wsClients.add(client);
       client.send(JSON.stringify({ type: 'system:stats', stats: getSystemStats() }));
 
@@ -419,6 +460,11 @@ async function startServer(): Promise<void> {
   console.log(`  Local:   http://localhost:${PORT}`);
   console.log(`  Network: http://${lanIp}:${PORT}`);
   console.log(`========================================\n`);
+  const setup = ensureSetupCode();
+  if (setup) {
+    console.log(`[MCSOA] No admin yet. To set up the panel from another device, use this code:`);
+    console.log(`[MCSOA]   ${setup.code}   (also in ${setup.file})\n`);
+  }
 }
 
 let shuttingDown = false;

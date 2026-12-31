@@ -42,6 +42,7 @@ export const api = {
     request<{
       enabled: boolean;
       hasUsers: boolean;
+      setupRequired: boolean;
       authenticated: boolean;
       user: AuthUser | null;
     }>('/api/auth/status'),
@@ -49,6 +50,11 @@ export const api = {
     request<{ ok: boolean; user: AuthUser }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
+    }),
+  setupAdmin: (username: string, password: string, code: string) =>
+    request<{ ok: boolean; user: AuthUser }>('/api/auth/setup', {
+      method: 'POST',
+      body: JSON.stringify({ username, password, code }),
     }),
   logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
   listUsers: () =>
@@ -65,7 +71,7 @@ export const api = {
       body: JSON.stringify({ allowLanAccess }),
     }),
   createUser: (username: string, password: string, role: AuthUser['role']) =>
-    request<{ user: AuthUser }>('/api/auth/users', {
+    request<{ user: AuthUser; enabled: boolean }>('/api/auth/users', {
       method: 'POST',
       body: JSON.stringify({ username, password, role }),
     }),

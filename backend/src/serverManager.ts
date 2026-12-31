@@ -350,8 +350,10 @@ class ServerManager {
       tunnel.status === 'connected' && tunnel.publicDomain
         ? tunnel.publicDomain
         : lanAddress;
+    // The token proves ownership of the public subdomain, so it never leaves the backend
+    const { tunnelToken: _secret, ...publicCfg } = cfg;
     return {
-      ...cfg,
+      ...publicCfg,
       ...state,
       eulaAccepted: cfg.eulaAccepted ?? isEulaAccepted(getServerDir(cfg.id)),
       address,

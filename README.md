@@ -134,7 +134,7 @@ Run this single command in your terminal:
 curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux
 ```
 
-Once finished, open `http://<your-ip>:3000/server` in your browser.
+Once finished, open `http://<your-ip>:3000/server` in your browser. The first visit from another device asks for a setup code, which is on the server in `~/mcsoa/data/setup-code.txt`.
 
 <br />
 
@@ -168,7 +168,7 @@ Once finished, open `http://<your-ip>:3000/server` in your browser.
 - **Android APK and iOS:** Core updates are downloaded and applied automatically inside the app.
 - **Linux and Termux:** Re-run the same installation command. Your worlds, settings, and backups are always preserved.
 
-Note: If you share your Wi-Fi network or expose the panel externally, enable login protection in the **Access** tab.
+Note: Opening the panel from another device always requires signing in. Users and their roles are managed in the **Access** tab.
 
 ---
 

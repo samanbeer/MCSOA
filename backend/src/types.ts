@@ -65,7 +65,7 @@ export interface ServerRuntimeState {
   memoryUsedMb: number | null;
 }
 
-export interface ServerView extends ServerConfig, ServerRuntimeState {
+export interface ServerView extends Omit<ServerConfig, 'tunnelToken'>, ServerRuntimeState {
   address: string;
   lanAddress: string;
   publicDomain: string | null;

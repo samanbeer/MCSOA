@@ -48,27 +48,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * finish at the same time. Each uploads only its own part file and rebuilds the manifest from
  * all parts. After a pause it checks the result: if another run overwrote the manifest with an
  * older view, the parts still hold everything and the manifest is rebuilt.
+ *
+ * GitHub cannot replace an asset: it is deleted first and missing for a moment. A round that
+ * cannot read everything therefore proves nothing and is repeated. Only a manifest that stays
+ * away for several rounds is taken for one that was never created.
  */
-export async function publishPart(tag, name, part, { workDir, settleMs = 8000, attempts = 8 }) {
+export async function publishPart(tag, name, part, { workDir, settleMs = 8000, attempts = 15 }) {
   const partFile = `part-${name}.json`;
-  if (!listAssets(tag)) {
+  const isNewRelease = !listAssets(tag);
+  if (isNewRelease) {
     gh('release', 'create', tag, '--latest=false', '--title', 'MCSOA Core (Latest OTA)',
       '--notes', 'Rolling OTA bundle for the MCSOA apps (no app reinstall required).');
   }
   gh('release', 'upload', tag, writeJson(path.join(workDir, partFile), part), '--clobber');
 
+  let roundsWithoutManifest = 0;
   for (let attempt = 0; attempt < attempts; attempt++) {
     const dir = fs.mkdtempSync(path.join(workDir, 'round-'));
     const wanted = listAssets(tag).filter((a) => a === MANIFEST || /^part-.+\.json$/.test(a));
+    let complete = true;
     for (const asset of wanted) {
       try {
         gh('release', 'download', tag, '-p', asset, '-D', dir);
       } catch {
-        // Replaced by another run at this very moment; the next round sees it
+        complete = false; // Being replaced by another run at this very moment
       }
     }
     const read = (f) => (fs.existsSync(path.join(dir, f)) ? readJson(path.join(dir, f)) : null);
     const current = read(MANIFEST);
+    roundsWithoutManifest = current ? 0 : roundsWithoutManifest + 1;
+    if (!complete || (!current && !isNewRelease && roundsWithoutManifest < 5)) {
+      await sleep(settleMs / 2);
+      continue;
+    }
     const merged = { ...current };
     for (const asset of wanted.filter((a) => a !== MANIFEST).sort()) {
       Object.assign(merged, read(asset));

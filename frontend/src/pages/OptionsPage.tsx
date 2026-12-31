@@ -361,8 +361,7 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
               </div>
             </div>
             <input
-              className="option-input"
-              style={{ width: 320, maxWidth: '55%' }}
+              className="option-input wide"
               value={jvmArgs}
               placeholder="-XX:+UseG1GC"
               onChange={(e) => setJvmArgs(e.target.value)}
@@ -393,8 +392,7 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
               </div>
             </div>
             <input
-              className="option-input"
-              style={{ width: 380, maxWidth: '60%' }}
+              className="option-input wide"
               value={props.motd ?? ''}
               onChange={(e) =>
                 setProps((p) => ({ ...p, motd: e.target.value }))

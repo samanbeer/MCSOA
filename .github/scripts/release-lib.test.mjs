@@ -25,8 +25,12 @@ else if (verb === 'upload') {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
   fs.copyFileSync(rest[0], dest);
 }
-else if (verb === 'download')
+else if (verb === 'download') {
   for (const p of opts('-p')) fs.copyFileSync(path.join(dir, p), path.join(opts('-D')[0], p));
+  // Another run finishes replacing the manifest right after this one listed the assets
+  const pending = path.join(process.env.FAKE_RELEASES, 'pending.json');
+  if (fs.existsSync(pending)) fs.renameSync(pending, path.join(dir, 'update-manifest.json'));
+}
 `;
 
 function setup() {
@@ -76,6 +80,16 @@ test('a manifest that is just being replaced is not mistaken for a missing one',
   setTimeout(() => fs.writeFileSync(file, '{"coreVersion":"v1"}'), 1000);
   await script('publish-manifest.mjs', ['apk', 'apkVersionCode:=7']);
   assert.deepEqual(manifest('core-latest'), { coreVersion: 'v1', apkVersionCode: 7 });
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('a manifest that is being replaced is not taken for a missing one', async () => {
+  const { root, releases, script, manifest } = setup();
+  // "gh release upload --clobber" deletes the old file before the new one arrives
+  fs.writeFileSync(path.join(releases, 'core-latest', 'part-ios.json'), '{"ipaBuildNumber":6}');
+  fs.writeFileSync(path.join(releases, 'pending.json'), '{"coreUrl":"kept"}');
+  await script('publish-manifest.mjs', ['apk', 'apkVersionCode:=7']);
+  assert.deepEqual(manifest('core-latest'), { coreUrl: 'kept', ipaBuildNumber: 6, apkVersionCode: 7 });
   fs.rmSync(root, { recursive: true, force: true });
 });
 

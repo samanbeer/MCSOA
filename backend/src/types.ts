@@ -28,6 +28,12 @@ export interface CrashDiagnosis {
   action: 'disable_mod' | 'increase_ram' | 'change_port' | 'open_console';
 }
 
+export interface BackupSchedule {
+  intervalHours: number;
+  /** Older scheduled backups are deleted; manual ones never are. */
+  keep: number;
+}
+
 export interface ServerConfig {
   id: string;
   name: string;
@@ -35,10 +41,15 @@ export interface ServerConfig {
   software: SoftwareId;
   version: string;
   jarFile: string | null;
+  /** Installed build of the server software (Paper build, Fabric loader, Forge version). */
+  build?: string;
   memoryMb: number;
   jvmArgs: string;
   requiredJava: number;
   autoUpdate: 'ask' | 'auto' | 'off';
+  /** Start the server again when it crashes while running. */
+  autoRestart?: boolean;
+  backupSchedule?: BackupSchedule | null;
   eulaAccepted?: boolean;
   bedrockCrossplay?: boolean;
   tunnelEnabled?: boolean;
@@ -67,6 +78,8 @@ export interface ServerRuntimeState {
   tps: number | null;
   mspt: number | null;
   memoryUsedMb: number | null;
+  /** Newer build for the same Minecraft version, when there is one. */
+  availableBuild: string | null;
 }
 
 export interface ServerView extends Omit<ServerConfig, 'tunnelToken' | 'tunnelKey'>, ServerRuntimeState {

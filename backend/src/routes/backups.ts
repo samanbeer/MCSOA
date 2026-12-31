@@ -16,7 +16,9 @@ backupsRoutes.get('/:id/backups', (c) => {
 
 backupsRoutes.post('/:id/backups', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { label?: string };
-  return c.json({ backup: await createBackup(c.req.param('id'), body.label) });
+  // The plain label is reserved: backups carrying it are deleted by the schedule
+  const label = body.label?.trim().toLowerCase() === 'scheduled' ? 'scheduled-manual' : body.label;
+  return c.json({ backup: await createBackup(c.req.param('id'), label || undefined) });
 });
 
 backupsRoutes.post('/:id/backups/:filename/restore', async (c) => {

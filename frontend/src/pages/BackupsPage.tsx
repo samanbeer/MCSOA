@@ -10,11 +10,21 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { BackupInfo, ServerView } from '../types';
 
+const INTERVALS = [
+  { hours: 0, label: 'Off' },
+  { hours: 6, label: 'Every 6 hours' },
+  { hours: 12, label: 'Every 12 hours' },
+  { hours: 24, label: 'Every day' },
+  { hours: 168, label: 'Every week' },
+];
+const KEEP_OPTIONS = [3, 5, 7, 14, 30];
+
 interface BackupsPageProps {
   server: ServerView;
+  onServerUpdated: (server: ServerView) => void;
 }
 
-export function BackupsPage({ server }: BackupsPageProps) {
+export function BackupsPage({ server, onServerUpdated }: BackupsPageProps) {
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [label, setLabel] = useState('');
   const [loading, setLoading] = useState(true);
@@ -51,6 +61,20 @@ export function BackupsPage({ server }: BackupsPageProps) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setCreating(false);
+    }
+  };
+
+  const schedule = server.backupSchedule;
+  const handleSchedule = async (intervalHours: number, keep: number) => {
+    setError(null);
+    try {
+      onServerUpdated(
+        await api.updateServer(server.id, {
+          backupSchedule: intervalHours > 0 ? { intervalHours, keep } : null,
+        })
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -117,6 +141,44 @@ export function BackupsPage({ server }: BackupsPageProps) {
           {creating ? 'Creating Backup...' : 'Create Backup Now'}
         </button>
       </form>
+
+      <div className="option-card" style={{ marginBottom: 20 }}>
+        <div>
+          <div className="option-label">Scheduled backups</div>
+          <div className="option-desc">
+            Made only when the world changed since the last one. Backups you create yourself are never
+            deleted automatically.
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <select
+            className="option-select"
+            aria-label="How often to back up"
+            value={schedule?.intervalHours ?? 0}
+            onChange={(e) => void handleSchedule(Number(e.target.value), schedule?.keep ?? 7)}
+          >
+            {INTERVALS.map((i) => (
+              <option key={i.hours} value={i.hours}>
+                {i.label}
+              </option>
+            ))}
+          </select>
+          {schedule && (
+            <select
+              className="option-select"
+              aria-label="How many scheduled backups to keep"
+              value={schedule.keep}
+              onChange={(e) => void handleSchedule(schedule.intervalHours, Number(e.target.value))}
+            >
+              {KEEP_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  Keep last {n}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      </div>
 
       {loading ? (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

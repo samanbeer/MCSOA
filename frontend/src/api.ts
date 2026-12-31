@@ -1,6 +1,7 @@
 import type {
   AuthUser,
   BackupInfo,
+  BackupSchedule,
   ConsoleLine,
   ContentHit,
   FileEntry,
@@ -107,7 +108,12 @@ export const api = {
     }).then((r) => r.server),
   updateServer: (
     id: string,
-    patch: { name?: string; autoUpdate?: 'ask' | 'auto' | 'off' }
+    patch: {
+      name?: string;
+      autoUpdate?: 'ask' | 'auto' | 'off';
+      autoRestart?: boolean;
+      backupSchedule?: BackupSchedule | null;
+    }
   ) =>
     request<{ server: ServerView }>(`/api/servers/${id}`, {
       method: 'PATCH',

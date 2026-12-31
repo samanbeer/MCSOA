@@ -43,6 +43,13 @@ export function listBackups(serverId: string): BackupInfo[] {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+/** Marks scheduled backups, the only ones that are deleted automatically. */
+const SCHEDULED_SUFFIX = '_scheduled.tar.gz';
+
+export function listScheduledBackups(serverId: string): BackupInfo[] {
+  return listBackups(serverId).filter((b) => b.filename.endsWith(SCHEDULED_SUFFIX));
+}
+
 export async function createBackup(serverId: string, rawLabel = 'manual'): Promise<BackupInfo> {
   const label =
     rawLabel

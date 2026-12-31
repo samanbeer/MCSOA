@@ -150,6 +150,23 @@ export function DashboardPage({
     }
   };
 
+  const handleAutoRestartChange = async (autoRestart: boolean) => {
+    try {
+      onServerUpdated(await api.updateServer(server.id, { autoRestart }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    setError(null);
+    try {
+      onServerUpdated(await api.installSoftware(server.id, server.software, server.version));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const renderStatusText = () => {
     switch (server.status) {
       case 'offline':
@@ -570,10 +587,25 @@ export function DashboardPage({
               }
             >
               <option value="ask">Ask</option>
-              <option value="auto">Auto</option>
+              <option value="auto">On every start</option>
               <option value="off">Off</option>
             </select>
           </div>
+          {server.availableBuild && (
+            <div className="ex-sub-bar-inner">
+              <span>
+                New {server.software} build {server.availableBuild} for {server.version}
+              </span>
+              <button
+                className="btn-green"
+                disabled={isRunning || isBusyState}
+                title={isRunning ? 'Stop the server to update' : undefined}
+                onClick={() => void handleInstallUpdate()}
+              >
+                Update
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -679,6 +711,16 @@ export function DashboardPage({
             <SlidersHorizontal size={14} />
             Options
           </button>
+        </div>
+        <div className="ex-sub-bar">
+          <label className="ex-sub-bar-inner" style={{ cursor: 'pointer' }}>
+            <span>Restart after a crash</span>
+            <input
+              type="checkbox"
+              checked={Boolean(server.autoRestart)}
+              onChange={(e) => void handleAutoRestartChange(e.target.checked)}
+            />
+          </label>
         </div>
       </div>
 

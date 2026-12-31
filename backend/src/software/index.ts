@@ -1,7 +1,7 @@
 import type { SoftwareId, SoftwareInfo, SoftwareVersion } from '../types.js';
-import { downloadFabricJar, listFabricVersions } from './fabric.js';
-import { downloadForgeServer, listForgeVersions } from './forge.js';
-import { downloadPaperJar, listPaperVersions } from './paper.js';
+import { downloadFabricJar, fetchLatestFabric, listFabricVersions } from './fabric.js';
+import { downloadForgeServer, findForgeBuild, listForgeVersions } from './forge.js';
+import { downloadPaperJar, fetchLatestPaperBuild, listPaperVersions } from './paper.js';
 import { downloadVanillaJar, listVanillaVersions } from './vanilla.js';
 
 export const SOFTWARE_CATALOG: SoftwareInfo[] = [
@@ -42,6 +42,30 @@ export const SOFTWARE_CATALOG: SoftwareInfo[] = [
   },
 ];
 
+export interface InstalledSoftware {
+  jarFile: string;
+  requiredJava: number;
+  /** Identifies the build within one Minecraft version; vanilla has only one. */
+  build?: string;
+}
+
+/** Newest build for a Minecraft version, or null when the software has no separate builds. */
+export async function getLatestBuild(
+  software: SoftwareId,
+  version: string
+): Promise<string | null> {
+  switch (software) {
+    case 'paper':
+      return String((await fetchLatestPaperBuild(version)).id);
+    case 'fabric':
+      return (await fetchLatestFabric()).loader;
+    case 'forge':
+      return findForgeBuild(version);
+    default:
+      return null;
+  }
+}
+
 export async function listVersionsForSoftware(
   software: SoftwareId,
   includeSnapshots = false
@@ -65,7 +89,7 @@ export async function downloadServerSoftware(
   version: string,
   serverDir: string,
   onProgress?: (percent: number, message: string) => void
-): Promise<{ jarFile: string; requiredJava: number }> {
+): Promise<InstalledSoftware> {
   switch (software) {
     case 'vanilla':
       return downloadVanillaJar(version, serverDir, onProgress);

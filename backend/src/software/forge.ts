@@ -8,6 +8,7 @@ import {
   inferRequiredJavaForMcVersion,
 } from '../javaManager.js';
 import type { SoftwareVersion } from '../types.js';
+import type { InstalledSoftware } from './index.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -62,16 +63,18 @@ export async function listForgeVersions(): Promise<SoftwareVersion[]> {
     }));
 }
 
+export async function findForgeBuild(mcVersion: string): Promise<string | null> {
+  const { promos } = await fetchPromotions();
+  return promos[`${mcVersion}-recommended`] ?? promos[`${mcVersion}-latest`] ?? null;
+}
+
 export async function downloadForgeServer(
   mcVersion: string,
   serverDir: string,
   onProgress?: (percent: number, message: string) => void
-): Promise<{ jarFile: string; requiredJava: number }> {
+): Promise<InstalledSoftware> {
   onProgress?.(5, `Resolving Forge build for Minecraft ${mcVersion}...`);
-  const data = await fetchPromotions();
-  const forgeVer =
-    data.promos[`${mcVersion}-recommended`] ??
-    data.promos[`${mcVersion}-latest`];
+  const forgeVer = await findForgeBuild(mcVersion);
 
   if (!forgeVer) {
     throw new Error(`No Forge release found for Minecraft ${mcVersion}`);
@@ -120,7 +123,7 @@ export async function downloadForgeServer(
   );
   if (fs.existsSync(path.join(serverDir, modernArgsRel))) {
     onProgress?.(100, `Installed Forge ${fullVer}`);
-    return { jarFile: `@${modernArgsRel}`, requiredJava };
+    return { jarFile: `@${modernArgsRel}`, requiredJava, build: forgeVer };
   }
 
   // Legacy Forge (<= 1.16.5): generates forge-<fullVer>.jar or forge-<fullVer>-universal.jar
@@ -143,5 +146,5 @@ export async function downloadForgeServer(
   }
 
   onProgress?.(100, `Installed Forge ${fullVer}`);
-  return { jarFile: legacyJar, requiredJava };
+  return { jarFile: legacyJar, requiredJava, build: forgeVer };
 }

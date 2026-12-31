@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { writeEulaFile } from '../properties.js';
 import { serverManager } from '../serverManager.js';
 import { getServerDir, store } from '../store.js';
-import type { SoftwareId } from '../types.js';
+import type { BackupSchedule, ServerConfig, SoftwareId } from '../types.js';
 
 export const serversRoutes = new Hono();
 
@@ -69,15 +69,34 @@ serversRoutes.patch('/:id', async (c) => {
   const body = (await c.req.json()) as {
     name?: string;
     autoUpdate?: 'ask' | 'auto' | 'off';
+    autoRestart?: boolean;
+    backupSchedule?: BackupSchedule | null;
   };
 
-  const patch: Partial<{ name: string; autoUpdate: 'ask' | 'auto' | 'off' }> = {};
+  const patch: Partial<ServerConfig> = {};
   if (body.name?.trim()) patch.name = body.name.trim();
   if (body.autoUpdate && ['ask', 'auto', 'off'].includes(body.autoUpdate)) {
     patch.autoUpdate = body.autoUpdate;
   }
+  if (typeof body.autoRestart === 'boolean') patch.autoRestart = body.autoRestart;
+  if (body.backupSchedule === null) patch.backupSchedule = null;
+  else if (body.backupSchedule) {
+    const { intervalHours, keep } = body.backupSchedule;
+    if (
+      !Number.isInteger(intervalHours) ||
+      !Number.isInteger(keep) ||
+      intervalHours < 1 ||
+      intervalHours > 24 * 30 ||
+      keep < 1 ||
+      keep > 100
+    ) {
+      return c.json({ error: 'Invalid backup schedule' }, 400);
+    }
+    patch.backupSchedule = { intervalHours, keep };
+  }
 
   store.update(id, patch);
+  if (patch.autoUpdate === 'off') serverManager.setAvailableBuild(id, null);
   serverManager.refreshServer(id);
   return c.json({ server: serverManager.getServerViewById(id) });
 });

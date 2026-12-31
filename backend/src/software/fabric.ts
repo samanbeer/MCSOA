@@ -2,6 +2,7 @@ import path from 'node:path';
 import { downloadFile, reportBytes, USER_AGENT } from '../download.js';
 import { inferRequiredJavaForMcVersion } from '../javaManager.js';
 import type { SoftwareVersion } from '../types.js';
+import type { InstalledSoftware } from './index.js';
 
 const FABRIC_META = 'https://meta.fabricmc.net/v2/versions';
 
@@ -32,13 +33,7 @@ export async function listFabricVersions(
     : gameCache.data.filter((v) => v.type === 'release');
 }
 
-export async function downloadFabricJar(
-  version: string,
-  serverDir: string,
-  onProgress?: (percent: number, message: string) => void
-): Promise<{ jarFile: string; requiredJava: number }> {
-  onProgress?.(5, `Fetching Fabric loader & installer versions...`);
-
+export async function fetchLatestFabric(): Promise<{ loader: string; installer: string }> {
   const [loaderRes, installerRes] = await Promise.all([
     fetch(`${FABRIC_META}/loader`, { headers: { 'User-Agent': USER_AGENT } }),
     fetch(`${FABRIC_META}/installer`, { headers: { 'User-Agent': USER_AGENT } }),
@@ -64,7 +59,17 @@ export async function downloadFabricJar(
   if (!loader || !installer) {
     throw new Error('Could not resolve Fabric loader or installer version');
   }
+  return { loader, installer };
+}
 
+export async function downloadFabricJar(
+  version: string,
+  serverDir: string,
+  onProgress?: (percent: number, message: string) => void
+): Promise<InstalledSoftware> {
+  onProgress?.(5, `Fetching Fabric loader & installer versions...`);
+
+  const { loader, installer } = await fetchLatestFabric();
   const url = `${FABRIC_META}/loader/${encodeURIComponent(version)}/${encodeURIComponent(loader)}/${encodeURIComponent(installer)}/server/jar`;
 
   const jarFile = `fabric-${version}.jar`;
@@ -80,6 +85,7 @@ export async function downloadFabricJar(
 
   return {
     jarFile,
+    build: loader,
     requiredJava: inferRequiredJavaForMcVersion(version),
   };
 }

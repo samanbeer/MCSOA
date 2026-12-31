@@ -13,7 +13,7 @@ import {
   writeEulaFile,
   writeServerProperties,
 } from './properties.js';
-import { downloadServerSoftware } from './software/index.js';
+import { downloadServerSoftware, getLatestBuild } from './software/index.js';
 import { getServerDir, store } from './store.js';
 import { computeOptimalDistances, detectLanIp } from './system.js';
 import type {
@@ -28,6 +28,9 @@ import type {
 
 const MAX_CONSOLE_LINES = 500;
 const MAX_TPS_SAMPLES = 60;
+const RESTART_DELAY_MS = 10_000;
+const MAX_RESTARTS = 3;
+const RESTART_WINDOW_MS = 15 * 60_000;
 
 type EventListener = (event: WsEvent) => void;
 
@@ -82,6 +85,7 @@ class ServerManager {
   private suppressTpsUntil = new Map<string, number>();
   private suppressPregenUntil = new Map<string, number>();
   private pregenActive = new Set<string>();
+  private crashRestarts = new Map<string, number[]>();
   /** Servers whose files are being replaced or packed, with what is happening to them. */
   private busyFiles = new Map<string, string>();
   private lineSeq = 1;
@@ -124,6 +128,7 @@ class ServerManager {
         tps: null,
         mspt: null,
         memoryUsedMb: null,
+        availableBuild: null,
       };
       this.states.set(id, state);
     }
@@ -662,18 +667,9 @@ class ServerManager {
           fs.rmSync(path.join(dir, entry), { recursive: true, force: true });
         }
         ensureEulaAccepted(dir);
-      } else if (fs.existsSync(dir)) {
-        // Remove old server JARs in root so stale jars don't pile up
-        for (const entry of fs.readdirSync(dir)) {
-          if (
-            /^(vanilla|paper|fabric|forge)-.+\.jar$/i.test(entry)
-          ) {
-            fs.rmSync(path.join(dir, entry), { force: true });
-          }
-        }
       }
 
-      const { jarFile, requiredJava } = await downloadServerSoftware(
+      const { jarFile, requiredJava, build } = await downloadServerSoftware(
         software,
         version,
         dir,
@@ -689,12 +685,20 @@ class ServerManager {
         version,
         jarFile,
         requiredJava,
+        build,
       })!;
+      // Only now is the old version no longer needed
+      for (const entry of fs.readdirSync(dir)) {
+        if (entry !== jarFile && /^(vanilla|paper|fabric|forge)-.+\.jar$/i.test(entry)) {
+          fs.rmSync(path.join(dir, entry), { force: true });
+        }
+      }
 
       this.updateState(id, {
         status: 'offline',
         installProgress: null,
         lastError: null,
+        availableBuild: null,
       });
       this.appendConsole(
         id,
@@ -715,6 +719,37 @@ class ServerManager {
       this.appendConsole(id, 'stderr', `Installation failed: ${msg}`);
       throw err;
     }
+  }
+
+  setAvailableBuild(id: string, latest: string | null): void {
+    const cfg = store.get(id);
+    if (!cfg) return;
+    const availableBuild = latest && latest !== cfg.build ? latest : null;
+    if (this.getOrInitState(id).availableBuild !== availableBuild) {
+      this.updateState(id, { availableBuild });
+    }
+  }
+
+  /** Installs a newer build for the same Minecraft version. A failure never blocks the start. */
+  private async updateBeforeStart(cfg: ServerConfig): Promise<void> {
+    const { id, software, version } = cfg;
+    this.updateState(id, {
+      status: 'installing',
+      installProgress: { stage: 'software', percent: 1, message: 'Checking for updates...' },
+    });
+    try {
+      const latest = await Promise.race([
+        getLatestBuild(software, version),
+        new Promise<null>((r) => setTimeout(() => r(null), 8000).unref()),
+      ]);
+      if (latest && latest !== cfg.build) {
+        await this.installSoftware(id, software, version);
+      }
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      this.appendConsole(id, 'system', `Update skipped, starting the installed build. ${reason}`);
+    }
+    this.updateState(id, { status: 'offline', installProgress: null, lastError: null });
   }
 
   async startServer(id: string): Promise<ServerView> {
@@ -742,6 +777,8 @@ class ServerManager {
       : cfg.jarFile;
     if (!jarTarget || !fs.existsSync(path.join(dir, jarTarget))) {
       await this.installSoftware(id, cfg.software, cfg.version);
+    } else if (cfg.autoUpdate === 'auto') {
+      await this.updateBeforeStart(cfg);
     }
 
     const freshCfg = store.get(id)!;
@@ -945,6 +982,7 @@ class ServerManager {
       this.processes.delete(id);
       const curr = this.getOrInitState(id);
       const wasStopping = curr.status === 'stopping';
+      const wasOnline = curr.status === 'online';
       const diagnosis = wasStopping
         ? null
         : analyzeCrash(this.getConsoleHistory(id), dir);
@@ -969,7 +1007,41 @@ class ServerManager {
           : diagnosis?.title ??
             `Server exited unexpectedly with code ${code ?? signal}`,
       });
+      if (!cleanExit && wasOnline) this.scheduleCrashRestart(id);
     });
+  }
+
+  /**
+   * Only for servers that were already running: one that fails to start has a problem that a
+   * restart does not solve. A server that keeps crashing is left stopped after a few attempts.
+   */
+  private scheduleCrashRestart(id: string): void {
+    if (!store.get(id)?.autoRestart) return;
+    const now = Date.now();
+    const recent = (this.crashRestarts.get(id) ?? []).filter((t) => now - t < RESTART_WINDOW_MS);
+    if (recent.length >= MAX_RESTARTS) {
+      this.appendConsole(
+        id,
+        'stderr',
+        `Not restarting: the server crashed ${recent.length + 1} times in a short while.`
+      );
+      return;
+    }
+    this.crashRestarts.set(id, [...recent, now]);
+    this.appendConsole(id, 'system', `Restarting in ${RESTART_DELAY_MS / 1000} seconds...`);
+    setTimeout(() => {
+      // Starting, stopping, deleting it or switching the option off in the meantime cancels this
+      if (!store.get(id)?.autoRestart || this.getOrInitState(id).status !== 'crashed') return;
+      this.startServer(id).catch((err) => {
+        const reason = err instanceof Error ? err.message : String(err);
+        this.appendConsole(id, 'stderr', `Automatic restart failed: ${reason}`);
+      });
+    }, RESTART_DELAY_MS);
+  }
+
+  /** Writes a message from the panel itself to the console of a server. */
+  notify(id: string, text: string, isError = false): void {
+    this.appendConsole(id, isError ? 'stderr' : 'system', text);
   }
 
   private parseServerLine(id: string, line: string): boolean {
@@ -1140,6 +1212,7 @@ class ServerManager {
           this.bridgeActive.delete(id);
           const curr = this.getOrInitState(id);
           const wasStopping = curr.status === 'stopping';
+          const wasOnline = curr.status === 'online';
           const code = data.exitCode ?? 0;
           const diagnosis = wasStopping
             ? null
@@ -1163,6 +1236,7 @@ class ServerManager {
               ? null
               : diagnosis?.title ?? `Server exited unexpectedly with code ${code}`,
           });
+          if (!cleanExit && wasOnline) this.scheduleCrashRestart(id);
         }
       } catch {
         // Transient loopback hiccup — retry on next tick

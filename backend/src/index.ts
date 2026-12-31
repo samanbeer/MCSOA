@@ -11,6 +11,7 @@ import {
   isLanAccessAllowed,
   resolveRole,
 } from './routes/access.js';
+import { startBackupScheduler } from './backupScheduler.js';
 import { backupsRoutes } from './routes/backups.js';
 import { contentRoutes } from './routes/content.js';
 import { filesRoutes } from './routes/files.js';
@@ -39,6 +40,7 @@ import {
 } from './system.js';
 import { startTelemetryHeartbeat } from './telemetry.js';
 import type { WsEvent } from './types.js';
+import { startUpdateChecker } from './updates.js';
 
 const PORT = Number(process.env.PORT ?? '3000');
 const HOST = process.env.HOST ?? '0.0.0.0';
@@ -256,6 +258,8 @@ startSystemSampler((stats, point) => {
   broadcastEvent({ type: 'system:stats', stats, point });
 });
 startTelemetryHeartbeat(readCoreVersion);
+startUpdateChecker();
+startBackupScheduler();
 
 // Probe system Java on startup (non-blocking)
 void detectSystemJava();

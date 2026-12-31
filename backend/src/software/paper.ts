@@ -2,6 +2,7 @@ import path from 'node:path';
 import { downloadFile, pickChecksum, reportBytes, USER_AGENT } from '../download.js';
 import { inferRequiredJavaForMcVersion } from '../javaManager.js';
 import type { SoftwareVersion } from '../types.js';
+import type { InstalledSoftware } from './index.js';
 
 const PAPER_API = 'https://fill.papermc.io/v3/projects/paper';
 
@@ -37,35 +38,36 @@ export async function listPaperVersions(
     : versionsCache.data.filter((v) => v.type === 'release');
 }
 
+interface PaperBuild {
+  id: number;
+  downloads?: {
+    'server:default'?: {
+      name: string;
+      size?: number;
+      url: string;
+      checksums?: { sha256?: string };
+    };
+  };
+}
+
+export async function fetchLatestPaperBuild(version: string): Promise<PaperBuild> {
+  const res = await fetch(`${PAPER_API}/versions/${encodeURIComponent(version)}/builds/latest`, {
+    headers: { 'User-Agent': USER_AGENT },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Paper build for ${version} (HTTP ${res.status})`);
+  }
+  return (await res.json()) as PaperBuild;
+}
+
 export async function downloadPaperJar(
   version: string,
   serverDir: string,
   onProgress?: (percent: number, message: string) => void
-): Promise<{ jarFile: string; requiredJava: number }> {
+): Promise<InstalledSoftware> {
   onProgress?.(5, `Fetching Paper ${version} latest build...`);
 
-  const buildRes = await fetch(
-    `${PAPER_API}/versions/${encodeURIComponent(version)}/builds/latest`,
-    { headers: { 'User-Agent': USER_AGENT } }
-  );
-  if (!buildRes.ok) {
-    throw new Error(
-      `Failed to fetch Paper build for ${version} (HTTP ${buildRes.status})`
-    );
-  }
-
-  const latest = (await buildRes.json()) as {
-    id: number;
-    downloads?: {
-      'server:default'?: {
-        name: string;
-        size?: number;
-        url: string;
-        checksums?: { sha256?: string };
-      };
-    };
-  };
-
+  const latest = await fetchLatestPaperBuild(version);
   const dl = latest.downloads?.['server:default'];
   if (!dl?.url) {
     throw new Error(`No Paper server JAR available for version ${version}`);
@@ -85,6 +87,7 @@ export async function downloadPaperJar(
 
   return {
     jarFile,
+    build: String(latest.id),
     requiredJava: inferRequiredJavaForMcVersion(version),
   };
 }

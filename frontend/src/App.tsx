@@ -441,7 +441,9 @@ export default function App() {
       case 'files':
         return <FilesPage server={selectedServer} />;
       case 'backups':
-        return <BackupsPage server={selectedServer} />;
+        return (
+          <BackupsPage server={selectedServer} onServerUpdated={handleServerUpdated} />
+        );
       case 'tunnels':
         return (
           <TunnelsPage

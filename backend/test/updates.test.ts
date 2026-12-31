@@ -55,3 +55,16 @@ test('paper builds update without losing the working one', async () => {
   assert.equal(store.get('p')?.build, '8');
   assert.equal(manager.getOrInitState('p').status, 'offline');
 });
+
+test('tick times are read in every number format', () => {
+  store.create(serverConfig('t') as any);
+  const read = (line: string) => {
+    manager.parseServerLine('t', line);
+    const { tps, mspt } = manager.getOrInitState('t');
+    return [tps, mspt];
+  };
+  assert.deepEqual(read('[Server thread/INFO]: Average time per tick: 8.4ms (Target: 50.0ms)'), [20, 8.4]);
+  assert.deepEqual(read('[Server thread/INFO]: Average time per tick: 100,0ms (Target: 50,0ms)'), [10, 100]);
+  assert.equal(read('TPS from last 1m, 5m, 15m: *19.5, *20.0, *20.0')[0], 19.5);
+  assert.equal(read('TPS from last 1m, 5m, 15m: 18,2, 20,0, 20,0')[0], 18.2);
+});

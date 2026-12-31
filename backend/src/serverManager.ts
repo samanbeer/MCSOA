@@ -1067,9 +1067,9 @@ class ServerManager {
     const inTpsWindow = (this.suppressTpsUntil.get(id) ?? 0) > Date.now();
 
     // Parse Paper TPS output: "TPS from last 1m, 5m, 15m: *20.0, *20.0, *20.0"
-    const paperTps = line.match(/TPS from last[^:]*:\s*\*?([\d.]+)/i);
+    const paperTps = line.match(/TPS from last[^:]*:\s*\*?(\d+(?:[.,]\d+)?)/i);
     if (paperTps) {
-      const val = Number(paperTps[1]);
+      const val = Number(paperTps[1].replace(',', '.'));
       if (!Number.isNaN(val)) {
         this.recordTps(id, val, val > 0 ? Math.min(50, 1000 / Math.max(val, 0.1)) : null);
       }
@@ -1077,9 +1077,10 @@ class ServerManager {
     }
 
     // Parse Paper/Spigot MSPT or Vanilla /tick query: "Average time per tick: 4.2ms"
-    const msptMatch = line.match(/Average time per tick:\s*([\d.]+)\s*ms/i);
+    // (the decimal separator follows the language of the computer)
+    const msptMatch = line.match(/Average time per tick:\s*(\d+(?:[.,]\d+)?)\s*ms/i);
     if (msptMatch) {
-      const mspt = Number(msptMatch[1]);
+      const mspt = Number(msptMatch[1].replace(',', '.'));
       if (!Number.isNaN(mspt) && mspt > 0) {
         const tps = mspt <= 50 ? 20.0 : 1000 / mspt;
         this.recordTps(id, tps, mspt);

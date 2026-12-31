@@ -1,309 +1,357 @@
 const MAX_LOGS = 150;
+const IS_MAC = navigator.platform.toLowerCase().includes('mac');
 let currentState = null;
+let engine = { state: 'stopped' };
 let pendingUpdate = null;
 
 const $ = (id) => document.getElementById(id);
+const app = () => window.go.main.App;
+const show = (id, visible) => $(id).classList.toggle('hidden', !visible);
+
+/** What the overview says and offers in each state of the engine. */
+const STATES = {
+  stopped: {
+    label: 'Stopped',
+    title: 'MCSOA is stopped',
+    text: 'Start it to open the dashboard and run your Minecraft servers.',
+    primary: 'Start MCSOA',
+  },
+  starting: { label: 'Starting', title: 'Starting MCSOA', text: 'This takes a few seconds.', primary: 'Starting...' },
+  running: {
+    label: 'Running',
+    title: 'MCSOA is running',
+    text: 'Create and manage your Minecraft servers in the dashboard.',
+    primary: 'Open dashboard',
+    secondary: 'Stop',
+  },
+  stopping: {
+    label: 'Stopping',
+    title: 'Stopping MCSOA',
+    text: 'Saving your worlds first. Please wait a moment.',
+    primary: 'Stopping...',
+  },
+  error: { label: 'Problem', title: 'MCSOA could not run', text: '', primary: 'Try again', secondary: 'Show activity' },
+};
 
 function showView(name) {
-  $('setupView').classList.toggle('hidden', name !== 'setup');
-  $('managerView').classList.toggle('hidden', name !== 'manager');
+  show('setupView', name === 'setup');
+  show('managerView', name === 'manager');
 }
 
-function updateSetupStep(upd) {
-  const row = document.querySelector(`.check-item[data-step="${upd.stepId}"]`);
-  if (row) {
-    row.classList.remove('active', 'done', 'error');
-    const icon = row.querySelector('.check-icon');
-    if (upd.status === 'active') {
-      row.classList.add('active');
-      icon.innerHTML = '◌';
-    } else if (upd.status === 'done') {
-      row.classList.add('done');
-      icon.innerHTML = '✓';
-    } else if (upd.status === 'error') {
-      row.classList.add('error');
-      icon.innerHTML = '!';
-    }
-    const sub = $(`sub-${upd.stepId}`);
-    if (sub && upd.message) sub.textContent = upd.message;
+// ---- Tabs ----
+
+const TABS = ['overview', 'activity', 'settings'];
+
+function openTab(name, focus = false) {
+  for (const t of TABS) {
+    const tab = $(`tab-${t}`);
+    tab.setAttribute('aria-selected', String(t === name));
+    tab.tabIndex = t === name ? 0 : -1;
+    show(`panel-${t}`, t === name);
   }
-  $('setupProgressFill').style.width = `${upd.percent || 0}%`;
-  $('setupPercentText').textContent = `${upd.percent || 0}%`;
-  if (upd.message) $('setupStatusText').textContent = upd.message;
+  if (focus) $(`tab-${name}`).focus();
+  if (name === 'activity') $('logViewport').scrollTop = $('logViewport').scrollHeight;
+  resetQuit();
 }
+
+function setupTabs() {
+  TABS.forEach((name, i) => {
+    $(`tab-${name}`).addEventListener('click', () => openTab(name));
+    $(`tab-${name}`).addEventListener('keydown', (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (step) openTab(TABS[(i + step + TABS.length) % TABS.length], true);
+    });
+  });
+}
+
+// ---- First start ----
+
+function updateSetupStep(upd) {
+  const row = document.querySelector(`.steps [data-step="${upd.stepId}"]`);
+  if (row) row.className = upd.status;
+  const pct = upd.percent || 0;
+  $('setupProgressFill').style.width = `${pct}%`;
+  $('setupProgress').setAttribute('aria-valuenow', pct);
+  $('setupPercentText').textContent = `${pct}%`;
+  if (upd.message && upd.status !== 'error') $('setupStatusText').textContent = upd.message;
+}
+
+async function runSetupFlow() {
+  show('setupErrorBox', false);
+  for (const row of document.querySelectorAll('.steps .error')) row.className = '';
+  try {
+    await app().RunFirstTimeSetup();
+    hydrateManager(await app().GetInitialState());
+    showView('manager');
+  } catch (err) {
+    $('setupErrorText').textContent = String(err);
+    show('setupErrorBox', true);
+  }
+}
+
+function describeDevice(state) {
+  const os = { darwin: 'macOS', windows: 'Windows' }[state.os] || state.os;
+  $('deviceSpecs').textContent = `${os}, ${state.cpuCores} processor threads. Files go to ${state.configDir}`;
+}
+
+// ---- Engine ----
 
 function applyEngineStatus(st) {
   if (!st) return;
-  document.body.dataset.state = st.state || 'stopped';
+  engine = st;
+  const view = STATES[st.state] || STATES.stopped;
+  document.body.dataset.state = st.state;
+  $('stateLabel').textContent = view.label;
+  $('stateTitle').textContent = view.title;
+  $('stateText').textContent = st.state === 'error' ? st.message || 'See Activity for details.' : view.text;
+  $('btnPrimary').textContent = view.primary;
+  $('btnPrimary').disabled = st.state === 'starting' || st.state === 'stopping';
+  $('btnSecondary').textContent = view.secondary || '';
+  show('btnSecondary', Boolean(view.secondary));
 
-  const pill = $('statusPill');
-  pill.className = `status-pill ${st.state}`;
-  $('statusText').textContent = st.state === 'running' ? 'Online' : st.state;
+  $('dashboardUrl').textContent = st.dashboardUrl || '';
+  $('lanUrl').textContent = st.lanUrl || '';
+  show('closeHint', st.state === 'running');
+  $('addresses').classList.toggle('off', st.state !== 'running');
+  if (currentState && st.coreVersion) showVersions(currentState.appVersion, st.coreVersion);
+}
 
-  const btnPower = $('btnPower');
-  const label = $('btnPowerLabel');
-  const isUp = st.state === 'running' || st.state === 'starting';
-  const isBusy = st.state === 'starting' || st.state === 'stopping';
-  btnPower.disabled = isBusy;
-  btnPower.className = `btn btn-power ${isUp ? 'stop' : 'start'}`;
-  label.textContent = st.state === 'stopping'
-    ? 'Stopping...'
-    : st.state === 'starting'
-    ? 'Starting...'
-    : isUp
-    ? 'Stop MCSOA'
-    : 'Start MCSOA';
+function showVersions(appVersion, coreVersion) {
+  $('versionMeta').textContent = `App ${appVersion}, Core ${coreVersion}`;
+}
 
-  $('btnOpenDash').disabled = st.state !== 'running';
-  if (st.dashboardUrl) {
-    $('dashboardUrl').textContent = st.dashboardUrl;
-  }
-  if (st.coreVersion && currentState) {
-    $('versionMeta').textContent = `App v${currentState.appVersion}  •  Core ${st.coreVersion}`;
+/** Runs an engine command; the engine reports failures itself through its status. */
+async function command(run) {
+  try {
+    await run();
+  } catch (err) {
+    appendLogLine(`[ERROR] ${err}`);
   }
 }
+
+function setupEngineButtons() {
+  $('btnPrimary').addEventListener('click', () =>
+    command(() => (engine.state === 'running' ? app().OpenDashboard() : app().StartEngine()))
+  );
+  $('btnSecondary').addEventListener('click', () => {
+    if (engine.state === 'error') openTab('activity');
+    else void command(() => app().StopEngine());
+  });
+}
+
+// ---- Activity ----
 
 function appendLogLine(line) {
-  const vp = $('logViewport');
-  const div = document.createElement('div');
-  div.className = 'log-line';
-  const lower = line.toLowerCase();
-  if (lower.includes('[error]') || lower.includes('error:') || lower.includes('failed')) {
-    div.classList.add('log-err');
-  } else if (lower.includes('http://') || lower.includes('online') || lower.includes('saved cleanly')) {
-    div.classList.add('log-ok');
-  } else if (line.startsWith('[MCSOA]')) {
-    div.classList.add('log-sys');
-  }
-  div.textContent = line;
-  vp.appendChild(div);
-
-  while (vp.children.length > MAX_LOGS) {
-    vp.removeChild(vp.firstChild);
-  }
-  $('logCounter').textContent = `${vp.children.length} / ${MAX_LOGS}`;
-  vp.scrollTop = vp.scrollHeight;
+  const log = $('logViewport');
+  const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const row = document.createElement('div');
+  if (/\[error\]|error:|failed/i.test(line)) row.className = 'err';
+  else if (line.startsWith('[MCSOA]')) row.className = 'sys';
+  row.textContent = line;
+  log.appendChild(row);
+  while (log.children.length > MAX_LOGS) log.firstChild.remove();
+  // Do not pull the reader away from older messages
+  if (atEnd) log.scrollTop = log.scrollHeight;
 }
+
+async function copyText(button, text) {
+  const label = button.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = 'Copied';
+  } catch {
+    button.textContent = 'Not copied';
+  }
+  button.disabled = true;
+  setTimeout(() => {
+    button.textContent = label;
+    button.disabled = false;
+  }, 1400);
+}
+
+// ---- Settings ----
+
+const SWITCHES = {
+  chkAutoOpen: 'autoOpenBrowser',
+  chkStartOS: 'startWithOS',
+  chkPreventSleep: 'preventSleep',
+  chkBeta: 'betaUpdates',
+};
+
+async function saveSettings(patch) {
+  if (!currentState) return;
+  currentState.settings = { ...currentState.settings, ...patch };
+  await app().UpdateSettings(currentState.settings);
+}
+
+let quitTimer = null;
+
+function resetQuit() {
+  clearTimeout(quitTimer);
+  $('btnQuit').textContent = 'Quit';
+  $('btnQuit').classList.remove('confirm');
+}
+
+/** Quitting stops every server, so while MCSOA runs it takes a second click. */
+function handleQuit() {
+  const button = $('btnQuit');
+  if (engine.state !== 'running' || button.classList.contains('confirm')) {
+    button.disabled = true;
+    button.textContent = 'Quitting...';
+    void app().QuitApp();
+    return;
+  }
+  button.classList.add('confirm');
+  button.textContent = 'Stop servers and quit';
+  quitTimer = setTimeout(resetQuit, 5000);
+}
+
+// ---- Updates ----
 
 function showUpdateBanner(res) {
   pendingUpdate = res;
   const m = res.manifest;
-  const isExe = res.exeUpdateAvailable;
-  const isCore = res.coreUpdateAvailable;
-  const isCombined = isExe && isCore;
-  const isMac = navigator.platform.toLowerCase().includes('mac');
-  const appVer = isMac ? m.macosVersionName : m.windowsVersionName;
-
-  $('updateTitle').textContent = isCombined
-    ? `MCSOA Update v${appVer} (App + Core)`
-    : isExe
-    ? isMac
-      ? `MCSOA macOS v${appVer} available`
-      : `MCSOA.exe v${appVer} available`
-    : `MCSOA Core ${m.coreVersion} available`;
-  $('updateNotes').textContent = isCombined
-    ? `${m.coreChangelog || 'Dashboard & Engine improvements'}`
-    : isExe
-    ? (isMac ? (m.macosChangelog || 'macOS app improvements') : (m.windowsChangelog || 'Desktop app improvements'))
-    : (m.coreChangelog || 'Dashboard & Engine improvements');
-  $('btnApplyUpdate').textContent = 'Update';
-  $('updateBanner').classList.remove('hidden');
+  const appVersion = IS_MAC ? m.macosVersionName : m.windowsVersionName;
+  const appNotes = IS_MAC ? m.macosChangelog : m.windowsChangelog;
+  $('updateTitle').textContent = res.exeUpdateAvailable
+    ? `MCSOA ${appVersion} is available`
+    : 'A new version of the dashboard is available';
+  const notes = (res.coreUpdateAvailable && m.coreChangelog) || appNotes || 'Fixes and improvements.';
+  $('updateNotes').textContent =
+    res.runningServers > 0 ? `Running servers will be saved and stopped. ${notes}` : notes;
+  show('updateProgressBox', false);
+  show('updateBanner', true);
+  show('updateDot', true);
 }
 
-function populateDesktopDeviceCheck(state) {
-  const verdictEl = $('dcVerdict');
-  const specsEl = $('dcSpecs');
-  if (!verdictEl || !specsEl || !state) return;
-  const cores = state.cpuCores || navigator.hardwareConcurrency || 4;
-  const memGb = navigator.deviceMemory || 0;
-  const osLabel = state.os === 'darwin' ? 'macOS' : state.os === 'windows' ? 'Windows' : (state.os || 'Desktop');
-  const playersTier = cores >= 8
-    ? 'Ideal for 15–40+ players'
-    : cores >= 4
-    ? 'Ideal for 8–20 players'
-    : 'Ideal for 2–8 players';
-  setTimeout(() => {
-    verdictEl.textContent = `✓ Your ${osLabel} PC is ready! (${playersTier})`;
-    specsEl.textContent = `${cores} CPU cores · ${state.arch || 'x64'}${memGb ? ` · ${memGb}+ GB RAM` : ''}`;
-  }, 450);
+function hideUpdateBanner() {
+  pendingUpdate = null;
+  show('updateBanner', false);
+  show('updateDot', false);
 }
 
-async function runSetupFlow() {
-  $('setupErrorBox').classList.add('hidden');
-  document.body.dataset.state = 'starting';
+async function checkUpdates() {
+  const button = $('btnCheckUpdates');
+  button.disabled = true;
+  button.textContent = 'Checking...';
+  let result = 'Up to date';
   try {
-    await window.go.main.App.RunFirstTimeSetup();
-    const fresh = await window.go.main.App.GetInitialState();
-    hydrateManager(fresh);
-    showView('manager');
-  } catch (err) {
-    document.body.dataset.state = 'error';
-    $('setupErrorText').textContent = String(err);
-    $('setupErrorBox').classList.remove('hidden');
+    const res = await app().CheckForUpdates();
+    if (res && (res.coreUpdateAvailable || res.exeUpdateAvailable)) {
+      showUpdateBanner(res);
+      openTab('overview');
+      result = 'Check now';
+    }
+  } catch {
+    result = 'Could not check';
+  }
+  button.textContent = result;
+  button.disabled = false;
+  setTimeout(() => (button.textContent = 'Check now'), 2500);
+}
+
+/** At start, versions the user skipped are not offered again; newer ones are. */
+async function checkUpdatesQuietly(settings) {
+  try {
+    const res = await app().CheckForUpdates();
+    if (!res) return;
+    const m = res.manifest;
+    const appCode = IS_MAC ? m.macosVersionCode : m.windowsVersionCode;
+    const exeUpdateAvailable = res.exeUpdateAvailable && appCode > (settings.skippedAppCode || 0);
+    const coreUpdateAvailable =
+      res.coreUpdateAvailable && m.coreVersion !== (settings.skippedCoreVersion || '');
+    if (exeUpdateAvailable || coreUpdateAvailable) {
+      showUpdateBanner({ ...res, exeUpdateAvailable, coreUpdateAvailable });
+    }
+  } catch {
+    // Offline; Settings has a button to try again
   }
 }
+
+async function skipUpdate() {
+  if (!pendingUpdate) return;
+  const { manifest: m, exeUpdateAvailable, coreUpdateAvailable } = pendingUpdate;
+  const patch = {};
+  if (exeUpdateAvailable) patch.skippedAppCode = IS_MAC ? m.macosVersionCode : m.windowsVersionCode;
+  if (coreUpdateAvailable) patch.skippedCoreVersion = m.coreVersion;
+  hideUpdateBanner();
+  await saveSettings(patch);
+}
+
+function showUpdateProgress(p) {
+  show('updateProgressBox', true);
+  $('updateProgressMsg').textContent = p.message || 'Updating...';
+  $('updateProgressPct').textContent = `${p.percent || 0}%`;
+  $('updateProgressFill').style.width = `${p.percent || 0}%`;
+}
+
+async function applyUpdate() {
+  if (!pendingUpdate) return;
+  const target = pendingUpdate;
+  hideUpdateBanner();
+  showUpdateProgress({ message: 'Preparing the update...' });
+  try {
+    // The app goes last: it restarts itself and comes back with the new Core
+    if (target.coreUpdateAvailable) await app().ApplyCoreUpdate(target.manifest);
+    if (target.exeUpdateAvailable) await app().ApplyExeUpdate(target.manifest);
+    show('updateProgressBox', false);
+    hydrateManager(await app().GetInitialState());
+  } catch (err) {
+    showUpdateBanner(target);
+    $('updateTitle').textContent = 'The update did not finish';
+    $('updateNotes').textContent = String(err);
+  }
+}
+
+// ---- Start ----
 
 function hydrateManager(state) {
   currentState = state;
-  $('versionMeta').textContent = `App v${state.appVersion}  •  Core ${state.coreVersion}`;
-  $('chkAutoOpen').checked = Boolean(state.settings.autoOpenBrowser);
-  $('chkStartOS').checked = Boolean(state.settings.startWithOS);
-  $('chkPreventSleep').checked = Boolean(state.settings.preventSleep);
-  $('chkBeta').checked = Boolean(state.settings.betaUpdates);
-
-  $('logViewport').innerHTML = '';
-  for (const line of state.logs || []) {
-    appendLogLine(line);
-  }
+  for (const [id, key] of Object.entries(SWITCHES)) $(id).checked = Boolean(state.settings[key]);
+  $('configDir').textContent = state.configDir;
+  $('logViewport').replaceChildren();
+  for (const line of state.logs || []) appendLogLine(line);
+  showVersions(state.appVersion, state.coreVersion);
   applyEngineStatus(state.status);
-}
-
-async function saveToggles() {
-  if (!currentState) return;
-  const updated = {
-    ...currentState.settings,
-    autoOpenBrowser: $('chkAutoOpen').checked,
-    startWithOS: $('chkStartOS').checked,
-    preventSleep: $('chkPreventSleep').checked,
-    betaUpdates: $('chkBeta').checked,
-  };
-  currentState.settings = updated;
-  await window.go.main.App.UpdateSettings(updated);
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
   window.McsoaSplash?.startLoadingLoop('Starting MCSOA...');
 
-  if (window.runtime && window.runtime.EventsOn) {
+  if (window.runtime?.EventsOn) {
     window.runtime.EventsOn('setup:progress', updateSetupStep);
     window.runtime.EventsOn('engine:status', applyEngineStatus);
     window.runtime.EventsOn('engine:log', appendLogLine);
-    window.runtime.EventsOn('update:available', showUpdateBanner);
-    window.runtime.EventsOn('update:progress', (p) => {
-      $('updateProgressBox').classList.remove('hidden');
-      $('updateProgressMsg').textContent = p.message || 'Updating...';
-      $('updateProgressPct').textContent = `${p.percent || 0}%`;
-      $('updateProgressFill').style.width = `${p.percent || 0}%`;
-    });
+    window.runtime.EventsOn('update:progress', showUpdateProgress);
   }
 
+  setupTabs();
+  setupEngineButtons();
   $('btnRetrySetup').addEventListener('click', runSetupFlow);
+  $('btnOpenConfig').addEventListener('click', () => app().OpenConfigFolder());
+  $('btnQuit').addEventListener('click', handleQuit);
+  $('btnCheckUpdates').addEventListener('click', checkUpdates);
+  $('btnSkipUpdate').addEventListener('click', skipUpdate);
+  $('btnApplyUpdate').addEventListener('click', applyUpdate);
+  $('btnCopyLog').addEventListener('click', (e) =>
+    copyText(e.currentTarget, [...$('logViewport').children].map((r) => r.textContent).join('\n'))
+  );
+  for (const button of document.querySelectorAll('[data-copy]')) {
+    button.addEventListener('click', () => copyText(button, $(button.dataset.copy).textContent));
+  }
+  for (const [id, key] of Object.entries(SWITCHES)) {
+    $(id).addEventListener('change', (e) => saveSettings({ [key]: e.target.checked }));
+  }
 
-  $('btnPower').addEventListener('click', async () => {
-    const isUp = $('btnPower').classList.contains('stop');
-    if (isUp) {
-      await window.go.main.App.StopEngine();
-    } else {
-      await window.go.main.App.StartEngine();
-    }
-  });
-
-  $('btnOpenDash').addEventListener('click', () => window.go.main.App.OpenDashboard());
-  $('btnOpenConfig').addEventListener('click', () => window.go.main.App.OpenConfigFolder());
-  $('btnQuit').addEventListener('click', () => window.go.main.App.QuitApp());
-
-  $('btnCopyUrl').addEventListener('click', async () => {
-    const url = $('dashboardUrl').textContent;
-    try {
-      await navigator.clipboard.writeText(url);
-      $('btnCopyUrl').textContent = 'Copied ✓';
-      setTimeout(() => { $('btnCopyUrl').textContent = 'Copy'; }, 1400);
-    } catch {}
-  });
-
-  $('chkAutoOpen').addEventListener('change', saveToggles);
-  $('chkStartOS').addEventListener('change', saveToggles);
-  $('chkPreventSleep').addEventListener('change', saveToggles);
-  $('chkBeta').addEventListener('change', saveToggles);
-
-  $('btnCheckUpdates').addEventListener('click', async () => {
-    const btn = $('btnCheckUpdates');
-    const lbl = $('btnCheckUpdatesLabel');
-    btn.disabled = true;
-    lbl.textContent = 'Checking...';
-    try {
-      const res = await window.go.main.App.CheckForUpdates();
-      if (res && (res.coreUpdateAvailable || res.exeUpdateAvailable)) {
-        showUpdateBanner(res);
-        lbl.textContent = 'Check Updates';
-      } else {
-        lbl.textContent = 'Up to date ✓';
-        setTimeout(() => { lbl.textContent = 'Check Updates'; }, 1800);
-      }
-    } catch {
-      lbl.textContent = 'Check failed';
-      setTimeout(() => { lbl.textContent = 'Check Updates'; }, 1800);
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
-  $('btnSkipUpdate').addEventListener('click', async () => {
-    if (!pendingUpdate || !currentState) return;
-    const m = pendingUpdate.manifest;
-    const isMac = navigator.platform.toLowerCase().includes('mac');
-    const updated = { ...currentState.settings };
-    if (pendingUpdate.exeUpdateAvailable) {
-      updated.skippedAppCode = isMac ? m.macosVersionCode : m.windowsVersionCode;
-    }
-    if (pendingUpdate.coreUpdateAvailable) {
-      updated.skippedCoreVersion = m.coreVersion;
-    }
-    currentState.settings = updated;
-    await window.go.main.App.UpdateSettings(updated);
-    pendingUpdate = null;
-    $('updateBanner').classList.add('hidden');
-  });
-
-  $('btnApplyUpdate').addEventListener('click', async () => {
-    if (!pendingUpdate) return;
-    const target = pendingUpdate;
-    $('updateBanner').classList.add('hidden');
-    $('updateProgressBox').classList.remove('hidden');
-    try {
-      if (target.exeUpdateAvailable && target.coreUpdateAvailable) {
-        $('updateProgressMsg').textContent = '[1/2] Updating MCSOA Core...';
-        await window.go.main.App.ApplyCoreUpdate(target.manifest);
-        $('updateProgressMsg').textContent = '[2/2] Updating Desktop App...';
-        await window.go.main.App.ApplyExeUpdate(target.manifest);
-      } else if (target.exeUpdateAvailable) {
-        await window.go.main.App.ApplyExeUpdate(target.manifest);
-      } else {
-        await window.go.main.App.ApplyCoreUpdate(target.manifest);
-      }
-      pendingUpdate = null;
-      $('updateProgressBox').classList.add('hidden');
-      const fresh = await window.go.main.App.GetInitialState();
-      hydrateManager(fresh);
-    } catch (err) {
-      $('updateProgressMsg').textContent = `Update failed: ${err}`;
-    }
-  });
-
-  const state = await window.go.main.App.GetInitialState();
-  if (!state.bootstrapped) {
-    showView('setup');
-    populateDesktopDeviceCheck(state);
-    window.McsoaSplash?.finishAndDismiss();
-    void runSetupFlow();
-  } else {
+  const state = await app().GetInitialState();
+  if (state.bootstrapped) {
     hydrateManager(state);
     showView('manager');
-    window.McsoaSplash?.finishAndDismiss();
-    // Always check for Core & App updates on startup (respecting skipped versions; newer versions jump directly)
-    void (async () => {
-      try {
-        const res = await window.go.main.App.CheckForUpdates();
-        if (!res) return;
-        const m = res.manifest;
-        const isMac = navigator.platform.toLowerCase().includes('mac');
-        const remoteAppCode = isMac ? m.macosVersionCode : m.windowsVersionCode;
-        const effExe = res.exeUpdateAvailable && remoteAppCode > (state.settings.skippedAppCode || 0);
-        const effCore = res.coreUpdateAvailable && m.coreVersion !== (state.settings.skippedCoreVersion || '');
-        if (effExe || effCore) {
-          showUpdateBanner({ ...res, exeUpdateAvailable: effExe, coreUpdateAvailable: effCore });
-        }
-      } catch {}
-    })();
+    void checkUpdatesQuietly(state.settings);
+  } else {
+    describeDevice(state);
+    showView('setup');
+    void runSetupFlow();
   }
+  window.McsoaSplash?.finishAndDismiss();
 });

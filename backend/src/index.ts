@@ -334,6 +334,8 @@ async function startServer(): Promise<void> {
         serve: (opts: {
           hostname: string;
           port: number;
+          idleTimeout: number;
+          maxRequestBodySize: number;
           fetch: (
             req: Request,
             server: {
@@ -355,6 +357,9 @@ async function startServer(): Promise<void> {
     bunGlobal.serve({
       hostname: HOST,
       port: PORT,
+      // Defaults would cut off backups that take a while and uploads over 128 MB
+      idleTimeout: 255,
+      maxRequestBodySize: Number.MAX_SAFE_INTEGER,
       fetch(req, server) {
         const blocked = guardRequest(req, server.requestIP?.(req)?.address);
         if (blocked) return blocked;
@@ -421,6 +426,7 @@ async function startServer(): Promise<void> {
       },
       hostname: HOST,
       port: PORT,
+      serverOptions: { requestTimeout: 0 }, // Large uploads may take longer than the default 5 min
     });
 
     const wss = new WebSocketServer({

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { type Checksum, downloadFile, pickChecksum, USER_AGENT } from '../download.js';
 import { extractArchive } from '../archive.js';
+import { saveUpload, uploadName } from '../fileTransfer.js';
 import { disableClientOnlyModsInDir } from '../modInspector.js';
 import { resolveChild, resolveInside } from '../safePath.js';
 import { serverManager } from '../serverManager.js';
@@ -916,11 +917,8 @@ contentRoutes.post('/:id/content/upload-modpack', async (c) => {
   if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
   serverManager.assertStopped(id, 'modpack installation');
 
-  const formData = await c.req.formData();
-  const file = formData.get('file');
-  if (!file || typeof file === 'string') {
-    return c.json({ error: 'No modpack ZIP/.mrpack uploaded' }, 400);
-  }
+  const filename = uploadName(c);
+  if (!filename) return c.json({ error: 'No modpack ZIP/.mrpack uploaded' }, 400);
 
   const tmpZip = path.join(os.tmpdir(), `upload_pack_${Date.now()}.zip`);
   const tmpDir = path.join(os.tmpdir(), `upload_pack_ext_${Date.now()}`);
@@ -929,11 +927,11 @@ contentRoutes.post('/:id/content/upload-modpack', async (c) => {
     serverManager.setInstallProgress(id, {
       stage: 'archive',
       percent: 8,
-      message: `Extracting uploaded "${file.name}"...`,
+      message: `Extracting uploaded "${filename}"...`,
     });
-    fs.writeFileSync(tmpZip, Buffer.from(await file.arrayBuffer()));
+    await saveUpload(c, tmpZip);
     await extractArchive(tmpZip, tmpDir, 'zip');
-    const autoSetup = String(formData.get('autoSetupLoader') ?? 'true') !== 'false';
+    const autoSetup = c.req.query('autoSetupLoader') !== 'false';
     const result = await installExtractedModpack(tmpDir, getServerDir(id), {
       cleanOldMods: autoSetup,
       onProgress: (stage, percent, message) =>
@@ -955,7 +953,7 @@ contentRoutes.post('/:id/content/upload-modpack', async (c) => {
       serverManager.setInstallProgress(id, null);
       serverView = serverManager.getServerViewById(id);
     }
-    return c.json({ ok: true, filename: file.name, server: serverView, ...result });
+    return c.json({ ok: true, filename, server: serverView, ...result });
   } catch (err) {
     serverManager.setInstallProgress(id, null);
     return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
@@ -975,19 +973,12 @@ contentRoutes.post('/:id/content/upload-jar', async (c) => {
     return c.json({ error: 'Switch to Paper, Fabric, Forge, or NeoForge to upload plugins/mods' }, 400);
   }
 
-  const formData = await c.req.formData();
-  const file = formData.get('file');
-  if (!file || typeof file === 'string') {
-    return c.json({ error: 'No .jar file uploaded' }, 400);
-  }
-  const safeName = path.basename(file.name);
+  const safeName = uploadName(c);
   if (!safeName.toLowerCase().endsWith('.jar')) {
     return c.json({ error: 'Only .jar files are supported here' }, 400);
   }
 
-  const targetDir = path.join(getServerDir(id), meta.folder);
-  fs.mkdirSync(targetDir, { recursive: true });
-  fs.writeFileSync(path.join(targetDir, safeName), Buffer.from(await file.arrayBuffer()));
+  await saveUpload(c, path.join(getServerDir(id), meta.folder, safeName));
   return c.json({ ok: true, filename: safeName, folder: meta.folder });
 });
 

@@ -33,6 +33,22 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+/** Sends the bare file, so neither the browser nor the server has to hold it in memory. */
+async function uploadTo<T>(url: string, file: File): Promise<T> {
+  const res = await fetch(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-File-Name': encodeURIComponent(file.name),
+    },
+    body: file,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+  return data as T;
+}
+
 export const api = {
   // System & Task Manager
   getSystem: () => request<SystemStats>('/api/system'),
@@ -259,19 +275,11 @@ export const api = {
       `/api/servers/${id}/files?path=${encodeURIComponent(targetPath)}`,
       { method: 'DELETE' }
     ),
-  uploadFile: async (id: string, dir: string, file: File) => {
-    const fd = new FormData();
-    fd.append('dir', dir);
-    fd.append('file', file);
-    const res = await fetch(`/api/servers/${id}/files/upload`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      body: fd,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
-    return data as { ok: boolean; path: string };
-  },
+  uploadFile: (id: string, dir: string, file: File) =>
+    uploadTo<{ ok: boolean; path: string }>(
+      `/api/servers/${id}/files/upload?dir=${encodeURIComponent(dir)}`,
+      file
+    ),
 
   // Worlds
   getWorlds: (id: string) => request<WorldsData>(`/api/servers/${id}/worlds`),
@@ -285,18 +293,8 @@ export const api = {
       `/api/servers/${id}/worlds/${encodeURIComponent(worldName)}`,
       { method: 'DELETE' }
     ),
-  uploadWorld: async (id: string, file: File) => {
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await fetch(`/api/servers/${id}/worlds/upload`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      body: fd,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
-    return data as { ok: boolean; world: string };
-  },
+  uploadWorld: (id: string, file: File) =>
+    uploadTo<{ ok: boolean; world: string }>(`/api/servers/${id}/worlds/upload`, file),
 
   // Content (Modrinth + CurseForge + Modpacks)
   getInstalledContent: (id: string) =>
@@ -354,19 +352,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ projectId, source, kind, autoSetupLoader }),
     }),
-  uploadModpackZip: async (id: string, file: File, autoSetupLoader = true) => {
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('autoSetupLoader', String(autoSetupLoader));
-    const res = await fetch(`/api/servers/${id}/content/upload-modpack`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      body: fd,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok)
-      throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
-    return data as {
+  uploadModpackZip: (id: string, file: File, autoSetupLoader = true) =>
+    uploadTo<{
       ok: boolean;
       filename: string;
       format: string;
@@ -376,21 +363,9 @@ export const api = {
       detectedVersion?: string | null;
       server?: ServerView;
       note?: string;
-    };
-  },
-  uploadJar: async (id: string, file: File) => {
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await fetch(`/api/servers/${id}/content/upload-jar`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      body: fd,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok)
-      throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
-    return data as { ok: boolean; filename: string };
-  },
+    }>(`/api/servers/${id}/content/upload-modpack?autoSetupLoader=${autoSetupLoader}`, file),
+  uploadJar: (id: string, file: File) =>
+    uploadTo<{ ok: boolean; filename: string }>(`/api/servers/${id}/content/upload-jar`, file),
   toggleContent: (id: string, filename: string) =>
     request<{ ok: boolean; filename: string; enabled: boolean }>(
       `/api/servers/${id}/content/${encodeURIComponent(filename)}/toggle`,

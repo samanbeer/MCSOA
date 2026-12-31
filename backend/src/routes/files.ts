@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { saveUpload, streamFile, uploadName } from '../fileTransfer.js';
 import { getServerDir, store } from '../store.js';
 
 export const filesRoutes = new Hono();
@@ -119,22 +120,14 @@ filesRoutes.post('/:id/files/upload', async (c) => {
   if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
 
   try {
-    const formData = await c.req.formData();
-    const targetDirRel = String(formData.get('dir') ?? '');
-    const file = formData.get('file');
-    if (!file || typeof file === 'string') {
-      return c.json({ error: 'No file uploaded' }, 400);
-    }
+    const targetDirRel = c.req.query('dir') ?? '';
+    const safeName = uploadName(c);
+    if (!safeName) return c.json({ error: 'No file uploaded' }, 400);
 
-    const safeName = path.basename(file.name);
     const destRel = targetDirRel ? `${targetDirRel}/${safeName}` : safeName;
     const { full, rel } = resolveSafePath(id, destRel);
-
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-    const buf = Buffer.from(await file.arrayBuffer());
-    fs.writeFileSync(full, buf);
-
-    return c.json({ ok: true, path: rel, size: buf.length });
+    const size = await saveUpload(c, full);
+    return c.json({ ok: true, path: rel, size });
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
   }
@@ -149,14 +142,7 @@ filesRoutes.get('/:id/files/download', (c) => {
     if (!fs.existsSync(full) || fs.statSync(full).isDirectory()) {
       return c.json({ error: 'File not found' }, 404);
     }
-    const data = fs.readFileSync(full);
-    const filename = path.basename(full);
-    return new Response(data, {
-      headers: {
-        'Content-Type': 'application/octet-stream',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-      },
-    });
+    return streamFile(full, path.basename(full));
   } catch (err) {
     return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
   }

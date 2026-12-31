@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { createTarGz, extractArchive, replaceDir } from '../archive.js';
+import { saveUpload, streamFile, uploadName } from '../fileTransfer.js';
 import { readServerProperties, writeServerProperties } from '../properties.js';
 import { resolveChild, resolveInside } from '../safePath.js';
 import { serverManager } from '../serverManager.js';
@@ -144,15 +145,12 @@ worldsRoutes.get('/:id/worlds/:worldName/download', async (c) => {
     await serverManager.withFrozenWorld(id, () =>
       createTarGz(tmpFile, serverDir, [worldName], ['session.lock'])
     );
-    const buf = fs.readFileSync(tmpFile);
-    return new Response(buf, {
-      headers: {
-        'Content-Type': 'application/gzip',
-        'Content-Disposition': `attachment; filename="${worldName}.tar.gz"`,
-      },
-    });
-  } finally {
+    return streamFile(tmpFile, `${worldName}.tar.gz`, 'application/gzip', () =>
+      fs.rmSync(tmpFile, { force: true })
+    );
+  } catch (err) {
     fs.rmSync(tmpFile, { force: true });
+    throw err;
   }
 });
 
@@ -162,20 +160,17 @@ worldsRoutes.post('/:id/worlds/upload', async (c) => {
   if (!view) return c.json({ error: 'Server not found' }, 404);
   serverManager.assertStopped(id, 'world upload');
 
-  const formData = await c.req.formData();
-  const file = formData.get('file');
-  if (!file || typeof file === 'string') {
-    return c.json({ error: 'No world archive uploaded' }, 400);
-  }
+  const filename = uploadName(c);
+  if (!filename) return c.json({ error: 'No world archive uploaded' }, 400);
 
   const serverDir = getServerDir(id);
   const props = readServerProperties(serverDir, view.port, view.name);
   const levelName = props['level-name'] || 'world';
   const targetDir = resolveInside(serverDir, levelName);
 
-  const kind = /\.(?:tar\.gz|tgz)$/i.test(file.name)
+  const kind = /\.(?:tar\.gz|tgz)$/i.test(filename)
     ? 'tar.gz'
-    : /\.zip$/i.test(file.name)
+    : /\.zip$/i.test(filename)
     ? 'zip'
     : null;
   if (!kind) return c.json({ error: 'Upload a .zip or .tar.gz world archive' }, 400);
@@ -186,7 +181,7 @@ worldsRoutes.post('/:id/worlds/upload', async (c) => {
   const tmpExtract = path.join(path.dirname(serverDir), `.upload-${stamp}`);
 
   try {
-    fs.writeFileSync(tmpArchive, Buffer.from(await file.arrayBuffer()));
+    await saveUpload(c, tmpArchive);
     await extractArchive(tmpArchive, tmpExtract, kind);
 
     // If archive has a single top-level folder containing level.dat, unwrap it

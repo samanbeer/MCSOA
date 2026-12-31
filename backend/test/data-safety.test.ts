@@ -75,11 +75,10 @@ test('stopped server', async (t) => {
     extraDirs.push(dir);
     fs.writeFileSync(path.join(dir, 'readme.txt'), 'x');
     await createTarGz(path.join(dir, 'x.tar.gz'), dir, ['readme.txt']);
-    const form = new FormData();
-    form.append('file', new Blob([fs.readFileSync(path.join(dir, 'x.tar.gz'))]), 'x.tar.gz');
     const res = await fetch(`http://127.0.0.1:${b.port}/api/servers/alpha/worlds/upload`, {
       method: 'POST',
-      body: form,
+      headers: { 'X-File-Name': 'x.tar.gz' },
+      body: fs.readFileSync(path.join(dir, 'x.tar.gz')),
     });
     assert.equal(res.status, 400);
     assert.equal(level(), 'level of alpha');

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { Hono } from 'hono';
 import { createBackup, findBackup, listBackups, restoreBackup } from '../backups.js';
+import { streamFile } from '../fileTransfer.js';
 import { store } from '../store.js';
 
 export const backupsRoutes = new Hono();
@@ -34,13 +35,7 @@ backupsRoutes.get('/:id/backups/:filename/download', (c) => {
   const archivePath = findBackup(c.req.param('id'), filename);
   if (!archivePath) return c.json({ error: 'Backup not found' }, 404);
 
-  const buf = fs.readFileSync(archivePath);
-  return new Response(buf, {
-    headers: {
-      'Content-Type': 'application/gzip',
-      'Content-Disposition': `attachment; filename="${filename}"`,
-    },
-  });
+  return streamFile(archivePath, filename, 'application/gzip');
 });
 
 backupsRoutes.delete('/:id/backups/:filename', (c) => {

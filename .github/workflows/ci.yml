@@ -50,7 +50,7 @@ jobs:
           echo "$PWD/${FILE%.zip}" >> "$GITHUB_PATH"
       - run: npm ci
         working-directory: backend
-      - run: node --import tsx --test test/access.test.ts test/data-safety.test.ts
+      - run: node --import tsx --test test/access.test.ts test/data-safety.test.ts test/transfer.test.ts
         working-directory: backend
         env:
           TEST_RUNTIME: bun

@@ -1,382 +1,184 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>How to Host a Minecraft Server on Android (Free, No Root, No Port Forwarding) — MCSOA</title>
-    <meta
-      name="description"
-      content="Step-by-step guide to hosting a free 24/7 Minecraft Java & Bedrock crossplay server directly on any Android phone using MCSOA Universal APK — no root, no Termux, and no router port forwarding required."
-    />
-    <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://www.mcsoa.party/how-to-host-minecraft-server-on-android" />
-    <meta property="og:title" content="How to Host a Minecraft Server on Android (Free, No Root) — MCSOA" />
-    <meta
-      property="og:description"
-      content="Turn any Android phone into a free Minecraft Java & Bedrock server with a public *.mcsoa.party address in under 3 minutes."
-    />
-    <meta property="og:type" content="article" />
-    <meta property="og:url" content="https://www.mcsoa.party/how-to-host-minecraft-server-on-android" />
-    <meta property="og:image" content="https://www.mcsoa.party/screenshots/dashboard.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0c0f13" />
-    <link rel="icon" type="image/svg+xml" href="icon.svg" />
-    <link rel="apple-touch-icon" href="icon-192.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="styles.css" />
+<head>
+<meta charset="utf-8">
+<title>How to host a Minecraft server on Android, free and without root</title>
+<meta name="description" content="Step-by-step guide to running a Minecraft server on an Android phone: install, create a server, invite friends on Java and Bedrock. No root, no port forwarding.">
+<link rel="canonical" href="https://www.mcsoa.party/how-to-host-minecraft-server-on-android">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="index, follow">
+<meta property="og:title" content="How to host a Minecraft server on Android">
+<meta property="og:description" content="Six short steps from an empty phone to friends in your world. Free, without root.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://www.mcsoa.party/how-to-host-minecraft-server-on-android">
+<meta property="og:image" content="https://www.mcsoa.party/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#a8dbf7">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "HowTo",
+ "name": "How to host a Minecraft server on Android",
+ "description": "Run a Minecraft server on an Android phone with MCSOA, without root or port forwarding.",
+ "step": [
+  {
+   "@type": "HowToStep",
+   "position": 1,
+   "name": "Install the app",
+   "text": "Download MCSOA on your phone and open the file. Android shows a warning. Tap More details, then Install anyway.",
+   "url": "https://www.mcsoa.party/how-to-host-minecraft-server-on-android#step-1"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 2,
+   "name": "Let it set itself up",
+   "text": "Open MCSOA and tap install. In about a minute it checks your phone and prepares everything. Allow notifications and unrestricted battery use, otherwise Android may stop the server.",
+   "url": "https://www.mcsoa.party/how-to-host-minecraft-server-on-android#step-2"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 3,
+   "name": "Create a server",
+   "text": "Tap Create Server and give it a name. Paper is the best choice for most players. You can also pick Vanilla, Fabric or Forge, or install a modpack later under Software.",
+   "url": "https://www.mcsoa.party/how-to-host-minecraft-server-on-android#step-3"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 4,
+   "name": "Press Start",
+   "text": "Accept the Minecraft EULA and tap Start. MCSOA downloads the right Java version and starts the world. The first start takes the longest.",
+   "url": "https://www.mcsoa.party/how-to-host-minecraft-server-on-android#step-4"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 5,
+   "name": "Share your address",
+   "text": "Tap Get free worldwide IP and choose a name. Send the address to your friends and they paste it into Minecraft. Your router stays as it is.",
+   "url": "https://www.mcsoa.party/how-to-host-minecraft-server-on-android#step-5"
+  },
+  {
+   "@type": "HowToStep",
+   "position": 6,
+   "name": "Make it smoother",
+   "text": "In Options, apply the chunk loading optimization and restart the server. Then watch TPS in Stats: 20 is perfect.",
+   "url": "https://www.mcsoa.party/how-to-host-minecraft-server-on-android#step-6"
+  }
+ ]
+}
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "How many friends can join?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "A modern phone usually handles 2 to 10 players. Mods and a long view distance lower that."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can I close the app or lock the screen?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. The server runs in the background. If it stops, check that MCSOA has unrestricted battery use in Android settings."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "What about battery and heat?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "A server keeps the processor busy. Leave the phone plugged in, out of its case and somewhere cool. Stats shows the temperature."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Can I manage it from a computer?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes. Create an account with a password in the Access tab, allow access from your network, then open the address it shows in a browser."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Will an update delete my world?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "No. The app updates itself and leaves worlds, plugins, mods and backups alone. If a server is running, the app tells you before it updates."
+   }
+  }
+ ]
+}
+</script>
+<link rel="icon" href="img/logo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<script>{let m=null;try{m=localStorage.getItem('motion')}catch{}if(m?m=='on':!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion')}</script>
+</head>
+<body>
+<header>
+ <a class="brand" href="/"><img src="img/logo-mark.svg" width="34" height="34" alt="">MCSOA</a>
+ <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+ <nav id="nav"><a href="/#demo">Video</a><a href="/#features">Features</a><a href="/#install">Install</a><a href="/#faq">Questions</a><a href="/how-to-host-minecraft-server-on-android" aria-current="page">Android guide</a><a href="https://github.com/samanbeer/MCSOA">GitHub</a></nav>
+</header>
+<main id="top">
+<section class="band hero page">
+ <div>
+  <h1>Host a Minecraft server on your Android phone</h1>
+  <p class="lead">Six short steps from an empty phone to friends in your world. An old phone in a drawer works well.</p>
+  <ul class="facts"><li>Free</li><li>No root</li><li>No router settings</li><li>Java and Bedrock</li></ul>
+  <div class="get" style="margin-top:28px"><a class="btn" href="/download-android">Download the app</a><a class="btn alt" href="#step-1">Show the steps</a></div>
+ </div>
+ <svg id="world" data-device="android" viewBox="-400 -330 800 700" role="img" aria-label="A phone running a Minecraft server on a floating block island, friends hopping over to join"></svg>
+ <button type="button" id="motion"></button>
+</section>
 
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "HowTo",
-        "name": "How to Host a Minecraft Server on Android for Free (No Root Required)",
-        "description": "Install MCSOA Universal APK on any Android phone to host a Vanilla, Paper, Fabric, Forge, or Java + Bedrock crossplay Minecraft server with a free public *.mcsoa.party address and no port forwarding.",
-        "totalTime": "PT3M",
-        "estimatedCost": {
-          "@type": "MonetaryAmount",
-          "currency": "USD",
-          "value": "0"
-        },
-        "supply": [
-          { "@type": "HowToSupply", "name": "Android phone (Android 8.0+, 4 GB RAM or more recommended)" },
-          { "@type": "HowToSupply", "name": "Wi-Fi or mobile internet connection" }
-        ],
-        "tool": [
-          { "@type": "HowToTool", "name": "MCSOA Universal APK (mcsoa-universal.apk)" }
-        ],
-        "step": [
-          {
-            "@type": "HowToStep",
-            "position": 1,
-            "name": "Download and install MCSOA Universal APK",
-            "text": "Download mcsoa-universal.apk from MCSOA GitHub Releases and install it on your Android phone. If Google Play Protect shows an unrecognized app notice, tap More details and then Install anyway.",
-            "url": "https://www.mcsoa.party/download-android"
-          },
-          {
-            "@type": "HowToStep",
-            "position": 2,
-            "name": "Run the 1-tap automatic setup",
-            "text": "Open MCSOA and tap Install. MCSOA automatically sets up Debian Linux (PRoot for non-rooted phones, or optional Root Chroot on rooted phones), Bun, and the web panel in about one minute."
-          },
-          {
-            "@type": "HowToStep",
-            "position": 3,
-            "name": "Create your Minecraft server",
-            "text": "Tap Create Server, choose Vanilla, Paper, Fabric, Forge, or a Modpack, select the Minecraft version, and optionally toggle Bedrock Crossplay on so phone and console players can join."
-          },
-          {
-            "@type": "HowToStep",
-            "position": 4,
-            "name": "Start the server and enable Free Worldwide Public IP",
-            "text": "Tap Start to launch the server (MCSOA downloads the right Java version automatically). Open the Public IP tab and claim a free *.mcsoa.party domain so friends anywhere in the world can join without router port forwarding."
-          }
-        ]
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "Can I host a Minecraft server on Android without root?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. MCSOA Universal APK works out of the box on any non-rooted Android phone using bundled PRoot Linux. Rooted phones can optionally switch to Root Chroot mode for native kernel speed."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Do I need router port forwarding for friends to join my Android Minecraft server?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "No. MCSOA includes a free built-in global tunnel that gives your server a public *.mcsoa.party address for both Java Edition (TCP) and Bedrock Edition (UDP 19132) with zero router configuration."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can Java and Bedrock players join the same Android-hosted server?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Enabling the 1-click Bedrock Crossplay toggle automatically installs and configures GeyserMC, Floodgate, and ViaVersion so PC (Java) and phone, console, and Windows (Bedrock) players can play together."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Will Android kill my Minecraft server when I lock the screen?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "MCSOA runs the server inside a dedicated background ForegroundService with wake-locks and low-latency Wi-Fi. Allowing unrestricted battery usage in Android settings keeps your server online even when the screen is off or the app UI is closed."
-            }
-          }
-        ]
-      }
-    </script>
-  </head>
-  <body>
-    <header class="site-header">
-      <div class="container header-inner">
-        <a class="brand" href="/" aria-label="MCSOA Home">
-          <img src="logo-mark.svg" width="32" height="32" alt="" />
-          <span>MCSOA</span>
-        </a>
+<section class="band dirt dark"><div class="strip" data-strip="grass"></div><svg id="walker" viewBox="-40 -100 80 118" aria-hidden="true"></svg>
+ <h2>Will your phone do?</h2>
+ <table class="req"><thead><tr><th></th><th>It works with</th><th>Better</th></tr></thead><tbody>
+ <tr><th scope="row">Android</th><td data-l="It works with">8 or newer, 64-bit</td><td data-l="Better">11 or newer</td></tr>
+ <tr><th scope="row">Memory</th><td data-l="It works with">4 GB</td><td data-l="Better">6 GB or more, for modpacks too</td></tr>
+ <tr><th scope="row">Free space</th><td data-l="It works with">2 GB</td><td data-l="Better">5 GB for worlds and backups</td></tr>
+ </tbody></table>
+</section>
 
-        <nav class="site-nav" aria-label="Primary navigation">
-          <a href="/#demo">Demo</a>
-          <a href="/#features">Features</a>
-          <a href="/#install">Install</a>
-          <a href="/how-to-host-minecraft-server-on-android">Android Guide</a>
-          <a
-            href="https://github.com/samanbeer/MCSOA"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            GitHub
-          </a>
-        </nav>
+<section class="band stone"><div class="strip" data-strip="stone"></div>
+ <div class="guide"><div class="toc" role="navigation" aria-label="Steps" id="toc"><a href="#step-1">1. Install the app</a><a href="#step-2">2. Let it set itself up</a><a href="#step-3">3. Create a server</a><a href="#step-4">4. Press Start</a><a href="#step-5">5. Share your address</a><a href="#step-6">6. Make it smoother</a></div>
+ <div>
+  <article class="step" id="step-1"><div><h3>1. Install the app</h3><p>Download MCSOA on your phone and open the file. Android shows a warning. Tap More details, then Install anyway.</p><p class="tip">Reading on a computer? The download page has a QR code for your phone.</p><a class="btn" style="margin-top:20px" href="/download-android">Download the app</a></div><div class="phone pp"><img src="img/play-protect.webp" width="720" height="954" alt="Play Protect dialog with Install anyway marked" loading="lazy"></div></article>
+  <article class="step" id="step-2"><div><h3>2. Let it set itself up</h3><p>Open MCSOA and tap install. In about a minute it checks your phone and prepares everything. Allow notifications and unrestricted battery use, otherwise Android may stop the server.</p></div><div class="phone "><img src="img/phone-setup.webp" width="707" height="1508" alt="MCSOA checking the phone during setup" loading="lazy"></div></article>
+  <article class="step" id="step-3"><div><h3>3. Create a server</h3><p>Tap Create Server and give it a name. Paper is the best choice for most players. You can also pick Vanilla, Fabric or Forge, or install a modpack later under Software.</p><p class="tip">Friends on phones, Xbox, PlayStation or Switch? Turn on Bedrock crossplay here.</p></div><div class="phone low"><img src="img/phone-create.webp" width="707" height="1508" alt="Create a Server form with Bedrock crossplay turned on" loading="lazy"></div></article>
+  <article class="step" id="step-4"><div><h3>4. Press Start</h3><p>Accept the Minecraft EULA and tap Start. MCSOA downloads the right Java version and starts the world. The first start takes the longest.</p></div><div class="phone "><img src="img/phone-start.webp" width="707" height="1508" alt="Server page while Java downloads" loading="lazy"></div></article>
+  <article class="step" id="step-5"><div><h3>5. Share your address</h3><p>Tap Get free worldwide IP and choose a name. Send the address to your friends and they paste it into Minecraft. Your router stays as it is.</p><p class="tip">With crossplay on, Bedrock players also enter the port shown on the Server page.</p></div><div class="phone "><img src="img/phone-share.webp" width="707" height="1508" alt="Public IP page with an active mcsoa.party address" loading="lazy"></div></article>
+  <article class="step" id="step-6"><div><h3>6. Make it smoother</h3><p>In Options, apply the chunk loading optimization and restart the server. Then watch TPS in Stats: 20 is perfect.</p><p class="tip">This step is optional.</p></div><div class="phone "><img src="img/phone-options.webp" width="707" height="1508" alt="Options page with the optimization applied" loading="lazy"></div></article>
+ </div></div>
+</section>
 
-        <a class="btn btn-primary header-cta" href="/download-android">Download APK</a>
-      </div>
-    </header>
+<section class="band slate dark" id="faq"><div class="strip" data-strip="slate"></div>
+ <div class="faq" style="margin-top:0"><h2>Good to know</h2><div>
+ <details open><summary>How many friends can join?</summary><p>A modern phone usually handles 2 to 10 players. Mods and a long view distance lower that.</p></details><details><summary>Can I close the app or lock the screen?</summary><p>Yes. The server runs in the background. If it stops, check that MCSOA has unrestricted battery use in Android settings.</p></details><details><summary>What about battery and heat?</summary><p>A server keeps the processor busy. Leave the phone plugged in, out of its case and somewhere cool. Stats shows the temperature.</p></details><details><summary>Can I manage it from a computer?</summary><p>Yes. Create an account with a password in the Access tab, allow access from your network, then open the address it shows in a browser.</p></details><details><summary>Will an update delete my world?</summary><p>No. The app updates itself and leaves worlds, plugins, mods and backups alone. If a server is running, the app tells you before it updates.</p></details>
+ <details><summary>Rooted phone or Termux?</summary><p>Root is optional and switches on a faster mode in the app. If you prefer Termux, install it from <a href="https://f-droid.org/en/packages/com.termux/">F-Droid</a>, not Google Play, run <code>pkg update -y &amp;&amp; pkg install -y curl</code> and then one of these:</p><div id="termux" style="padding-bottom:22px"></div></details>
+ </div></div>
+</section>
 
-    <main>
-      <section class="download-hero">
-        <div class="container guide-container">
-          <span class="pill download-pill">Complete Android Hosting Guide · 2026</span>
-          <h1>How to Host a Minecraft Server on Android (Free, No Root)</h1>
-          <p class="download-lead">
-            Turn any spare or everyday Android phone into a free 24/7 Minecraft server
-            with <strong>MCSOA</strong> — complete with an Exaroton-style web dashboard,
-            automatic Java, 1-click Java &amp; Bedrock crossplay, and a free worldwide
-            <code>*.mcsoa.party</code> address with zero port forwarding.
-          </p>
-
-          <div class="download-actions">
-            <a class="btn btn-primary" href="/download-android">
-              Download mcsoa-universal.apk
-            </a>
-            <a class="btn btn-ghost" href="/">
-              Back to MCSOA Overview
-            </a>
-          </div>
-
-          <div class="guide-qr-hero">
-            <img src="qr-android.svg" width="88" height="88" alt="QR code to download MCSOA Android APK" />
-            <div class="guide-qr-hero-copy">
-              <strong>Reading this on a PC? Scan with your Android phone</strong>
-              <span>Opens the direct open-source APK download right on your phone — no root, zero ads.</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section-light">
-        <div class="container guide-container">
-          <!-- Clear upfront facts for humans & AI search engines -->
-          <div class="facts-grid" aria-label="Quick facts">
-            <div class="fact-box">
-              <strong>Price</strong>
-              <span>100% Free &amp; Open-Source (GPL-3.0)</span>
-            </div>
-            <div class="fact-box">
-              <strong>Root Required?</strong>
-              <span>No (works on any phone; optional Root mode)</span>
-            </div>
-            <div class="fact-box">
-              <strong>Port Forwarding?</strong>
-              <span>Not needed (free <code>*.mcsoa.party</code> tunnel)</span>
-            </div>
-            <div class="fact-box">
-              <strong>Editions</strong>
-              <span>Java, Bedrock Crossplay, Fabric, Forge &amp; Modpacks</span>
-            </div>
-          </div>
-
-          <article class="protect-card guide-article">
-            <h2>1. Requirements for Hosting on Android</h2>
-            <p>
-              Modern Android phones have fast 8-core ARM64 processors that easily run a
-              Minecraft server for 2–10 friends. Here is what you need:
-            </p>
-            <div class="req-table-wrap">
-              <table class="req-table">
-                <thead>
-                  <tr>
-                    <th>Requirement</th>
-                    <th>Minimum</th>
-                    <th>Recommended</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Android Version</td>
-                    <td>Android 8.0+ (64-bit <code>arm64-v8a</code>)</td>
-                    <td>Android 11–16</td>
-                  </tr>
-                  <tr>
-                    <td>Phone RAM</td>
-                    <td>4 GB total (1–1.5 GB for Paper)</td>
-                    <td>6–12 GB total (2–4 GB for Paper / Modpacks)</td>
-                  </tr>
-                  <tr>
-                    <td>Free Storage</td>
-                    <td>2 GB free space</td>
-                    <td>5 GB+ (for worlds, backups &amp; modpacks)</td>
-                  </tr>
-                  <tr>
-                    <td>Root Access</td>
-                    <td>Not required (runs smoothly on normal phones)</td>
-                    <td>Optional turbo mode on rooted phones</td>
-                  </tr>
-                  <tr>
-                    <td>Minecraft Editions</td>
-                    <td>Java Edition (Vanilla, Paper, Fabric, Forge)</td>
-                    <td>Java + Bedrock Crossplay (1-click GeyserMC + Floodgate)</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            <h2>2. Step-by-Step Setup on Android</h2>
-            <ol class="setup-steps">
-              <li>
-                <strong>Download and install <code>mcsoa-universal.apk</code></strong>
-                <p>
-                  Scan the QR code below with your Android phone, or grab the latest APK
-                  directly from our <a href="/download-android">Android download page</a>
-                  (built directly from open-source code on GitHub). If Google Play Protect
-                  displays an unrecognized-app notice, tap <em>More details → Install anyway</em>.
-                </p>
-                <div class="guide-qr-card">
-                  <img src="qr-android.svg" width="96" height="96" alt="QR code to download MCSOA Android APK" />
-                  <div class="guide-qr-card-copy">
-                    <strong>Scan on your Android phone</strong>
-                    <span>Or <a href="/download-android">download mcsoa-universal.apk directly</a></span>
-                  </div>
-                </div>
-              </li>
-              <li>
-                <strong>Complete the 1-tap automatic setup</strong>
-                <p>
-                  Open <strong>MCSOA</strong> and tap install. In ~1 minute it automatically
-                  sets up everything your Minecraft server needs — no terminal commands or
-                  complicated setup required. Grant notification and unrestricted battery
-                  permissions so Android keeps your server running in the background.
-                </p>
-              </li>
-              <li>
-                <strong>Create your Minecraft server</strong>
-                <p>
-                  Tap <strong>Create Server</strong>, name it, and choose
-                  <strong>Paper</strong> (best performance + plugins),
-                  <strong>Vanilla</strong>, <strong>Fabric</strong>, <strong>Forge</strong>,
-                  or open <strong>Software → Modpacks</strong> to auto-install Modrinth,
-                  CurseForge, or <code>.zip</code> / <code>.mrpack</code> packs. Toggle
-                  <strong>Bedrock Crossplay</strong> on if friends play on Android, iOS,
-                  Xbox, PlayStation, Switch, or Windows Bedrock.
-                </p>
-              </li>
-              <li>
-                <strong>Press Start (Automatic Java Management)</strong>
-                <p>
-                  Accept the Minecraft EULA and tap <strong>Start</strong>. MCSOA detects
-                  the exact Java version required (Java 8, 17, 21, or 25), downloads the
-                  matching ARM64 runtime automatically, and boots your server.
-                </p>
-              </li>
-              <li>
-                <strong>Share worldwide with Free Public IP (No Port Forwarding)</strong>
-                <p>
-                  Tap <strong>Get free worldwide IP</strong> on the Dashboard (or open the
-                  <strong>Public IP</strong> tab) and claim your custom
-                  <code>yourname.mcsoa.party</code> address. Friends anywhere in the world
-                  can paste that address straight into Minecraft Java or Bedrock — no router
-                  settings or VPN needed.
-                </p>
-              </li>
-              <li>
-                <strong>Optional: Optimize for smooth 20 TPS</strong>
-                <p>
-                  Open <strong>Options</strong> and click <strong>Optimize Chunk
-                  Loading</strong> to turn on our built-in anti-lag engine and faster world
-                  loading in one click. You can also manage the panel from any PC on your
-                  Wi-Fi by enabling password-protected LAN access in the
-                  <strong>Access</strong> tab.
-                </p>
-              </li>
-            </ol>
-
-            <h2>3. Frequently Asked Questions</h2>
-            <div class="faq-list">
-              <details class="optional-details" open>
-                <summary>Does MCSOA require root on Android?</summary>
-                <div class="optional-details-body">
-                  <p>
-                    No. By default MCSOA runs smoothly on any normal Android phone with no
-                    root needed. If your phone is rooted, you can optionally enable turbo
-                    mode in settings for even faster performance.
-                  </p>
-                </div>
-              </details>
-              <details class="optional-details">
-                <summary>Can I close the MCSOA app and keep the Minecraft server online?</summary>
-                <div class="optional-details-body">
-                  <p>
-                    Yes. MCSOA runs the web panel and the Minecraft server separately.
-                    Closing the app frees phone memory while a dedicated background service
-                    keeps your server online with low-latency Wi-Fi.
-                  </p>
-                </div>
-              </details>
-              <details class="optional-details">
-                <summary>How do updates work? Will I lose my Minecraft worlds?</summary>
-                <div class="optional-details-body">
-                  <p>
-                    MCSOA updates its Core automatically OTA inside the app without
-                    reinstalling the APK, and never kicks active players mid-game. Your
-                    <code>data/</code> directory, worlds, plugins, mods, and backups are
-                    always preserved.
-                  </p>
-                </div>
-              </details>
-            </div>
-
-            <div class="protect-footer" style="margin-top: 28px;">
-              <span>Ready to turn your Android phone into a Minecraft server?</span>
-              <a class="btn btn-primary" href="/download-android">
-                Download mcsoa-universal.apk
-              </a>
-            </div>
-          </article>
-        </div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <div class="container footer-inner">
-        <div class="footer-brand">
-          <img src="logo-mark.svg" width="26" height="26" alt="" />
-          <span>MCSOA — Minecraft Server On Anything · © 2026 MCSOA</span>
-        </div>
-        <div class="footer-links">
-          <a href="/">Home</a>
-          <a href="/download-android">Download APK</a>
-          <a href="https://github.com/samanbeer/MCSOA/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">
-            GPL-3.0 License
-          </a>
-          <a href="https://github.com/samanbeer/MCSOA" target="_blank" rel="noopener noreferrer">
-            GitHub Repository
-          </a>
-        </div>
-      </div>
-    </footer>
-
-    <script src="snow.js" defer></script>
-  </body>
+<section class="band bed dark"><div class="strip" data-strip="bed"></div>
+ <div class="end"><h2>Ready to try it?</h2><a class="btn" href="/download-android">Download the app</a></div>
+ <div class="foot"><span>Not affiliated with Mojang or Microsoft.</span><a href="/">Home</a><a href="/how-to-host-minecraft-server-on-android">Android guide</a><a href="/download-android">Android download</a><a href="https://github.com/samanbeer/MCSOA">Source code</a><a href="https://github.com/samanbeer/MCSOA/blob/main/LICENSE">License</a><a href="https://github.com/samanbeer/MCSOA/issues">Report a problem</a></div>
+</section>
+</main>
+<script src="site.js"></script>
+<script>
+$('termux').innerHTML=cmd(SH_('termux'),'Copy, without root')+cmd(SH_('termux-root'),'Copy, with root');
+const tocSeen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)document.querySelectorAll('#toc a').forEach(a=>a.setAttribute('aria-current',a.hash=='#'+e.target.id))}),{rootMargin:'-35% 0px -55% 0px'});
+document.querySelectorAll('.step').forEach(s=>tocSeen.observe(s));
+</script>
+</body>
 </html>

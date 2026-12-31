@@ -1,1133 +1,179 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MCSOA — Free Open-Source Minecraft Server Hosting on Anything</title>
-    <meta
-      name="description"
-      content="Free, open-source, self-hosted Minecraft server manager with an Exaroton-inspired web UI, unlimited free *.mcsoa.party Public IP, zero ads, and 1-click Java + Bedrock Crossplay. Runs on Android, Windows, macOS, Linux, Raspberry Pi, and iPhone/iPad (Beta)."
-    />
-    <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://www.mcsoa.party/" />
-    <meta property="og:title" content="MCSOA — Minecraft Server On Anything" />
-    <meta
-      property="og:description"
-      content="Host Minecraft Java & Bedrock servers for free on Android, Windows, macOS, Linux, Raspberry Pi, or iPhone/iPad (Beta). Zero ads, unlimited *.mcsoa.party Public IP, GPL-3.0 open-source."
-    />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://www.mcsoa.party/" />
-    <meta property="og:image" content="https://www.mcsoa.party/screenshots/dashboard.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#0d1014" />
-    <link rel="icon" type="image/svg+xml" href="icon.svg" />
-    <link rel="apple-touch-icon" href="icon-192.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="styles.css" />
+<head>
+<meta charset="utf-8">
+<title>MCSOA, free Minecraft server on anything you own</title>
+<meta name="description" content="Free, open-source Minecraft server manager for Android, Windows, Mac, Linux and Raspberry Pi. Public address included, no ads, Java and Bedrock crossplay.">
+<link rel="canonical" href="https://www.mcsoa.party/">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="index, follow">
+<meta property="og:title" content="MCSOA, free Minecraft server on anything you own">
+<meta property="og:description" content="Turn a phone, PC or Raspberry Pi into a server your friends can join from anywhere. Free, open source, no ads.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.mcsoa.party/">
+<meta property="og:image" content="https://www.mcsoa.party/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#a8dbf7">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "SoftwareApplication",
+ "name": "MCSOA",
+ "alternateName": "Minecraft Server On Anything",
+ "url": "https://www.mcsoa.party/",
+ "downloadUrl": "https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-universal.apk",
+ "applicationCategory": "UtilitiesApplication",
+ "operatingSystem": "Android, Windows, macOS, Linux, iOS",
+ "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+ "isAccessibleForFree": true,
+ "offers": {
+  "@type": "Offer",
+  "price": "0",
+  "priceCurrency": "USD"
+ },
+ "description": "Free, open-source Minecraft server manager for Android, Windows, macOS, Linux, Raspberry Pi and iOS (beta), with a free public address, Java and Bedrock crossplay and automatic Java setup.",
+ "screenshot": [
+  "https://www.mcsoa.party/img/dashboard.webp",
+  "https://www.mcsoa.party/img/publicip.webp",
+  "https://www.mcsoa.party/img/software.webp",
+  "https://www.mcsoa.party/img/taskmanager.webp"
+ ],
+ "author": {
+  "@type": "Person",
+  "name": "Tomáš Pachomov",
+  "url": "https://github.com/samanbeer"
+ },
+ "sameAs": [
+  "https://github.com/samanbeer/MCSOA"
+ ]
+}
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "FAQPage",
+ "mainEntity": [
+  {
+   "@type": "Question",
+   "name": "Is the public address really free?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes, with no session timer and nothing to set on your router. Everyone shares the tunnel, so the number of addresses per network and the speed of each one are limited."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Is it safe to install?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "All the code is public, and updates are checked against a SHA-256 checksum before they are applied. Set a password before you open the panel to other devices."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "How many players can my device handle?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "A modern phone usually handles 2 to 10 friends, a PC more. It depends on mods and view distance. The task manager shows TPS: 20 is perfect."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does it keep running when I close the app?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes, the server runs in the background. It stops only when the device turns off, and your world stays saved."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Will an update delete my world?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "No. Updates replace the app, never your worlds, plugins, mods, settings or backups."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Does MCSOA collect any data?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "It sends an anonymous usage ping: a random ID, the platform, the version and how many servers and players are online. No names or IP addresses are stored. You can turn it off in the Access tab."
+   }
+  }
+ ]
+}
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "VideoObject",
+ "name": "MCSOA in 40 seconds",
+ "description": "Create a Minecraft server, start it, share the address and let friends join.",
+ "thumbnailUrl": "https://www.mcsoa.party/img/og.jpg",
+ "contentUrl": "https://www.mcsoa.party/media/mcsoa-film.mp4",
+ "uploadDate": "2026-12-31",
+ "duration": "PT41S"
+}
+</script>
+<link rel="icon" href="img/logo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<script>{let m=null;try{m=localStorage.getItem('motion')}catch{}if(m?m=='on':!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion')}</script>
+</head>
+<body>
+<header>
+ <a class="brand" href="#top"><img src="img/logo-mark.svg" width="34" height="34" alt="">MCSOA</a>
+ <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+ <nav id="nav"><a href="#demo">Video</a><a href="#features">Features</a><a href="#install">Install</a><a href="#faq">Questions</a><a href="/how-to-host-minecraft-server-on-android">Android guide</a><a href="https://github.com/samanbeer/MCSOA">GitHub</a></nav>
+</header>
+<main id="top">
+<section class="band hero">
+ <div>
+  <h1>Host Minecraft on anything you own</h1>
+  <p class="lead">Turn a phone, PC or Raspberry Pi into a server your friends can join from anywhere. Free, open source, no ads.</p>
+  <fieldset class="pick" id="pick"><legend>Where will it run?</legend></fieldset>
+  <div class="get"><a class="btn" id="get" href="#install">Download</a><small id="file"></small></div>
+  <p class="live" id="live" hidden><i></i><span></span></p>
+ </div>
+ <svg id="world" data-device="" viewBox="-400 -330 800 700" role="img" aria-label="A floating block island with the selected device running a server, linked to two smaller islands where friends stand"></svg>
+ <button type="button" id="motion"></button>
+</section>
 
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "MCSOA — Minecraft Server On Anything",
-        "alternateName": "MCSOA",
-        "url": "https://www.mcsoa.party/",
-        "downloadUrl": "https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-universal.apk",
-        "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Android, Windows, macOS, Linux, iOS",
-        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-        "isAccessibleForFree": true,
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "description": "Free, open-source, self-hosted Minecraft server manager with an Exaroton-style web panel, unlimited free built-in global tunnel (*.mcsoa.party) requiring zero port forwarding, zero ads, automatic Java management, 1-click Java + Bedrock crossplay, and auto-setup Modpacks. Runs on Android (no root required), Windows, macOS, Linux, Raspberry Pi, and iOS (Beta).",
-        "screenshot": [
-          "https://www.mcsoa.party/screenshots/dashboard.png",
-          "https://www.mcsoa.party/screenshots/publicip.png",
-          "https://www.mcsoa.party/screenshots/software.png",
-          "https://www.mcsoa.party/screenshots/taskmanager.png"
-        ],
-        "author": {
-          "@type": "Person",
-          "name": "Tomáš Pachomov",
-          "url": "https://github.com/samanbeer"
-        },
-        "sameAs": [
-          "https://github.com/samanbeer/MCSOA"
-        ]
-      }
-    </script>
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "Is MCSOA completely free?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. MCSOA is 100% free and open-source under GPL-3.0 with zero ads, no monthly fees, no paid slots, and an unlimited free *.mcsoa.party worldwide tunnel."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Does hosting a Minecraft server on Android with MCSOA require root?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "No. MCSOA Universal APK works out of the box on any non-rooted Android phone via bundled PRoot Linux. Rooted devices can optionally enable Root Chroot for native kernel speed."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Do I need router port forwarding or a VPN for friends to join?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "No. MCSOA includes a free built-in universal tunnel that gives your server a public *.mcsoa.party domain for both Java Edition (TCP) and Bedrock Edition (UDP 19132) with zero port forwarding."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Does MCSOA support Java and Bedrock crossplay and modpacks?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. MCSOA supports Vanilla, Paper, Fabric, Forge, 1-click Auto-Setup Modpacks from Modrinth/CurseForge/.zip/.mrpack, and 1-click Java + Bedrock crossplay via GeyserMC, Floodgate, and ViaVersion."
-            }
-          }
-        ]
-      }
-    </script>
-  </head>
-  <body>
-    <header class="site-header">
-      <div class="container header-inner">
-        <a class="brand" href="#top" aria-label="MCSOA Home">
-          <img src="logo-mark.svg" width="32" height="32" alt="" />
-          <span>MCSOA</span>
-        </a>
+<section class="band dirt dark" id="demo"><div class="strip" data-strip="grass"></div><svg id="walker" viewBox="-40 -100 80 118" aria-hidden="true"></svg>
+ <h2>See it in 40 seconds</h2>
+ <video id="video" controls playsinline preload="metadata" poster="media/poster.webp" src="media/mcsoa-film.mp4" width="1920" height="1080" aria-label="MCSOA in 40 seconds: create a server, start it, share the address, friends join, modpacks and live performance"></video>
+ <div class="chap" id="chap" role="group" aria-label="Video chapters"></div>
+</section>
 
-        <nav class="site-nav" aria-label="Primary navigation">
-          <a href="#compare">Why MCSOA</a>
-          <a href="#demo">Demo</a>
-          <a href="#tour">Interface</a>
-          <a href="#features">Features</a>
-          <a href="#install">Install</a>
-          <a href="/how-to-host-minecraft-server-on-android">Android Guide</a>
-          <a
-            href="https://github.com/samanbeer/MCSOA"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            GitHub
-          </a>
-        </nav>
+<section class="band stone" id="features"><div class="strip" data-strip="stone"></div>
+ <div class="does"><h2>What it takes care of</h2><ul id="feat"></ul></div>
+ <div class="tourwrap" id="tour"><h2>Everything in one panel</h2><p class="lead">In the app, or in any browser at home.</p>
+ <div class="tour"><div><div class="tabs" id="tabs"></div><div class="swipe" id="swipe"><button type="button" aria-label="Previous screen">←</button><div aria-hidden="true"></div><button type="button" aria-label="Next screen">→</button></div></div><figure style="margin:0"><img id="shot" src="img/dashboard.webp" width="1440" height="900" alt=""></figure></div></div>
+</section>
 
-        <a class="btn btn-primary header-cta" href="#install">Download Free</a>
-      </div>
-    </header>
+<section class="band slate dark" id="install"><div class="strip" data-strip="slate"></div>
+ <h2>Install it on your device</h2>
+ <div class="os" id="os" role="group" aria-label="Device"></div>
+ <div class="inst"><ol id="inst"></ol><div class="side" id="side"></div></div>
+</section>
 
-    <main id="top">
-      <!-- HERO + INTERACTIVE 3D MINECRAFT STAGE -->
-      <section class="hero-stage">
-        <div class="container">
-          <div class="hero-grid">
-            <div class="hero-copy">
-              <div class="live-users-pill" id="live-users-widget" hidden aria-live="polite">
-                <span class="live-dot" aria-hidden="true"></span>
-                <span><strong id="live-users-count">0</strong> people running MCSOA right now</span>
-              </div>
+<section class="band stone" id="compare"><div class="strip" data-strip="stone"></div>
+ <h2>How it compares</h2>
+ <table><thead><tr><th></th><th>MCSOA</th><th>Ad-supported phone apps</th><th>Free cloud hosts</th></tr></thead><tbody id="cmp"></tbody></table>
+ <div class="faq" id="faq"><h2>Questions</h2><div id="qa"></div></div>
+</section>
 
-              <div class="pixel-tag">100% FREE · OPEN SOURCE · ZERO ADS</div>
-              <h1>Host Minecraft on anything you own.</h1>
-              <p class="hero-lead">
-                Turn your Android phone, Windows PC, Mac, Linux server, Raspberry Pi, or
-                iPhone (Beta) into a 24/7 Minecraft server with an Exaroton-style web panel,
-                an unlimited free <code>*.mcsoa.party</code> Public IP, and 1-click Java +
-                Bedrock crossplay.
-              </p>
-
-              <div class="hero-actions">
-                <a class="btn btn-primary" href="#install">Download &amp; Setup Guide</a>
-                <a
-                  class="btn btn-ghost"
-                  href="https://github.com/samanbeer/MCSOA"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Inspect Code on GitHub
-                </a>
-              </div>
-
-              <!-- Desktop-to-Android Scan QR Card -->
-              <button type="button" class="qr-banner" data-open-qr aria-label="Show larger QR code to install MCSOA on Android">
-                <img src="qr-android.svg" width="76" height="76" alt="QR code for MCSOA Android APK" />
-                <div class="qr-banner-copy">
-                  <strong>On a PC right now? Scan to install on Android</strong>
-                  <span>Click to enlarge QR · Free open-source APK · No root · Zero ads</span>
-                </div>
-              </button>
-            </div>
-
-            <!-- Right Column: Quick Download -->
-            <div class="hero-right">
-              <!-- Interactive Quick Install Box -->
-              <div class="quick-install" aria-label="Quick installation options">
-                <div class="qi-tabs" role="tablist">
-                  <button
-                    type="button"
-                    class="qi-tab active"
-                    role="tab"
-                    aria-selected="true"
-                    data-target="apk"
-                  >
-                    Android
-                  </button>
-                  <button
-                    type="button"
-                    class="qi-tab"
-                    role="tab"
-                    aria-selected="false"
-                    data-target="windows"
-                  >
-                    Windows
-                  </button>
-                  <button
-                    type="button"
-                    class="qi-tab"
-                    role="tab"
-                    aria-selected="false"
-                    data-target="macos"
-                  >
-                    macOS
-                  </button>
-                  <button
-                    type="button"
-                    class="qi-tab"
-                    role="tab"
-                    aria-selected="false"
-                    data-target="linux"
-                  >
-                    Linux / Pi
-                  </button>
-                </div>
-
-                <div class="qi-body" id="hero-apk-panel">
-                  <div class="qi-apk-box">
-                    <div class="qi-apk-meta">
-                      <strong id="hero-dl-file">mcsoa-universal.apk</strong>
-                      <span id="hero-dl-sub">Works on all modern Android phones · No root needed · Auto-updates</span>
-                    </div>
-                    <a id="hero-dl-btn" class="btn btn-primary" href="/download-android">
-                      Download APK
-                    </a>
-                  </div>
-                  <a id="hero-dl-direct-link" class="qi-direct-link" href="/download-android" hidden>
-                    Or download mcsoa-universal.apk directly to this PC →
-                  </a>
-                </div>
-
-                <div class="qi-body" id="hero-cmd-panel" hidden>
-                  <code id="hero-cmd" class="qi-code">
-                    curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux
-                  </code>
-                  <button type="button" class="btn btn-copy" id="hero-copy-btn">
-                    Copy command
-                  </button>
-                </div>
-                <p class="qi-note" id="hero-cmd-note">
-                  Primary Android install: one tap sets up everything your server needs and runs quietly in the background.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3D SHOWCASE VIDEO -->
-          <div id="demo" class="video-stage">
-            <div class="video-frame">
-              <video
-                id="demo-video"
-                src="media/mcsoa-demo.mp4"
-                poster="screenshots/dashboard.png"
-                controls
-                playsinline
-                preload="metadata"
-              ></video>
-            </div>
-
-            <div class="chapter-bar" aria-label="Video chapters">
-              <button type="button" class="chapter-btn active" data-seek="0">
-                <span class="chapter-time">0:00</span>
-                <span>3D Overview</span>
-              </button>
-              <button type="button" class="chapter-btn" data-seek="5.6">
-                <span class="chapter-time">0:06</span>
-                <span>Native Apps &amp; CLI</span>
-              </button>
-              <button type="button" class="chapter-btn" data-seek="11.9">
-                <span class="chapter-time">0:12</span>
-                <span>Server Dashboard</span>
-              </button>
-              <button type="button" class="chapter-btn" data-seek="17.5">
-                <span class="chapter-time">0:18</span>
-                <span>Auto-Setup Modpacks</span>
-              </button>
-              <button type="button" class="chapter-btn" data-seek="23.1">
-                <span class="chapter-time">0:23</span>
-                <span>Public IP &amp; Telemetry</span>
-              </button>
-              <button type="button" class="chapter-btn" data-seek="29.4">
-                <span class="chapter-time">0:29</span>
-                <span>Open Source</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- PIXELATED GRASS-OVER-DIRT BIOME DIVIDER -->
-      <div class="biome-divider" aria-hidden="true"></div>
-
-      <!-- WHY MCSOA: COMPETITIVE COMPARISON MATRIX -->
-      <section id="compare" class="section section-light">
-        <div class="container">
-          <div class="section-head">
-            <span class="section-pixel-label">NO ADS · NO QUEUES · NO LOCK-IN</span>
-            <h2>Why players switch to MCSOA</h2>
-            <p>
-              Other free options force you to watch ads to extend tunnel timers, wait in
-              server queues, or lock you to a single phone. MCSOA gives you full ownership
-              on every device you own.
-            </p>
-          </div>
-
-          <div class="compare-table-wrap">
-            <table class="compare-table">
-              <thead>
-                <tr>
-                  <th>Capability</th>
-                  <th class="col-mcsoa">
-                    <span class="col-mcsoa-head">
-                      <img src="logo-mark.svg" width="22" height="22" alt="" />
-                      MCSOA
-                    </span>
-                  </th>
-                  <th>Ad-Supported Android Apps</th>
-                  <th>Free Queue / Credit Cloud Hosts</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Price &amp; Ads</td>
-                  <td class="col-mcsoa"><strong>$0 forever · Zero ads</strong></td>
-                  <td>Ads or paid Premium tier</td>
-                  <td>Heavy ads or paid credits</td>
-                </tr>
-                <tr>
-                  <td>Public Tunnel (No Port Forwarding)</td>
-                  <td class="col-mcsoa"><strong>Unlimited free <code>*.mcsoa.party</code></strong></td>
-                  <td>Timed sessions (watch ads / pay)</td>
-                  <td>Auto-stops when empty + queues</td>
-                </tr>
-                <tr>
-                  <td>Supported Devices</td>
-                  <td class="col-mcsoa"><strong>Android, Windows, macOS, Linux, Pi, iOS (Beta)</strong></td>
-                  <td>Android only</td>
-                  <td>Cloud only (no local ownership)</td>
-                </tr>
-                <tr>
-                  <td>Source Code &amp; Transparency</td>
-                  <td class="col-mcsoa"><strong>100% Open-Source (GPL-3.0)</strong></td>
-                  <td>Closed-source</td>
-                  <td>Closed-source</td>
-                </tr>
-                <tr>
-                  <td>Phone Performance Mode</td>
-                  <td class="col-mcsoa"><strong>Runs smoothly on normal phones (+ optional turbo mode for rooted devices)</strong></td>
-                  <td>Basic phone mode only</td>
-                  <td>Not applicable</td>
-                </tr>
-                <tr>
-                  <td>Modpacks &amp; Crossplay</td>
-                  <td class="col-mcsoa"><strong>Modrinth + CurseForge + .zip Auto-Setup &amp; 1-Click Bedrock</strong></td>
-                  <td>Limited / manual fixes</td>
-                  <td>Restricted curated pack list</td>
-                </tr>
-                <tr>
-                  <td>Manage from PC Browser</td>
-                  <td class="col-mcsoa"><strong>Full Exaroton-style web panel + roles</strong></td>
-                  <td>Phone screen only</td>
-                  <td>Web only</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- INTERACTIVE REAL PRODUCT TOUR -->
-      <section id="tour" class="section section-alt">
-        <div class="container">
-          <div class="section-head">
-            <span class="section-pixel-label">REAL LIVE SCREENSHOTS</span>
-            <h2>Every tool you need in one clear workspace</h2>
-            <p>
-              Captured directly from a running Paper 1.21.4 + Bedrock Crossplay server at
-              20.0 TPS — featuring 1-click worldwide Public IP, Auto-Setup Modpacks, Content
-              Manager, and live hardware telemetry.
-            </p>
-          </div>
-
-          <div class="tour-shell">
-            <div class="tour-tabs" role="tablist" aria-label="Interface screens">
-              <button
-                type="button"
-                class="tour-tab active"
-                role="tab"
-                aria-selected="true"
-                data-screen="dashboard"
-              >
-                <strong>Server Dashboard</strong>
-                <span>Start, stop, get a free worldwide IP, and monitor live RAM, CPU &amp; TPS.</span>
-              </button>
-              <button
-                type="button"
-                class="tour-tab"
-                role="tab"
-                aria-selected="false"
-                data-screen="publicip"
-              >
-                <strong>Free Public IP</strong>
-                <span>Claim a custom *.mcsoa.party domain with zero port forwarding.</span>
-              </button>
-              <button
-                type="button"
-                class="tour-tab"
-                role="tab"
-                aria-selected="false"
-                data-screen="software"
-              >
-                <strong>Software &amp; Modpacks</strong>
-                <span>Vanilla, Paper, Fabric, Forge, plus 1-click Auto-Setup Modpacks.</span>
-              </button>
-              <button
-                type="button"
-                class="tour-tab"
-                role="tab"
-                aria-selected="false"
-                data-screen="content"
-              >
-                <strong>Content Manager</strong>
-                <span>Enable or disable JARs without deleting, browse Modrinth &amp; CurseForge.</span>
-              </button>
-              <button
-                type="button"
-                class="tour-tab"
-                role="tab"
-                aria-selected="false"
-                data-screen="taskmanager"
-              >
-                <strong>Task Manager &amp; TPS</strong>
-                <span>Live CPU, RAM, Disk, GPU, temperature, and 20.0 TPS server charts.</span>
-              </button>
-            </div>
-
-            <div class="tour-stage">
-              <img
-                id="tour-img"
-                src="screenshots/dashboard.png"
-                alt="MCSOA Server Dashboard"
-              />
-              <div class="tour-caption">
-                <strong id="tour-title">Server Dashboard</strong>
-                <p id="tour-desc">
-                  Control server power, claim a free worldwide IP in one click, inspect
-                  allocated RAM and active Java version, and see automatic crash diagnostics.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- BENTO FEATURE MATRIX -->
-      <section id="features" class="section section-dark">
-        <div class="container">
-          <div class="section-head section-head-dark">
-            <span class="section-pixel-label">BUILT FOR ZERO-LAG SELF-HOSTING</span>
-            <h2>Crafted for Minecraft server admins</h2>
-            <p>
-              No technical setup, no manual Java juggling, and no digging through
-              crash logs to find which client-only mod broke your modpack.
-            </p>
-          </div>
-
-          <div class="bento-grid">
-            <article class="bento-card bento-wide bento-emerald">
-              <span class="bento-kicker">WORLDWIDE ACCESS</span>
-              <h3>Free Unlimited Public IP (<code>*.mcsoa.party</code>)</h3>
-              <p>
-                No router port forwarding, no VPNs, no ad-supported session timers. Claim a
-                custom subdomain for both Java Edition (TCP) and Bedrock Edition (UDP 19132)
-                so friends anywhere on Earth can join in seconds.
-              </p>
-            </article>
-
-            <article class="bento-card bento-wide">
-              <span class="bento-kicker">CROSS-EDITION</span>
-              <h3>1-Click Java &amp; Bedrock Crossplay</h3>
-              <p>
-                Toggle Bedrock Crossplay on when creating a server and MCSOA automatically
-                installs and configures GeyserMC, Floodgate, and ViaVersion — letting PC,
-                phone, console, and Windows Bedrock players share one world.
-              </p>
-            </article>
-
-            <article class="bento-card">
-              <span class="bento-kicker">MODPACKS &amp; CRASH GUARD</span>
-              <h3>Auto-Setup Modpacks</h3>
-              <p>
-                Install from Modrinth, CurseForge, or local <code>.zip</code> /
-                <code>.mrpack</code>. MCSOA matches the exact Forge/Fabric loader, disables
-                client-only GUI mods automatically, and offers 1-click crash fixes.
-              </p>
-            </article>
-
-            <article class="bento-card">
-              <span class="bento-kicker">DESKTOP NATIVE</span>
-              <h3>Windows &amp; macOS Apps</h3>
-              <p>
-                Portable <code>MCSOA.exe</code> (system tray, guided setup, auto-updates)
-                and Universal macOS app (Apple Silicon &amp; Intel, auto-start on login,
-                keeps your Mac awake while friends play).
-              </p>
-            </article>
-
-            <article class="bento-card">
-              <span class="bento-kicker">MOBILE POWER</span>
-              <h3>Runs Smoothly on Normal Phones</h3>
-              <p>
-                Works out of the box on any standard Android phone with no root needed, or
-                switches to optional turbo mode on rooted devices for maximum speed. Your
-                panel stays private on Wi-Fi until you set a password.
-              </p>
-            </article>
-
-            <article class="bento-card">
-              <span class="bento-kicker">PERFORMANCE</span>
-              <h3>Auto-Java &amp; Anti-Lag Engine</h3>
-              <p>
-                Downloads the right Java version automatically, applies our built-in
-                anti-lag engine &amp; fast world loading in one click, and graphs live CPU,
-                RAM, GPU, and 20.0 TPS.
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- INTERACTIVE INSTALLATION & SETUP WIZARD -->
-      <section id="install" class="section section-light">
-        <div class="container">
-          <div class="section-head">
-            <span class="section-pixel-label">START IN UNDER A MINUTE</span>
-            <h2>Choose where to install MCSOA</h2>
-            <p>
-              Pick your device below for a concise, step-by-step installation and first-time
-              setup guide. Updates always preserve your worlds, settings, and backups.
-            </p>
-          </div>
-
-          <div class="install-wizard" id="install-wizard">
-            <div class="install-tablist" role="tablist" aria-label="Choose installation platform">
-              <button
-                type="button"
-                class="install-tab"
-                id="tab-android"
-                role="tab"
-                aria-selected="true"
-                tabindex="0"
-                data-panel="panel-android"
-              >
-                <span class="install-tab-title">Android</span>
-                <span class="install-tab-sub">Universal APK &amp; Termux</span>
-              </button>
-
-              <button
-                type="button"
-                class="install-tab"
-                id="tab-windows"
-                role="tab"
-                aria-selected="false"
-                tabindex="-1"
-                data-panel="panel-windows"
-              >
-                <span class="install-tab-title">Windows</span>
-                <span class="install-tab-sub">Portable MCSOA.exe</span>
-              </button>
-
-              <button
-                type="button"
-                class="install-tab"
-                id="tab-macos"
-                role="tab"
-                aria-selected="false"
-                tabindex="-1"
-                data-panel="panel-macos"
-              >
-                <span class="install-tab-title">macOS</span>
-                <span class="install-tab-sub">Apple Silicon &amp; Intel DMG</span>
-              </button>
-
-              <button
-                type="button"
-                class="install-tab"
-                id="tab-linux"
-                role="tab"
-                aria-selected="false"
-                tabindex="-1"
-                data-panel="panel-linux"
-              >
-                <span class="install-tab-title">Linux</span>
-                <span class="install-tab-sub">PC, VPS &amp; Raspberry Pi</span>
-              </button>
-
-              <button
-                type="button"
-                class="install-tab"
-                id="tab-ios"
-                role="tab"
-                aria-selected="false"
-                tabindex="-1"
-                data-panel="panel-ios"
-              >
-                <span class="install-tab-title">
-                  iPhone &amp; iPad <span class="beta-badge">Beta</span>
-                </span>
-                <span class="install-tab-sub">AltStore, SideStore &amp; TrollStore</span>
-              </button>
-            </div>
-
-            <!-- ANDROID PANEL -->
-            <div
-              class="install-tabpanel"
-              id="panel-android"
-              role="tabpanel"
-              aria-labelledby="tab-android"
-            >
-              <div class="install-panel-inner">
-                <div class="install-card-head">
-                  <h3>Android Phone — Universal APK (Recommended)</h3>
-                  <span class="pill">No Root Needed · Auto-Updates</span>
-                </div>
-                <p class="panel-intro">
-                  Runs smoothly on any normal Android phone without root (plus an optional
-                  turbo mode for rooted devices). Stays online in the background even when
-                  you lock your screen.
-                </p>
-
-                <ol class="setup-steps">
-                  <li>
-                    <strong>Download and install the APK</strong>
-                    <p>
-                      Install <code>mcsoa-universal.apk</code> directly on your phone
-                      (enable <em>Install unknown apps</em> if Android asks).
-                    </p>
-                    <div class="apk-action-row">
-                      <a id="android-primary-dl-btn" class="btn btn-primary" href="/download-android">
-                        Download mcsoa-universal.apk
-                      </a>
-                      <a class="btn btn-secondary-light" href="/how-to-host-minecraft-server-on-android">
-                        Full Android Setup Guide
-                      </a>
-                    </div>
-                    <p class="apk-direct-sub" id="android-direct-sub" hidden>
-                      Need the file on this PC instead?
-                      <a href="/download-android">Download mcsoa-universal.apk directly</a>
-                    </p>
-                  </li>
-                  <li>
-                    <strong>Open MCSOA for 1-tap automatic setup</strong>
-                    <p>
-                      Launch the app and wait ~1 minute while it automatically sets up
-                      everything your Minecraft server needs. Allow notification &amp;
-                      battery permissions so Android keeps your server awake.
-                    </p>
-                  </li>
-                  <li>
-                    <strong>Create your first server</strong>
-                    <p>
-                      Tap <strong>Create Server</strong>, pick Vanilla, Paper, Fabric, Forge,
-                      or a Modpack, and toggle <strong>Bedrock Crossplay</strong> on if
-                      friends play on phones or consoles.
-                    </p>
-                  </li>
-                  <li>
-                    <strong>Start &amp; share worldwide</strong>
-                    <p>
-                      Press <strong>Start</strong>, enable your free <code>*.mcsoa.party</code>
-                      <strong>Public IP</strong> on the Dashboard (no router port forwarding
-                      needed), and send the address to your friends.
-                    </p>
-                  </li>
-                </ol>
-
-                <details class="optional-details">
-                  <summary>Optional: Install via Termux CLI instead of APK</summary>
-                  <div class="optional-details-body">
-                    <p>
-                      Install Termux from
-                      <a href="https://f-droid.org/en/packages/com.termux/" target="_blank" rel="noopener noreferrer">F-Droid</a>
-                      (not Google Play), run <code>pkg update -y &amp;&amp; pkg install -y curl</code>,
-                      then run either Non-Root (<code>--termux</code>) or Rooted Chroot
-                      (<code>--termux-root</code>):
-                    </p>
-                    <div class="cmd-stack">
-                      <div class="cmd-row">
-                        <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux</code>
-                        <button
-                          type="button"
-                          class="btn-copy-sm"
-                          data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux"
-                        >
-                          Copy
-                        </button>
-                      </div>
-                      <div class="cmd-row">
-                        <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root</code>
-                        <button
-                          type="button"
-                          class="btn-copy-sm"
-                          data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --termux-root"
-                        >
-                          Copy
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </details>
-              </div>
-            </div>
-
-            <!-- WINDOWS PANEL -->
-            <div
-              class="install-tabpanel"
-              id="panel-windows"
-              role="tabpanel"
-              aria-labelledby="tab-windows"
-              hidden="until-found"
-            >
-              <div class="install-panel-inner">
-                <div class="install-card-head">
-                  <h3>Windows 10 / 11 — Portable MCSOA.exe</h3>
-                  <span class="pill">Portable · System Tray · Auto-Update</span>
-                </div>
-                <p class="panel-intro">
-                  Single portable Windows app with a guided setup checklist, system tray
-                  icon, live logs, and automatic background updates.
-                </p>
-
-                <ol class="setup-steps">
-                  <li>
-                    <strong>Download portable <code>MCSOA.exe</code></strong>
-                    <p>Download the latest release directly from GitHub — no installer wizard needed.</p>
-                    <div class="apk-action-row">
-                      <a
-                        class="btn btn-primary"
-                        href="https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA.exe"
-                        download="MCSOA.exe"
-                      >
-                        Download MCSOA.exe
-                      </a>
-                    </div>
-                  </li>
-                  <li>
-                    <strong>Launch &amp; complete the automatic setup</strong>
-                    <p>
-                      Open <code>MCSOA.exe</code> (if Windows SmartScreen prompts for an
-                      unsigned open-source app, click <em>More info → Run anyway</em>). The
-                      built-in checklist installs Bun/Node and MCSOA Core automatically.
-                    </p>
-                  </li>
-                  <li>
-                    <strong>Create your server &amp; claim a free Public IP</strong>
-                    <p>
-                      Open the web panel at <code>http://localhost:3000</code>, pick Vanilla,
-                      Paper, Fabric, Forge, or a Modpack, and click <strong>Get free
-                      worldwide IP</strong> so friends anywhere can join without port forwarding.
-                    </p>
-                  </li>
-                </ol>
-              </div>
-            </div>
-
-            <!-- MACOS PANEL -->
-            <div
-              class="install-tabpanel"
-              id="panel-macos"
-              role="tabpanel"
-              aria-labelledby="tab-macos"
-              hidden="until-found"
-            >
-              <div class="install-panel-inner">
-                <div class="install-card-head">
-                  <h3>macOS — Universal DMG (Apple Silicon &amp; Intel)</h3>
-                  <span class="pill">Universal · Auto-Start · Sleep Guard</span>
-                </div>
-                <p class="panel-intro">
-                  Native Universal macOS desktop app for both Apple Silicon (M1–M4) and
-                  Intel Macs, with optional auto-start on login, automatic sleep prevention
-                  while friends play, and automatic updates.
-                </p>
-
-                <ol class="setup-steps">
-                  <li>
-                    <strong>Download <code>MCSOA-macOS-universal.dmg</code></strong>
-                    <p>Grab the latest Universal DMG directly from GitHub Releases.</p>
-                    <div class="apk-action-row">
-                      <a
-                        class="btn btn-primary"
-                        href="https://github.com/samanbeer/MCSOA/releases/download/latest/MCSOA-macOS-universal.dmg"
-                        download="MCSOA-macOS-universal.dmg"
-                      >
-                        Download MCSOA-macOS-universal.dmg
-                      </a>
-                    </div>
-                  </li>
-                  <li>
-                    <strong>Install &amp; open MCSOA</strong>
-                    <p>
-                      Open the DMG, drag <strong>MCSOA</strong> into <strong>Applications</strong>,
-                      and launch it (on first open, right-click → <em>Open</em> if macOS
-                      Gatekeeper prompts for an open-source app).
-                    </p>
-                  </li>
-                  <li>
-                    <strong>Enable LaunchAgent &amp; start hosting</strong>
-                    <p>
-                      Toggle <strong>Start at Login</strong> or <strong>Prevent Sleep</strong>
-                      in the desktop manager, then create your server and enable your free
-                      <code>*.mcsoa.party</code> Public IP.
-                    </p>
-                  </li>
-                </ol>
-              </div>
-            </div>
-
-            <!-- LINUX PANEL -->
-            <div
-              class="install-tabpanel"
-              id="panel-linux"
-              role="tabpanel"
-              aria-labelledby="tab-linux"
-              hidden="until-found"
-            >
-              <div class="install-panel-inner">
-                <div class="install-card-head">
-                  <h3>Linux — PC, VPS, Home Server &amp; Raspberry Pi</h3>
-                  <span class="pill">x64 &amp; ARM64 · No Technical Setup</span>
-                </div>
-                <p class="panel-intro">
-                  Works on Ubuntu, Debian, Arch, Fedora, Raspberry Pi OS, and any Linux VPS
-                  in a single interactive command.
-                </p>
-
-                <ol class="setup-steps">
-                  <li>
-                    <strong>Run the 1-command installer</strong>
-                    <p>Open a terminal (or SSH into your VPS / Raspberry Pi) and run:</p>
-                    <div class="cmd-row">
-                      <code>curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux</code>
-                      <button
-                        type="button"
-                        class="btn-copy-sm"
-                        data-copy="curl -fsSL https://raw.githubusercontent.com/samanbeer/MCSOA/main/install.sh | bash -s -- --linux"
-                      >
-                        Copy
-                      </button>
-                    </div>
-                  </li>
-                  <li>
-                    <strong>Optional: Enable auto-start on boot</strong>
-                    <p>
-                      When prompted by the installer, choose <strong>Yes</strong> to create
-                      a <code>systemd</code> service (<code>mcsoa.service</code>) so MCSOA
-                      restarts automatically after reboots.
-                    </p>
-                  </li>
-                  <li>
-                    <strong>Open the web panel</strong>
-                    <p>
-                      Visit <code>http://&lt;your-server-ip&gt;:3000/server</code> from any
-                      browser on your network. If exposing externally, open the
-                      <strong>Access</strong> tab and enable login protection.
-                    </p>
-                  </li>
-                  <li>
-                    <strong>Create a server &amp; enable the Free Global Tunnel</strong>
-                    <p>
-                      Create your server, allocate RAM in <strong>Options</strong> (and
-                      click <strong>Optimize Chunk Loading</strong>), then enable your free
-                      <code>*.mcsoa.party</code> Public IP or Java + Bedrock crossplay.
-                    </p>
-                  </li>
-                </ol>
-              </div>
-            </div>
-
-            <!-- IOS BETA PANEL -->
-            <div
-              class="install-tabpanel"
-              id="panel-ios"
-              role="tabpanel"
-              aria-labelledby="tab-ios"
-              hidden="until-found"
-            >
-              <div class="install-panel-inner">
-                <div class="install-card-head">
-                  <h3>
-                    iPhone &amp; iPad <span class="beta-badge">Beta</span>
-                  </h3>
-                  <span class="pill">iOS 15+ · AltStore, SideStore &amp; TrollStore</span>
-                </div>
-
-                <div class="beta-callout">
-                  <strong>iOS Beta Notice:</strong> iPhone variants were not tested properly.
-                  If you find any issue or bug, please
-                  <a href="https://github.com/samanbeer/MCSOA/issues" target="_blank" rel="noopener noreferrer">let me know on GitHub Issues</a>.
-                  Core updates (new Minecraft versions, modpack fixes, UI) install
-                  automatically OTA inside the app without re-signing.
-                </div>
-
-                <div class="ios-steps">
-                  <div class="ios-step-box">
-                    <strong>Option A — AltStore / SideStore (Any iPhone, iOS 15+)</strong>
-                    <ol>
-                      <li>Tap <strong>Add to AltStore</strong> or <strong>Add to SideStore</strong> below on your iPhone (or add <code>/altstore-source.json</code> in <em>Sources → +</em>).</li>
-                      <li>Install <strong>MCSOA</strong> from the source. Future app updates appear automatically in the <em>Updates</em> tab.</li>
-                      <li>Open MCSOA and wait for the automatic first-run Core download.</li>
-                      <li>Tap the top-right sliders icon → <strong>Enable JIT via StikDebug</strong> (optional, recommended for full speed) and enable <strong>Background Keep-Alive</strong>.</li>
-                    </ol>
-                  </div>
-                  <div class="ios-step-box">
-                    <strong>Option B — TrollStore (Best Speed, iOS 14–17.0)</strong>
-                    <ol>
-                      <li>Download <code>mcsoa-trollstore.tipa</code> from GitHub Releases.</li>
-                      <li>Tap <em>Share → TrollStore</em> to install permanently with native JIT and higher RAM limits (4–6 GB, no 7-day refresh).</li>
-                      <li>Open MCSOA — Core setup finishes automatically in ~1 minute.</li>
-                      <li>Future app updates install in one tap from inside MCSOA via <strong>Update in TrollStore</strong>.</li>
-                    </ol>
-                  </div>
-                </div>
-
-                <div class="apk-action-row">
-                  <a class="btn btn-primary" id="btn-altstore" href="#install">
-                    Add to AltStore
-                  </a>
-                  <a class="btn btn-primary" id="btn-sidestore" href="#install">
-                    Add to SideStore
-                  </a>
-                  <a
-                    id="btn-download-tipa"
-                    class="btn btn-secondary-light"
-                    href="https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-trollstore.tipa"
-                    download="mcsoa-trollstore.tipa"
-                  >
-                    Download .tipa (TrollStore)
-                  </a>
-                  <a
-                    id="btn-download-ipa"
-                    class="btn btn-secondary-light"
-                    href="https://github.com/samanbeer/MCSOA/releases/download/latest/mcsoa-ios.ipa"
-                    download="mcsoa-ios.ipa"
-                  >
-                    Download .ipa (Beta)
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- FAQ & CLEAR FACTS FOR SEARCH & AI ANSWERS -->
-      <section id="faq" class="section section-alt">
-        <div class="container">
-          <div class="section-head">
-            <span class="section-pixel-label">QUICK ANSWERS</span>
-            <h2>Frequently asked questions</h2>
-            <p>
-              Clear facts on pricing, Android root requirements, port forwarding, and Java +
-              Bedrock crossplay.
-            </p>
-          </div>
-
-          <div class="facts-grid" aria-label="MCSOA key facts">
-            <div class="fact-box">
-              <strong>Cost</strong>
-              <span>100% Free &amp; Open-Source (GPL-3.0)</span>
-            </div>
-            <div class="fact-box">
-              <strong>Android Root</strong>
-              <span>Not required (runs smoothly on normal phones)</span>
-            </div>
-            <div class="fact-box">
-              <strong>Port Forwarding</strong>
-              <span>Not required (free <code>*.mcsoa.party</code> tunnel)</span>
-            </div>
-            <div class="fact-box">
-              <strong>Crossplay &amp; Mods</strong>
-              <span>Java + Bedrock, Paper, Fabric, Forge &amp; Modpacks</span>
-            </div>
-          </div>
-
-          <div class="faq-list">
-            <details class="optional-details" open>
-              <summary>Is MCSOA completely free?</summary>
-              <div class="optional-details-body">
-                <p>
-                  Yes. MCSOA is 100% free and open-source under GPL-3.0. Because the
-                  Minecraft server runs on hardware you already own (your Android phone, PC,
-                  Mac, Raspberry Pi, or Linux VPS), there are zero monthly hosting fees,
-                  zero ads, and the built-in <code>*.mcsoa.party</code> public tunnel is
-                  completely free.
-                </p>
-              </div>
-            </details>
-
-            <details class="optional-details">
-              <summary>How do I host a Minecraft server on Android without root?</summary>
-              <div class="optional-details-body">
-                <p>
-                  Download <code>mcsoa-universal.apk</code>, install it, and tap once —
-                  MCSOA sets up everything automatically on any normal Android phone with no
-                  root and no terminal commands required. Read our full
-                  <a href="/how-to-host-minecraft-server-on-android">step-by-step Android hosting guide</a>.
-                </p>
-              </div>
-            </details>
-
-            <details class="optional-details">
-              <summary>How do friends join from another network without port forwarding?</summary>
-              <div class="optional-details-body">
-                <p>
-                  Open the <strong>Public IP</strong> tab inside MCSOA and enable a free
-                  <code>yourname.mcsoa.party</code> subdomain. MCSOA creates a secure
-                  outbound tunnel for both Java Edition (TCP) and Bedrock Edition (UDP
-                  19132), so friends worldwide can join without touching your router.
-                </p>
-              </div>
-            </details>
-
-            <details class="optional-details">
-              <summary>Can PC (Java) and phone/console (Bedrock) players play together?</summary>
-              <div class="optional-details-body">
-                <p>
-                  Yes. Enable <strong>Bedrock Crossplay</strong> when creating a server and
-                  MCSOA automatically installs and configures GeyserMC, Floodgate, and
-                  ViaVersion so Java and Bedrock players share the exact same world.
-                </p>
-              </div>
-            </details>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <div class="container footer-inner">
-        <div class="footer-brand">
-          <img src="logo-mark.svg" width="26" height="26" alt="" />
-          <span>MCSOA — Minecraft Server On Anything · © 2026 MCSOA</span>
-        </div>
-        <div class="footer-links">
-          <a href="/how-to-host-minecraft-server-on-android">Android Guide</a>
-          <a href="/download-android">Download APK</a>
-          <a href="https://github.com/samanbeer/MCSOA/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">
-            GPL-3.0 License
-          </a>
-          <a href="https://github.com/samanbeer/MCSOA" target="_blank" rel="noopener noreferrer">
-            GitHub Repository
-          </a>
-          <a href="https://github.com/samanbeer/MCSOA/issues" target="_blank" rel="noopener noreferrer">
-            Report an Issue
-          </a>
-          <a href="#top">Back to top</a>
-        </div>
-      </div>
-    </footer>
-
-    <!-- Android QR Code Modal (opened by default on desktop PCs to avoid accidental .apk downloads) -->
-    <dialog class="qr-modal" id="qr-modal" aria-labelledby="qr-modal-title">
-      <div class="qr-modal-inner">
-        <button type="button" class="qr-modal-close" id="qr-modal-close" aria-label="Close QR dialog">
-          ×
-        </button>
-        <span class="section-pixel-label">INSTALL ON ANDROID</span>
-        <h3 id="qr-modal-title">Scan with your Android phone</h3>
-        <p class="qr-modal-lead">
-          Point your phone's camera at this QR code to open the download page directly on
-          Android — no Play Store ads, no root required.
-        </p>
-        <div class="qr-modal-code">
-          <img src="qr-android.svg" width="196" height="196" alt="QR code to download MCSOA Android APK" />
-        </div>
-        <div class="qr-modal-footer">
-          <a class="qr-modal-direct" href="/download-android">
-            Or download mcsoa-universal.apk directly to this PC →
-          </a>
-        </div>
-      </div>
-    </dialog>
-
-    <!-- Floating 3D Minecraft Guide (Frameless, scroll-aware, cursor-tracking) -->
-    <aside class="mc-companion" id="mc-companion" aria-label="Interactive 3D Minecraft guide">
-      <div class="mc-companion-bubble-row">
-        <button
-          type="button"
-          class="mc-greeting-bubble"
-          id="mc-greeting-bubble"
-          aria-live="polite"
-        >
-          Hey! Ready to host Minecraft?
-        </button>
-        <button
-          type="button"
-          class="mc-companion-hide"
-          id="mc-companion-hide"
-          aria-label="Hide 3D Minecraft guide"
-          title="Hide guide"
-        >
-          ×
-        </button>
-      </div>
-      <div class="mc-character-viewport" id="mc-character-viewport">
-        <div class="mc-ground-shadow" aria-hidden="true"></div>
-        <canvas
-          id="mc-hero-canvas"
-          aria-label="Interactive 3D Minecraft character waving hello — drag to spin, click to jump"
-        ></canvas>
-      </div>
-    </aside>
-    <button
-      type="button"
-      class="mc-companion-show"
-      id="mc-companion-show"
-      hidden
-      aria-label="Show 3D Minecraft guide"
-    >
-      Show 3D Guide
-    </button>
-
-    <script src="https://cdn.jsdelivr.net/npm/skinview3d@3.4.1/bundles/skinview3d.bundle.js" defer></script>
-    <script src="mc-hero.js" defer></script>
-    <script src="app.js"></script>
-    <script src="snow.js" defer></script>
-  </body>
+<section class="band bed dark"><div class="strip" data-strip="bed"></div>
+ <div class="end"><h2>You already own the server</h2><a class="btn" href="#top">Choose your device</a></div>
+ <div class="foot"><span>Not affiliated with Mojang or Microsoft.</span><a href="/">Home</a><a href="/how-to-host-minecraft-server-on-android">Android guide</a><a href="/download-android">Android download</a><a href="https://github.com/samanbeer/MCSOA">Source code</a><a href="https://github.com/samanbeer/MCSOA/blob/main/LICENSE">License</a><a href="https://github.com/samanbeer/MCSOA/issues">Report a problem</a></div>
+</section>
+</main>
+<script src="site.js"></script>
+<script src="home.js"></script>
+</body>
 </html>

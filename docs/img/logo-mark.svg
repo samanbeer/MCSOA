@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="96 82 320 356">
+  <!-- Top grass face -->
+  <polygon points="256,94 401,179 256,265 111,179" fill="#4ADE80"/>
+  <polygon points="205,145 243,167 205,188 166,167" fill="#22C55E"/>
+  <polygon points="294,154 333,175 294,196 256,175" fill="#86EFAC"/>
+  <polygon points="256,204 294,226 256,248 218,226" fill="#16A34A"/>
+  <!-- Left dirt face + grass overhang -->
+  <polygon points="111,179 256,265 256,427 111,341" fill="#8B5A2B"/>
+  <polygon points="111,179 256,265 256,307 111,222" fill="#22C55E"/>
+  <polygon points="154,239 196,265 196,286 154,260" fill="#22C55E"/>
+  <polygon points="145,290 188,316 188,350 145,324" fill="#6E441F"/>
+  <polygon points="204,330 238,350 238,384 204,364" fill="#A46D3B"/>
+  <!-- Right shaded dirt face + shaded grass overhang -->
+  <polygon points="256,265 401,179 401,341 256,427" fill="#6B421E"/>
+  <polygon points="256,265 401,179 401,222 256,307" fill="#16A34A"/>
+  <polygon points="307,265 350,239 350,260 307,286" fill="#16A34A"/>
+  <polygon points="316,307 358,282 358,316 316,341" fill="#543316"/>
+  <polygon points="274,342 308,322 308,356 274,376" fill="#855429"/>
+</svg>

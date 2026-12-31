@@ -68,6 +68,17 @@ function getContentFolder(
   return null;
 }
 
+/**
+ * NeoForge for Minecraft 1.20.1 was still a drop-in replacement for Forge and is not published as
+ * a separate loader version. Its packs run on Forge.
+ */
+export function loaderToInstall(
+  software: SoftwareId | null,
+  mcVersion: string | null
+): SoftwareId | null {
+  return software === 'neoforge' && mcVersion === '1.20.1' ? 'forge' : software;
+}
+
 /** Loader named by a CurseForge manifest, e.g. "neoforge-21.1.77". */
 function softwareFromLoaderId(loaderId = ''): SoftwareId | null {
   const name = loaderId.toLowerCase().split('-')[0];
@@ -236,7 +247,7 @@ async function installExtractedModpack(
       installedFiles: installed,
       skippedClientMods: skipped,
       disabledClientMods,
-      detectedSoftware,
+      detectedSoftware: loaderToInstall(detectedSoftware, detectedVersion),
       detectedVersion,
       note: `Installed Modrinth modpack${index.name ? ` "${index.name}"` : ''}.`,
     };
@@ -295,7 +306,7 @@ async function installExtractedModpack(
       installedFiles: modCount,
       skippedClientMods: 0,
       disabledClientMods,
-      detectedSoftware,
+      detectedSoftware: loaderToInstall(detectedSoftware, detectedVersion),
       detectedVersion,
       note: 'Extracted CurseForge server pack (mods & configs).',
     };
@@ -328,7 +339,7 @@ async function installExtractedModpack(
         installedFiles: 0,
         skippedClientMods: 0,
         disabledClientMods: 0,
-        detectedSoftware,
+        detectedSoftware: loaderToInstall(detectedSoftware, detectedVersion),
         detectedVersion,
         note: `Copied overrides from "${manifest.name ?? 'modpack'}". This is a CurseForge manifest ZIP referencing ${cfFiles.length} mods — add a free CurseForge API key (or upload the Server Pack ZIP) to download those mods automatically.`,
       };
@@ -387,7 +398,7 @@ async function installExtractedModpack(
       installedFiles: installed,
       skippedClientMods: Math.max(0, cfFiles.length - installed),
       disabledClientMods,
-      detectedSoftware,
+      detectedSoftware: loaderToInstall(detectedSoftware, detectedVersion),
       detectedVersion,
       note: `Installed ${installed}/${cfFiles.length} mods from CurseForge manifest "${manifest.name ?? 'modpack'}".`,
     };

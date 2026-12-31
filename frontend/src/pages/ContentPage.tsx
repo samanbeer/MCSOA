@@ -276,7 +276,7 @@ export function ContentPage({ server, onOpenModpacks }: ContentPageProps) {
           <div style={{ fontSize: 13, color: '#5d6673', fontWeight: 600, marginTop: 2 }}>
             {supported
               ? `${server.software.toUpperCase()} ${server.version} · Folder: /${folder}`
-              : `Vanilla ${server.version} · Switch to Paper, Fabric, or Forge for plugins/mods`}
+              : `Vanilla ${server.version} · Switch to Paper, Fabric, NeoForge, or Forge for plugins/mods`}
           </div>
         </div>
 
@@ -308,7 +308,7 @@ export function ContentPage({ server, onOpenModpacks }: ContentPageProps) {
           <button
             className="btn-green"
             onClick={() => onOpenModpacks?.()}
-            title="Browse & install full Modpacks with automatic Forge/Fabric setup"
+            title="Browse & install full Modpacks with automatic mod loader setup"
           >
             <Boxes size={14} />
             Modpacks (Auto-Setup)

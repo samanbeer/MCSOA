@@ -5,7 +5,8 @@ import { tempDir } from './helpers.js';
 
 const dataDir = tempDir();
 process.env.MC_DATA_DIR = dataDir;
-const { guessLoaderFromMods } = await import('../src/routes/content.js');
+const { guessLoaderFromMods, loaderToInstall } = await import('../src/routes/content.js');
+const { analyzeCrash } = await import('../src/crashAnalyzer.js');
 const { sortNeoForgeBuilds } = await import('../src/software/neoforge.js');
 after(() => fs.rmSync(dataDir, { recursive: true, force: true }));
 
@@ -41,4 +42,19 @@ test('the loader of a server pack is recognised from mod names', () => {
   assert.equal(guessLoaderFromMods(['jei-neoforge.jar', 'a-neoforge.jar', 'b-forge.jar']), 'neoforge');
   assert.equal(guessLoaderFromMods(['jei-forge.jar', 'fabric-x.jar', 'c-Forge.jar']), 'forge');
   assert.equal(guessLoaderFromMods(['plain.jar']), null);
+});
+
+test('NeoForge packs for 1.20.1 run on Forge, newer ones on NeoForge', () => {
+  assert.equal(loaderToInstall('neoforge', '1.20.1'), 'forge');
+  assert.equal(loaderToInstall('neoforge', '1.21.1'), 'neoforge');
+  assert.equal(loaderToInstall('fabric', '1.20.1'), 'fabric');
+  assert.equal(loaderToInstall(null, null), null);
+});
+
+test('a NeoForge loading failure is explained', () => {
+  const line = (text: string) => ({ id: 1, timestamp: '', stream: 'stderr' as const, text });
+  const failed = analyzeCrash([line('net.neoforged.fml.ModLoadingException: Loading errors')], dataDir);
+  assert.equal(failed?.title, 'Mod Loader Failed to Start');
+  const missing = analyzeCrash([line('Mod §ejei§r requires §6neoforge§r 21.1.200 or above')], dataDir);
+  assert.match(missing?.title ?? '', /"jei" Is Missing Dependency "neoforge"/);
 });

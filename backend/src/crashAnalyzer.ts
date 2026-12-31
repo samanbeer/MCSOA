@@ -99,14 +99,14 @@ export function analyzeCrash(
     };
   }
 
-  // 6. Generic Forge/Fabric loading error with JAR mention
-  if (/LoadingFailedException|Failed to start the minecraft server|ModResolutionException/i.test(joined)) {
+  // 6. Generic mod loader error with JAR mention
+  if (/LoadingFailedException|ModLoadingException|Mod loading (?:has )?failed|Failed to start the minecraft server|ModResolutionException/i.test(joined)) {
     const jarMatch = joined.match(/([a-zA-Z0-9._+-]+\.jar)/);
     const suspectJar = jarMatch ? findMatchingJarInDir(modsDir, jarMatch[1].replace(/\.jar$/, '')) : null;
     return {
       title: 'Mod Loader Failed to Start',
       explanation:
-        'Forge or Fabric encountered a mod conflict or incompatible mod version. Check the Console or Log tab for exact details.',
+        'The mod loader encountered a mod conflict or incompatible mod version. Check the Console or Log tab for exact details.',
       suspectFile: suspectJar,
       action: suspectJar ? 'disable_mod' : 'open_console',
     };

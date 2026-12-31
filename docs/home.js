@@ -1,5 +1,5 @@
 const SRC=encodeURIComponent('https://www.mcsoa.party/altstore-source.json');
-const share=['Create a server and share it','Pick Vanilla, Paper, Fabric, Forge or a modpack, accept the Minecraft EULA, press Start, then turn on your free address under Public IP.'];
+const share=['Create a server and share it','Pick Vanilla, Paper, Fabric, NeoForge, Forge or a modpack, accept the Minecraft EULA, press Start, then turn on your free address under Public IP.'];
 const OS={
  windows:{n:'Windows',btn:'Download for Windows',url:R+'MCSOA.exe',file:'One file for Windows 10 and 11. Nothing to install.',
   steps:[['Download MCSOA.exe','A single file from GitHub. Put it anywhere you like.'],['Open it','The checklist sets up everything the server needs. MCSOA then stays in the system tray and its panel opens at localhost:3000.'],share],
@@ -38,7 +38,7 @@ $('chap').onclick=e=>{const b=e.target.closest('[data-c]');if(b){V.currentTime=C
 const mark=()=>{let k=0;CHAP.forEach(([s],i)=>{if(V.currentTime>=s-.6)k=i});[...$('chap').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==k))};V.ontimeupdate=mark;mark();
 
 /* ---------- screenshots, comparison, questions ---------- */
-const SH=[['dashboard','Dashboard','Start, stop and see players, memory and TPS. If the server crashes, it explains why.'],['publicip','Public address','Choose a name and share it. Works for Java and Bedrock players.'],['software','Software and modpacks','Vanilla, Paper, Fabric and Forge, or a modpack from Modrinth, CurseForge or a file. The right loader is set up for you.'],['content','Plugins and mods','Find, add and switch off single mods without deleting them.'],['taskmanager','Task manager','Live charts for processor, memory, disk, graphics, temperature and TPS.']];
+const SH=[['dashboard','Dashboard','Start, stop and see players, memory and TPS. If the server crashes, it explains why.'],['publicip','Public address','Choose a name and share it. Works for Java and Bedrock players.'],['software','Software and modpacks','Vanilla, Paper, Fabric, NeoForge and Forge, or a modpack from Modrinth, CurseForge or a file. The right loader is set up for you.'],['content','Plugins and mods','Find, add and switch off single mods without deleting them.'],['taskmanager','Task manager','Live charts for processor, memory, disk, graphics, temperature and TPS.']];
 $('tabs').innerHTML=SH.map((s,i)=>`<button type="button" data-i="${i}"><b>${s[1]}</b><span>${s[2]}</span></button>`).join('');
 const TB=$('tabs'),SW=$('swipe'),[prev,next]=SW.querySelectorAll('button'),dots=SW.querySelector('div');dots.innerHTML='<i></i>'.repeat(SH.length);
 let cur=-1,hold=0;const slides=()=>getComputedStyle(SW).display!='none',show=i=>{if(i==cur)return;cur=i;$('shot').src=`img/${SH[i][0]}.webp`;$('shot').alt=`MCSOA ${SH[i][1]} screen`;[...TB.children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i));[...dots.children].forEach((d,j)=>d.className=j==i?'on':'');prev.disabled=!i;next.disabled=i==SH.length-1};

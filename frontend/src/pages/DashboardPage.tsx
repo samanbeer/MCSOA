@@ -31,11 +31,12 @@ interface DashboardPageProps {
   onServerUpdated: (server: ServerView) => void;
 }
 
-const SOFTWARE_LABELS: Record<string, string> = {
+const SOFTWARE_LABELS: Record<ServerView['software'], string> = {
   vanilla: 'Vanilla',
   paper: 'Paper',
   fabric: 'Fabric',
   forge: 'Forge',
+  neoforge: 'NeoForge',
 };
 
 export function DashboardPage({
@@ -531,7 +532,7 @@ export function DashboardPage({
         </div>
         <div className="ex-info-bar">
           <span className="ex-info-value">
-            {SOFTWARE_LABELS[server.software] ?? server.software}
+            {SOFTWARE_LABELS[server.software]}
           </span>
           <button
             className="btn-green"
@@ -594,7 +595,7 @@ export function DashboardPage({
           {server.availableBuild && (
             <div className="ex-sub-bar-inner">
               <span>
-                New {server.software} build {server.availableBuild} for {server.version}
+                New {SOFTWARE_LABELS[server.software]} build {server.availableBuild} for {server.version}
               </span>
               <button
                 className="btn-green"

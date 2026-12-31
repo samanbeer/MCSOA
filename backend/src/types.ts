@@ -44,6 +44,10 @@ export interface ServerConfig {
   tunnelEnabled?: boolean;
   tunnelSubdomain?: string;
   tunnelToken?: string;
+  /** Private key (PKCS#8, base64) that proves ownership of the public subdomain. */
+  tunnelKey?: string;
+  /** The relay accepted the key once, so the token must never be sent again. */
+  tunnelKeyAccepted?: boolean;
   relayHost?: string;
   createdAt: string;
 }
@@ -65,7 +69,7 @@ export interface ServerRuntimeState {
   memoryUsedMb: number | null;
 }
 
-export interface ServerView extends Omit<ServerConfig, 'tunnelToken'>, ServerRuntimeState {
+export interface ServerView extends Omit<ServerConfig, 'tunnelToken' | 'tunnelKey'>, ServerRuntimeState {
   address: string;
   lanAddress: string;
   publicDomain: string | null;

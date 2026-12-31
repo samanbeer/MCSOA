@@ -6,6 +6,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 
+const BIND_HOST = process.env.RELAY_HOST ?? '0.0.0.0';
 const PUBLIC_PORT = Number(process.env.RELAY_PORT ?? '25565');
 const INTERNAL_WS_PORT = Number(process.env.RELAY_WS_PORT ?? '17878');
 const STATS_PORT = Number(process.env.RELAY_STATS_PORT ?? '17879');
@@ -78,6 +79,16 @@ const FRAME_DATA = 0x02;
 const FRAME_CLOSE = 0x03;
 const FRAME_UDP = 0x05;
 const FRAME_BEDROCK_TCP_OPEN = 0x06;
+// Relay -> client: stop / continue reading one player's connection (older clients ignore these)
+const FRAME_PAUSE = 0x07;
+const FRAME_RESUME = 0x08;
+// The payload of both OPEN frames is the player's IP address (older clients ignore it)
+
+// Flow control. A TCP stream must arrive complete, so nothing in it is ever dropped: the sender
+// is slowed down instead, and a player who cannot keep up at all is disconnected.
+const PLAYER_PAUSE_BYTES = 512 * 1024;
+const PLAYER_MAX_BYTES = Number(process.env.RELAY_PLAYER_MAX_BUFFER ?? String(16 * 1024 * 1024));
+const TUNNEL_PAUSE_BYTES = 1024 * 1024;
 
 process.on('uncaughtException', (err) => {
   console.error('[relay] Uncaught exception (kept alive):', err?.message ?? err);
@@ -107,12 +118,87 @@ class TokenBucket {
     }
     return false;
   }
+
+  /** Records bytes that are passed on regardless and returns how long (ms) to pause for them. */
+  charge(bytes) {
+    if (this.consume(bytes)) return 0;
+    this.tokens -= bytes;
+    return Math.ceil((-this.tokens / this.rate) * 1000);
+  }
 }
 
 const globalBandwidth = new TokenBucket(GLOBAL_MAX_BPS, GLOBAL_MAX_BPS * 2);
 
 function sha256(str) {
   return crypto.createHash('sha256').update(str).digest('hex');
+}
+
+/**
+ * Ownership proof without sending a secret. The client owns an Ed25519 key and signs a random
+ * challenge; whoever listens on the unencrypted link learns nothing reusable. A subdomain claimed
+ * earlier with a token is taken over once by proving knowledge of the token's hash.
+ */
+const MAX_CLOCK_SKEW_MS = 5 * 60_000;
+const CHALLENGE_TIMEOUT_MS = 8000;
+
+function verifySignature(publicKey, message, signature) {
+  try {
+    const key = crypto.createPublicKey({
+      key: Buffer.from(publicKey, 'base64'),
+      format: 'der',
+      type: 'spki',
+    });
+    if (key.asymmetricKeyType !== 'ed25519') return false;
+    return crypto.verify(null, Buffer.from(message), key, Buffer.from(signature, 'base64'));
+  } catch {
+    return false;
+  }
+}
+
+function ownsClaimByToken(claim, message, proof) {
+  if (!claim?.tokenHash || typeof proof !== 'string') return false;
+  const expected = crypto.createHmac('sha256', claim.tokenHash).update(message).digest();
+  const actual = Buffer.from(proof, 'base64');
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+}
+
+/** Resolves to { ownerId, tokenProof } once the client signed the challenge, otherwise to null. */
+function challengeClient(ws, subdomain, publicKey) {
+  return new Promise((resolve) => {
+    const nonce = crypto.randomBytes(24).toString('base64');
+    const message = `mcsoa-tunnel:${subdomain}:${nonce}`;
+    const finish = (result) => {
+      clearTimeout(timer);
+      ws.off('message', onMessage);
+      ws.off('close', onClose);
+      resolve(result);
+    };
+    const onClose = () => finish(null);
+    const onMessage = (data, isBinary) => {
+      if (isBinary) return finish(null);
+      try {
+        const msg = JSON.parse(data.toString('utf8'));
+        if (msg.type !== 'auth' || !verifySignature(publicKey, message, String(msg.signature))) {
+          return finish(null);
+        }
+        finish({
+          ownerId: `key:${sha256(publicKey)}`,
+          ownsOldClaim: ownsClaimByToken(claims[subdomain], message, msg.tokenProof),
+        });
+      } catch {
+        finish(null);
+      }
+    };
+    const timer = setTimeout(() => finish(null), CHALLENGE_TIMEOUT_MS);
+    ws.on('message', onMessage);
+    ws.on('close', onClose);
+    safeWsSend(ws, JSON.stringify({ type: 'challenge', nonce }));
+  });
+}
+
+/** Claims store either the hash of a token (older clients) or "key:<hash of public key>". */
+function claimOwner(claim) {
+  return claim.ownerId ?? claim.tokenHash;
 }
 
 function normalizeIp(raw) {
@@ -129,13 +215,50 @@ function encodeFrame(type, connId, payload) {
   return out;
 }
 
+/** Bytes already taken off the wire have to be delivered; the pause makes up for them. */
+function chargeBandwidth(entry, bytes) {
+  return Math.max(entry.bandwidth.charge(bytes), globalBandwidth.charge(bytes));
+}
+
+/** Player -> server. Reading from the player stops while the limit or the tunnel is saturated. */
+function forwardFromPlayer(entry, connId, socket, data) {
+  if (entry.ws.readyState !== entry.ws.OPEN) {
+    socket.destroy();
+    return;
+  }
+  entry.ws.send(encodeFrame(FRAME_DATA, connId, data), { binary: true, compress: false });
+  const wait = chargeBandwidth(entry, data.length);
+  if (wait === 0 && entry.ws.bufferedAmount < TUNNEL_PAUSE_BYTES) return;
+  socket.pause();
+  const tryResume = () => {
+    if (socket.destroyed) return;
+    if (entry.ws.bufferedAmount < TUNNEL_PAUSE_BYTES) socket.resume();
+    else setTimeout(tryResume, 50);
+  };
+  setTimeout(tryResume, Math.max(wait, 20));
+}
+
+/** Server -> player. */
+function forwardToPlayer(entry, connId, socket, data) {
+  if (socket.destroyed) return;
+  socket.write(data);
+  if (socket.writableLength > PLAYER_MAX_BYTES) {
+    socket.destroy(); // Its close handler tells the client
+    return;
+  }
+  if (socket.writableLength > PLAYER_PAUSE_BYTES && !socket.mcsoaPaused) {
+    socket.mcsoaPaused = true;
+    safeWsSend(entry.ws, encodeFrame(FRAME_PAUSE, connId));
+    socket.once('drain', () => {
+      socket.mcsoaPaused = false;
+      safeWsSend(entry.ws, encodeFrame(FRAME_RESUME, connId));
+    });
+  }
+}
+
 function safeWsSend(ws, data, isDropSafe = false) {
   if (!ws || ws.readyState !== ws.OPEN) return false;
-  if (ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) {
-    if (isDropSafe) return false;
-    // Severely backpressured tunnel client — drop frame to protect relay RAM
-    return false;
-  }
+  if (isDropSafe && ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) return false;
   try {
     if (Buffer.isBuffer(data) || data instanceof Uint8Array) {
       ws.send(data, { binary: true, compress: false });
@@ -386,7 +509,7 @@ function bindBedrockUdp(entry) {
         tryPort(port + 1);
       });
 
-      sock.bind(port, '0.0.0.0', () => {
+      sock.bind(port, BIND_HOST, () => {
         usedBedrockPorts.add(port);
         entry.bedrockPort = port;
         entry.udpSocket = sock;
@@ -406,21 +529,16 @@ function bindBedrockUdp(entry) {
           const connId = nextConnId++;
           if (nextConnId > 0x7fffffff) nextConnId = 1;
           entry.conns.set(connId, clientSock);
-          safeWsSend(entry.ws, encodeFrame(FRAME_BEDROCK_TCP_OPEN, connId));
+          safeWsSend(
+            entry.ws,
+            encodeFrame(
+              FRAME_BEDROCK_TCP_OPEN,
+              connId,
+              Buffer.from(normalizeIp(clientSock.remoteAddress))
+            )
+          );
 
-          clientSock.on('data', (data) => {
-            if (entry.ws.readyState !== entry.ws.OPEN) {
-              clientSock.destroy();
-              return;
-            }
-            if (!entry.bandwidth.consume(data.length) || !globalBandwidth.consume(data.length)) {
-              clientSock.pause();
-              setTimeout(() => {
-                if (!clientSock.destroyed) clientSock.resume();
-              }, 100);
-            }
-            safeWsSend(entry.ws, encodeFrame(FRAME_DATA, connId, data));
-          });
+          clientSock.on('data', (data) => forwardFromPlayer(entry, connId, clientSock, data));
 
           const closeConn = () => {
             if (entry.conns.delete(connId)) {
@@ -431,7 +549,7 @@ function bindBedrockUdp(entry) {
           clientSock.on('error', closeConn);
         });
         bTcp.on('error', () => {});
-        bTcp.listen(port, '0.0.0.0');
+        bTcp.listen(port, BIND_HOST);
         entry.bedrockTcpServer = bTcp;
 
         sock.on('message', (msg, rinfo) => {
@@ -458,7 +576,7 @@ function bindBedrockUdp(entry) {
         });
 
         console.log(
-          `[relay] Bedrock UDP+TCP bound on 0.0.0.0:${port} for ${entry.subdomain}.${BASE_DOMAIN}`
+          `[relay] Bedrock UDP+TCP bound on ${BIND_HOST}:${port} for ${entry.subdomain}.${BASE_DOMAIN}`
         );
         resolve(port);
       });
@@ -785,7 +903,13 @@ const httpServer = http.createServer((req, res) => {
         const headerToken =
           typeof req.headers['x-mcsoa-token'] === 'string' ? req.headers['x-mcsoa-token'] : '';
         const token = (headerToken || String(parsed?.token ?? '')).trim();
-        if (!sub || token.length < 16) {
+        const publicKey = String(parsed?.publicKey ?? '');
+        const signedAt = Number(parsed?.signedAt);
+        const signed =
+          Boolean(publicKey) &&
+          Math.abs(Date.now() - signedAt) < MAX_CLOCK_SKEW_MS &&
+          verifySignature(publicKey, `mcsoa-unclaim:${sub}:${signedAt}`, String(parsed?.signature));
+        if (!sub || (!signed && token.length < 16)) {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ ok: false }));
           return;
@@ -796,7 +920,8 @@ const httpServer = http.createServer((req, res) => {
           res.end(JSON.stringify({ ok: true, released: false }));
           return;
         }
-        if (existingClaim.tokenHash !== sha256(token)) {
+        const ownerId = signed ? `key:${sha256(publicKey)}` : sha256(token);
+        if (claimOwner(existingClaim) !== ownerId) {
           res.writeHead(403, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ ok: false, error: 'Token mismatch' }));
           return;
@@ -804,7 +929,7 @@ const httpServer = http.createServer((req, res) => {
         delete claims[sub];
         scheduleSaveClaims();
         const activeEntry = tunnels.get(sub);
-        if (activeEntry && activeEntry.tokenHash === existingClaim.tokenHash) {
+        if (activeEntry && activeEntry.ownerId === ownerId) {
           try {
             activeEntry.ws.close(4000, 'Subdomain released');
           } catch {}
@@ -913,25 +1038,39 @@ wss.on('connection', async (ws, req) => {
   const token = (headerToken || url.searchParams.get('token') || '').trim();
   const wantBedrock = url.searchParams.get('bedrock') === '1';
 
-  if (!subdomain || token.length < 16) {
+  const publicKey =
+    typeof req.headers['x-mcsoa-key'] === 'string' ? req.headers['x-mcsoa-key'].trim() : '';
+
+  if (!subdomain || (!publicKey && token.length < 16)) {
     ws.close(4001, 'Invalid subdomain or token (min 2 chars, reserved names blocked)');
     return;
   }
 
-  const tokenHash = sha256(token);
+  let ownerId = sha256(token);
+  let ownsOldClaim = false;
+  if (publicKey) {
+    const proof = await challengeClient(ws, subdomain, publicKey);
+    if (!proof) {
+      ws.close(4003, 'Tunnel key verification failed');
+      return;
+    }
+    ({ ownerId, ownsOldClaim } = proof);
+  }
+  if (ws.readyState !== ws.OPEN) return;
+  const isOwner = (id) => id === ownerId || ownsOldClaim;
   const ipHash = sha256(clientIp);
   const existing = tunnels.get(subdomain);
 
   // Check persistent subdomain ownership claim (prevents subdomain hijacking after restart)
   const claim = claims[subdomain];
-  if (claim && Date.now() - claim.lastSeen < CLAIM_TTL_MS && claim.tokenHash !== tokenHash) {
+  if (claim && Date.now() - claim.lastSeen < CLAIM_TTL_MS && !isOwner(claimOwner(claim))) {
     ws.close(4009, `Subdomain "${subdomain}.${BASE_DOMAIN}" is reserved by another server`);
     return;
   }
 
   // Enforce active tunnel conflict check
   if (existing && existing.ws.readyState === existing.ws.OPEN) {
-    if (existing.tokenHash !== tokenHash) {
+    if (!isOwner(existing.ownerId)) {
       ws.close(4009, `Subdomain "${subdomain}.${BASE_DOMAIN}" is already in use`);
       return;
     }
@@ -984,12 +1123,16 @@ wss.on('connection', async (ws, req) => {
   }
 
   // Record or refresh subdomain ownership claim
-  claims[subdomain] = { tokenHash, ipHash, lastSeen: Date.now() };
+  claims[subdomain] = {
+    ...(publicKey ? { ownerId } : { tokenHash: ownerId }),
+    ipHash,
+    lastSeen: Date.now(),
+  };
   scheduleSaveClaims();
 
   const entry = {
     subdomain,
-    tokenHash,
+    ownerId,
     clientIp,
     ws,
     conns: new Map(),
@@ -1001,6 +1144,7 @@ wss.on('connection', async (ws, req) => {
     udpIdToPeer: null,
     connectedAt: Date.now(),
     alive: true,
+    pausedUntil: 0,
   };
   tunnels.set(subdomain, entry);
   {
@@ -1049,8 +1193,19 @@ wss.on('connection', async (ws, req) => {
     const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
     if (buf.length < 5) return;
 
-    if (!entry.bandwidth.consume(buf.length) || !globalBandwidth.consume(buf.length)) {
-      return; // Enforce outbound bandwidth cap from tunnel client -> players
+    const wait = chargeBandwidth(entry, buf.length);
+    if (wait > 0) {
+      // Frames that were already received still arrive and extend the pause
+      entry.pausedUntil = Math.max(entry.pausedUntil, Date.now() + wait);
+      if (!ws.isPaused) {
+        ws.pause();
+        const tryResume = () => {
+          const left = entry.pausedUntil - Date.now();
+          if (left > 0) setTimeout(tryResume, left);
+          else ws.resume();
+        };
+        setTimeout(tryResume, wait);
+      }
     }
 
     const type = buf[0];
@@ -1073,11 +1228,7 @@ wss.on('connection', async (ws, req) => {
     if (!sock) return;
 
     if (type === FRAME_DATA) {
-      if (!sock.destroyed && sock.writableLength < MAX_WS_BUFFERED_BYTES) {
-        try {
-          sock.write(buf.subarray(5));
-        } catch {}
-      }
+      forwardToPlayer(entry, connId, sock, buf.subarray(5));
     } else if (type === FRAME_CLOSE) {
       entry.conns.delete(connId);
       if (!sock.destroyed) sock.end();
@@ -1115,6 +1266,8 @@ wss.on('connection', async (ws, req) => {
 
   ws.on('close', cleanup);
   ws.on('error', cleanup);
+  // The client may have left while its Bedrock port was being opened
+  if (ws.readyState !== ws.OPEN) cleanup();
 });
 
 setInterval(() => {
@@ -1261,22 +1414,10 @@ const tcpServer = net.createServer((socket) => {
     if (nextConnId > 0x7fffffff) nextConnId = 1;
     tunnel.conns.set(connId, socket);
 
-    safeWsSend(tunnel.ws, encodeFrame(FRAME_OPEN, connId));
+    safeWsSend(tunnel.ws, encodeFrame(FRAME_OPEN, connId, Buffer.from(clientIp)));
     safeWsSend(tunnel.ws, encodeFrame(FRAME_DATA, connId, headerBuf));
 
-    socket.on('data', (data) => {
-      if (tunnel.ws.readyState !== tunnel.ws.OPEN) {
-        socket.destroy();
-        return;
-      }
-      if (!tunnel.bandwidth.consume(data.length) || !globalBandwidth.consume(data.length)) {
-        socket.pause();
-        setTimeout(() => {
-          if (!socket.destroyed) socket.resume();
-        }, 100);
-      }
-      safeWsSend(tunnel.ws, encodeFrame(FRAME_DATA, connId, data));
-    });
+    socket.on('data', (data) => forwardFromPlayer(tunnel, connId, socket, data));
 
     const closeConn = () => {
       if (tunnel.conns.delete(connId)) {
@@ -1293,9 +1434,9 @@ const tcpServer = net.createServer((socket) => {
   });
 });
 
-tcpServer.listen(PUBLIC_PORT, '0.0.0.0', () => {
+tcpServer.listen(PUBLIC_PORT, BIND_HOST, () => {
   console.log(
-    `[relay] Hardened MCSOA Relay listening on 0.0.0.0:${PUBLIC_PORT} (TCP) & ${BEDROCK_PORT_START}-${BEDROCK_PORT_END} (Bedrock UDP+TCP) for *.${BASE_DOMAIN}`
+    `[relay] Hardened MCSOA Relay listening on ${BIND_HOST}:${PUBLIC_PORT} (TCP) & ${BEDROCK_PORT_START}-${BEDROCK_PORT_END} (Bedrock UDP+TCP) for *.${BASE_DOMAIN}`
   );
   console.log(
     `[relay] Limits: maxTunnels=${MAX_TUNNELS_GLOBAL}, perIP=${MAX_TUNNELS_PER_IP}, bedrockPerIP=${MAX_BEDROCK_PER_IP}, tunnelCap=${Math.round((TUNNEL_MAX_BPS * 8) / 1e6)}Mbps, globalCap=${Math.round((GLOBAL_MAX_BPS * 8) / 1e6)}Mbps`

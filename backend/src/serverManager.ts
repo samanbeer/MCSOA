@@ -417,8 +417,8 @@ class ServerManager {
       tunnel.status === 'connected' && tunnel.publicDomain
         ? tunnel.publicDomain
         : lanAddress;
-    // The token proves ownership of the public subdomain, so it never leaves the backend
-    const { tunnelToken: _secret, ...publicCfg } = cfg;
+    // These prove ownership of the public subdomain, so they never leave the backend
+    const { tunnelToken: _token, tunnelKey: _key, ...publicCfg } = cfg;
     return {
       ...publicCfg,
       ...state,

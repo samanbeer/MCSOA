@@ -3,6 +3,7 @@ import dgram from 'node:dgram';
 import net from 'node:net';
 import WebSocket from 'ws';
 import { store } from './store.js';
+import type { ServerConfig } from './types.js';
 
 export const DEFAULT_RELAY_HOST =
   process.env.MCSOA_RELAY_HOST ?? 'relay.mcsoa.party:25565';
@@ -14,6 +15,71 @@ const FRAME_DATA = 0x02;
 const FRAME_CLOSE = 0x03;
 const FRAME_UDP = 0x05;
 const FRAME_BEDROCK_TCP_OPEN = 0x06;
+const FRAME_PAUSE = 0x07;
+const FRAME_RESUME = 0x08;
+
+const MAX_WS_BUFFERED_BYTES = 1024 * 1024;
+// Close code of relays that do not know key authentication yet
+const CLOSE_INVALID_TOKEN = 4001;
+
+/**
+ * Every player reaches the server through this process. Connecting from a loopback address
+ * derived from the player's IP keeps players apart, so an IP ban hits one of them, not all.
+ */
+export function loopbackAddressFor(playerIp: string): string {
+  const h = crypto.createHash('sha256').update(playerIp).digest();
+  // 127.0.x.x stays free for real local connections, .0 and .255 are avoided
+  return `127.${1 + (h[0] % 254)}.${h[1]}.${1 + (h[2] % 254)}`;
+}
+
+/** The whole 127.0.0.0/8 works on Linux, Android and Windows; Apple systems only have 127.0.0.1. */
+let hasManyLoopbackAddresses = false;
+const loopbackProbe = new Promise<void>((resolve) => {
+  const server = net.createServer((s) => s.destroy());
+  const finish = (works: boolean) => {
+    hasManyLoopbackAddresses = works;
+    server.close();
+    resolve();
+  };
+  server.once('error', () => finish(false));
+  server.listen(0, '127.0.0.1', () => {
+    const { port } = server.address() as net.AddressInfo;
+    const sock = net.connect({ port, host: '127.0.0.1', localAddress: '127.77.77.77' });
+    sock.once('connect', () => {
+      sock.destroy();
+      finish(true);
+    });
+    sock.once('error', () => finish(false));
+  });
+});
+
+function connectAsPlayer(port: number, playerIp: string): net.Socket {
+  // Older relays do not send the address
+  const localAddress =
+    hasManyLoopbackAddresses && net.isIP(playerIp) ? loopbackAddressFor(playerIp) : undefined;
+  return net.connect({ port, host: '127.0.0.1', localAddress });
+}
+
+function createTunnelKey(): string {
+  const { privateKey } = crypto.generateKeyPairSync('ed25519');
+  return privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
+}
+
+function loadTunnelKey(encoded: string): { publicKey: string; sign: (text: string) => string } {
+  const privateKey = crypto.createPrivateKey({
+    key: Buffer.from(encoded, 'base64'),
+    format: 'der',
+    type: 'pkcs8',
+  });
+  const publicKey = crypto
+    .createPublicKey(privateKey)
+    .export({ format: 'der', type: 'spki' })
+    .toString('base64');
+  return {
+    publicKey,
+    sign: (text) => crypto.sign(null, Buffer.from(text), privateKey).toString('base64'),
+  };
+}
 
 function encodeFrame(type: number, connId: number, payload?: Buffer): Buffer {
   const len = payload ? payload.length : 0;
@@ -35,9 +101,13 @@ interface ActiveTunnel {
   serverId: string;
   ws: WebSocket | null;
   conns: Map<number, net.Socket>;
+  /** Connections whose player cannot keep up, paused on the relay's request. */
+  pausedConns: Set<number>;
   udpConns: Map<number, { sock: dgram.Socket; lastSeen: number }>;
   reconnectTimer: NodeJS.Timeout | null;
   stopped: boolean;
+  /** The relay turned out to be too old for key authentication. */
+  useToken: boolean;
   runtime: TunnelRuntime;
 }
 
@@ -101,7 +171,7 @@ class RelayClientManager {
       subdomain &&
       prevSubdomain !== subdomain
     ) {
-      void this.unclaimOnRelay(prevRelayHost, prevSubdomain, cfg.tunnelToken);
+      void this.unclaimOnRelay(prevRelayHost, prevSubdomain, cfg);
     }
 
     store.update(serverId, {
@@ -109,6 +179,7 @@ class RelayClientManager {
       tunnelSubdomain: subdomain || cfg.tunnelSubdomain,
       tunnelToken: token,
       relayHost,
+      tunnelKeyAccepted: relayHost === prevRelayHost && cfg.tunnelKeyAccepted,
     });
 
     this.disconnect(serverId);
@@ -123,29 +194,37 @@ class RelayClientManager {
     const cfg = store.get(serverId);
     if (!cfg || !cfg.tunnelSubdomain || !cfg.tunnelToken) return;
     const relayHost = cfg.relayHost || DEFAULT_RELAY_HOST;
-    void this.unclaimOnRelay(relayHost, cfg.tunnelSubdomain, cfg.tunnelToken);
+    void this.unclaimOnRelay(relayHost, cfg.tunnelSubdomain, cfg);
   }
 
   private async unclaimOnRelay(
     relayHost: string,
     subdomain: string,
-    token: string
+    cfg: ServerConfig
   ): Promise<void> {
     const cleanHost = relayHost
       .replace(/^wss?:\/\//, '')
       .replace(/^https?:\/\//, '')
       .replace(/\/+$/, '');
     const proto = relayHost.startsWith('wss://') || relayHost.startsWith('https://') ? 'https' : 'http';
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const body: Record<string, unknown> = { subdomain };
+    if (cfg.tunnelKey && cfg.tunnelKeyAccepted) {
+      const key = loadTunnelKey(cfg.tunnelKey);
+      const signedAt = Date.now();
+      body.publicKey = key.publicKey;
+      body.signedAt = signedAt;
+      body.signature = key.sign(`mcsoa-unclaim:${subdomain}:${signedAt}`);
+    } else if (cfg.tunnelToken) {
+      headers['X-MCSOA-Token'] = cfg.tunnelToken;
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 4000);
     try {
       await fetch(`${proto}://${cleanHost}/unclaim`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-MCSOA-Token': token,
-        },
-        body: JSON.stringify({ subdomain }),
+        headers,
+        body: JSON.stringify(body),
         signal: controller.signal,
       });
     } catch {
@@ -162,15 +241,22 @@ class RelayClientManager {
     this.disconnect(serverId);
 
     const token = cfg.tunnelToken || crypto.randomBytes(16).toString('hex');
-    if (!cfg.tunnelToken) store.update(serverId, { tunnelToken: token });
+    if (!cfg.tunnelToken || !cfg.tunnelKey) {
+      store.update(serverId, {
+        tunnelToken: token,
+        tunnelKey: cfg.tunnelKey || createTunnelKey(),
+      });
+    }
 
     const entry: ActiveTunnel = {
       serverId,
       ws: null,
       conns: new Map(),
+      pausedConns: new Set(),
       udpConns: new Map(),
       reconnectTimer: null,
       stopped: false,
+      useToken: false,
       runtime: {
         status: 'connecting',
         publicDomain: null,
@@ -179,13 +265,13 @@ class RelayClientManager {
       },
     };
     this.active.set(serverId, entry);
-    this.openSocket(entry);
+    void loopbackProbe.then(() => this.openSocket(entry));
   }
 
   private openSocket(entry: ActiveTunnel): void {
     if (entry.stopped) return;
     const cfg = store.get(entry.serverId);
-    if (!cfg || !cfg.tunnelEnabled || !cfg.tunnelSubdomain || !cfg.tunnelToken) {
+    if (!cfg || !cfg.tunnelEnabled || !cfg.tunnelSubdomain || !cfg.tunnelToken || !cfg.tunnelKey) {
       this.disconnect(entry.serverId);
       return;
     }
@@ -205,12 +291,13 @@ class RelayClientManager {
     };
     this.onChange?.(entry.serverId);
 
+    const { tunnelSubdomain: subdomain, tunnelToken: token } = cfg;
+    const key = entry.useToken ? null : loadTunnelKey(cfg.tunnelKey);
+    let challenged = false;
     const ws = new WebSocket(url, {
       handshakeTimeout: 8000,
       perMessageDeflate: false,
-      headers: {
-        'X-MCSOA-Token': cfg.tunnelToken,
-      },
+      headers: key ? { 'X-MCSOA-Key': key.publicKey } : { 'X-MCSOA-Token': token },
     });
     entry.ws = ws;
 
@@ -231,8 +318,25 @@ class RelayClientManager {
             type?: string;
             domain?: string;
             bedrockPort?: number | null;
+            nonce?: string;
           };
+          if (msg.type === 'challenge' && msg.nonce && key) {
+            challenged = true;
+            const message = `mcsoa-tunnel:${subdomain}:${msg.nonce}`;
+            const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+            ws.send(
+              JSON.stringify({
+                type: 'auth',
+                signature: key.sign(message),
+                // Moves a subdomain claimed with the old token over to the key
+                tokenProof: crypto.createHmac('sha256', tokenHash).update(message).digest('base64'),
+              })
+            );
+          }
           if (msg.type === 'ready' && msg.domain) {
+            if (key && !store.get(entry.serverId)?.tunnelKeyAccepted) {
+              store.update(entry.serverId, { tunnelKeyAccepted: true });
+            }
             entry.runtime = {
               status: 'connected',
               publicDomain: msg.domain,
@@ -283,9 +387,21 @@ class RelayClientManager {
         const fresh = store.get(entry.serverId);
         const targetPort =
           type === FRAME_BEDROCK_TCP_OPEN ? 19132 : fresh?.port ?? 25565;
-        const sock = net.connect(targetPort, '127.0.0.1');
+        const sock = connectAsPlayer(targetPort, buf.subarray(5).toString('utf-8'));
         sock.setNoDelay(true);
         entry.conns.set(connId, sock);
+
+        // While the uplink is saturated, let the Minecraft server wait instead of filling memory
+        const throttle = () => {
+          if (ws.bufferedAmount < MAX_WS_BUFFERED_BYTES) return;
+          sock.pause();
+          const tryResume = () => {
+            if (sock.destroyed) return;
+            if (ws.bufferedAmount >= MAX_WS_BUFFERED_BYTES) setTimeout(tryResume, 50);
+            else if (!entry.pausedConns.has(connId)) sock.resume();
+          };
+          setTimeout(tryResume, 20);
+        };
 
         sock.on('data', (chunk) => {
           if (ws.readyState === WebSocket.OPEN) {
@@ -293,12 +409,14 @@ class RelayClientManager {
               binary: true,
               compress: false,
             });
+            throttle();
           } else {
             sock.destroy();
           }
         });
 
         const cleanupSock = () => {
+          entry.pausedConns.delete(connId);
           if (entry.conns.delete(connId)) {
             if (ws.readyState === WebSocket.OPEN) {
               ws.send(encodeFrame(FRAME_CLOSE, connId), {
@@ -315,10 +433,18 @@ class RelayClientManager {
         if (sock && !sock.destroyed) {
           sock.write(buf.subarray(5));
         }
+      } else if (type === FRAME_PAUSE) {
+        entry.pausedConns.add(connId);
+        entry.conns.get(connId)?.pause();
+      } else if (type === FRAME_RESUME) {
+        entry.pausedConns.delete(connId);
+        entry.conns.get(connId)?.resume();
       } else if (type === FRAME_CLOSE) {
         const sock = entry.conns.get(connId);
         if (sock) {
           entry.conns.delete(connId);
+          entry.pausedConns.delete(connId);
+          sock.resume(); // A paused socket would never see the end of its stream
           if (!sock.destroyed) sock.end();
         }
       }
@@ -331,6 +457,7 @@ class RelayClientManager {
         } catch {}
       }
       entry.conns.clear();
+      entry.pausedConns.clear();
       for (const u of entry.udpConns.values()) {
         try {
           u.sock.close();
@@ -342,6 +469,13 @@ class RelayClientManager {
       if (entry.stopped) return;
 
       const reason = reasonBuf?.toString('utf-8') || '';
+      // Relays without key support ask for the token. Never fall back once a relay took the key:
+      // that answer could then only come from someone after the token.
+      if (code === CLOSE_INVALID_TOKEN && key && !challenged && !cfg.tunnelKeyAccepted) {
+        entry.useToken = true;
+        this.openSocket(entry);
+        return;
+      }
       if (code === 4009 || code === 4001 || code === 4029) {
         entry.runtime = {
           status: 'error',

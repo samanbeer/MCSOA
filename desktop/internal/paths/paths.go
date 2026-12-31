@@ -12,6 +12,7 @@ type ManagerSettings struct {
 	StartWithOS         bool   `json:"startWithOS"`
 	PreventSleep        bool   `json:"preventSleep"`
 	Port                int    `json:"port"`
+	BetaUpdates         bool   `json:"betaUpdates"`
 	SkippedCoreVersion  string `json:"skippedCoreVersion,omitempty"`
 	SkippedAppCode      int    `json:"skippedAppCode,omitempty"`
 }

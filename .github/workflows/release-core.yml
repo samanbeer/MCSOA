@@ -1,10 +1,10 @@
-name: Release MCSOA Core OTA Bundle
+name: Release MCSOA Core (beta channel)
 
 on:
   workflow_dispatch:
     inputs:
       changelog:
-        description: "What's New notes shown in Android app"
+        description: "What's New notes shown in the apps"
         required: false
         default: ""
   push:
@@ -18,11 +18,15 @@ permissions:
   contents: write
 
 concurrency:
-  group: core-latest-release
+  group: core-release
   cancel-in-progress: false
 
 jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
   release-core:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -38,9 +42,9 @@ jobs:
       - name: Build Backend & Frontend
         run: |
           set -euo pipefail
-          npm --prefix backend ci || npm --prefix backend install
+          npm --prefix backend ci
           npm --prefix backend run build
-          npm --prefix frontend ci || npm --prefix frontend install
+          npm --prefix frontend ci
           npm --prefix frontend run build
 
       - name: Package mcsoa-core.tar.gz (preserving data/ on device)
@@ -55,7 +59,7 @@ jobs:
           cp -r backend/dist staging/backend/dist
           cp backend/package.json staging/backend/package.json
           [ -f backend/package-lock.json ] && cp backend/package-lock.json staging/backend/package-lock.json
-          npm --prefix staging/backend install --omit=dev
+          npm --prefix staging/backend ci --omit=dev
 
           cp -r frontend/dist staging/frontend/dist
           cp start.sh staging/start.sh
@@ -70,154 +74,18 @@ jobs:
           EOF
 
           tar -czf mcsoa-core.tar.gz -C staging .
-          SHA256=$(sha256sum mcsoa-core.tar.gz | awk '{print $1}')
-          echo "core_sha256=${SHA256}" >> "$GITHUB_OUTPUT"
           ls -lh mcsoa-core.tar.gz
 
-      - name: Generate update-manifest.json & Publish core-latest Release
+      # Reaches users who chose beta updates. "Promote MCSOA Core" passes the same file on to all.
+      - name: Publish to the beta channel
         env:
           GH_TOKEN: ${{ github.token }}
-          INPUT_CHANGELOG: ${{ github.event.inputs.changelog }}
+          CORE_CHANGELOG: ${{ github.event.inputs.changelog }}
+          CORE_VERSION: ${{ steps.pkg.outputs.core_version }}
         run: |
           set -euo pipefail
-          CORE_VERSION="${{ steps.pkg.outputs.core_version }}"
-          CORE_SHA256="${{ steps.pkg.outputs.core_sha256 }}"
-          REPO="${{ github.repository }}"
-
-          # Preserve existing APK & iOS IPA metadata if core-latest already has an update-manifest.json
-          APK_VERSION_CODE=1
-          APK_VERSION_NAME="0.1.0-beta"
-          APK_URL=""
-          APK_SHA256=""
-          APK_CHANGELOG="Initial Universal Android APK release."
-          IPA_VERSION="0.1.0-beta"
-          IPA_BUILD_NUMBER=1
-          IPA_URL=""
-          IPA_SHA256=""
-          TIPA_URL=""
-          IPA_CHANGELOG="Initial iOS IPA & TrollStore TIPA release."
-          WIN_VERSION_CODE=1
-          WIN_VERSION_NAME="0.1.0-beta"
-          WIN_URL=""
-          WIN_SHA256=""
-          WIN_CHANGELOG="Initial Windows MCSOA.exe release."
-          MAC_VERSION_CODE=1
-          MAC_VERSION_NAME="0.1.0-beta"
-          MAC_URL=""
-          MAC_SHA256=""
-          MAC_CHANGELOG="Initial Universal macOS release."
-
-          if gh release download core-latest -p update-manifest.json -O prev-manifest.json 2>/dev/null; then
-            APK_VERSION_CODE=$(jq -r '.apkVersionCode // 1' prev-manifest.json)
-            APK_VERSION_NAME=$(jq -r '.apkVersionName // "0.1.0-beta"' prev-manifest.json)
-            APK_URL=$(jq -r '.apkUrl // ""' prev-manifest.json)
-            APK_SHA256=$(jq -r '.apkSha256 // ""' prev-manifest.json)
-            APK_CHANGELOG=$(jq -r '.apkChangelog // "Native Android shell optimizations."' prev-manifest.json)
-            IPA_VERSION=$(jq -r '.ipaVersion // "0.1.0-beta"' prev-manifest.json)
-            IPA_BUILD_NUMBER=$(jq -r '.ipaBuildNumber // 1' prev-manifest.json)
-            IPA_URL=$(jq -r '.ipaUrl // ""' prev-manifest.json)
-            IPA_SHA256=$(jq -r '.ipaSha256 // ""' prev-manifest.json)
-            TIPA_URL=$(jq -r '.tipaUrl // ""' prev-manifest.json)
-            IPA_CHANGELOG=$(jq -r '.ipaChangelog // "Native iOS shell updates."' prev-manifest.json)
-            WIN_VERSION_CODE=$(jq -r '.windowsVersionCode // 1' prev-manifest.json)
-            WIN_VERSION_NAME=$(jq -r '.windowsVersionName // "0.1.0-beta"' prev-manifest.json)
-            WIN_URL=$(jq -r '.windowsUrl // ""' prev-manifest.json)
-            WIN_SHA256=$(jq -r '.windowsSha256 // ""' prev-manifest.json)
-            WIN_CHANGELOG=$(jq -r '.windowsChangelog // "Windows MCSOA.exe updates."' prev-manifest.json)
-            MAC_VERSION_CODE=$(jq -r '.macosVersionCode // 1' prev-manifest.json)
-            MAC_VERSION_NAME=$(jq -r '.macosVersionName // "0.1.0-beta"' prev-manifest.json)
-            MAC_URL=$(jq -r '.macosUrl // ""' prev-manifest.json)
-            MAC_SHA256=$(jq -r '.macosSha256 // ""' prev-manifest.json)
-            MAC_CHANGELOG=$(jq -r '.macosChangelog // "macOS Universal app updates."' prev-manifest.json)
-          fi
-
-          if [ -n "$INPUT_CHANGELOG" ]; then
-            CORE_CHANGELOG="$INPUT_CHANGELOG"
-          else
+          if [ -z "$CORE_CHANGELOG" ]; then
             CORE_CHANGELOG=$(git log -n 5 --pretty=format:"• %s" | head -c 800)
           fi
-
-          jq -n \
-            --arg coreVersion "$CORE_VERSION" \
-            --arg coreUrl "https://github.com/${REPO}/releases/download/core-latest/mcsoa-core.tar.gz?v=${CORE_VERSION}" \
-            --arg coreSha256 "$CORE_SHA256" \
-            --arg coreChangelog "$CORE_CHANGELOG" \
-            --argjson apkVersionCode "$APK_VERSION_CODE" \
-            --arg apkVersionName "$APK_VERSION_NAME" \
-            --arg apkUrl "$APK_URL" \
-            --arg apkSha256 "$APK_SHA256" \
-            --arg apkChangelog "$APK_CHANGELOG" \
-            --arg ipaVersion "$IPA_VERSION" \
-            --argjson ipaBuildNumber "$IPA_BUILD_NUMBER" \
-            --arg ipaUrl "$IPA_URL" \
-            --arg ipaSha256 "$IPA_SHA256" \
-            --arg tipaUrl "$TIPA_URL" \
-            --arg ipaChangelog "$IPA_CHANGELOG" \
-            --argjson windowsVersionCode "$WIN_VERSION_CODE" \
-            --arg windowsVersionName "$WIN_VERSION_NAME" \
-            --arg windowsUrl "$WIN_URL" \
-            --arg windowsSha256 "$WIN_SHA256" \
-            --arg windowsChangelog "$WIN_CHANGELOG" \
-            --argjson macosVersionCode "$MAC_VERSION_CODE" \
-            --arg macosVersionName "$MAC_VERSION_NAME" \
-            --arg macosUrl "$MAC_URL" \
-            --arg macosSha256 "$MAC_SHA256" \
-            --arg macosChangelog "$MAC_CHANGELOG" \
-            --arg rootfsArm64 "https://github.com/${REPO}/releases/download/rootfs-v1/debian-rootfs-arm64.tar.gz" \
-            --arg rootfsX64 "https://github.com/${REPO}/releases/download/rootfs-v1/debian-rootfs-x86_64.tar.gz" \
-            --arg bunArm64 "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip" \
-            --arg bunX64 "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64.zip" \
-            --arg bunWinX64 "https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip" \
-            --arg bunMacArm64 "https://github.com/oven-sh/bun/releases/latest/download/bun-darwin-aarch64.zip" \
-            --arg bunMacX64 "https://github.com/oven-sh/bun/releases/latest/download/bun-darwin-x64.zip" \
-            '{
-              coreVersion: $coreVersion,
-              coreUrl: $coreUrl,
-              coreSha256: $coreSha256,
-              coreChangelog: $coreChangelog,
-              apkVersionCode: $apkVersionCode,
-              apkVersionName: $apkVersionName,
-              apkUrl: $apkUrl,
-              apkSha256: $apkSha256,
-              apkChangelog: $apkChangelog,
-              ipaVersion: $ipaVersion,
-              ipaBuildNumber: $ipaBuildNumber,
-              ipaUrl: $ipaUrl,
-              ipaSha256: $ipaSha256,
-              tipaUrl: $tipaUrl,
-              ipaChangelog: $ipaChangelog,
-              windowsVersionCode: $windowsVersionCode,
-              windowsVersionName: $windowsVersionName,
-              windowsUrl: $windowsUrl,
-              windowsSha256: $windowsSha256,
-              windowsChangelog: $windowsChangelog,
-              macosVersionCode: $macosVersionCode,
-              macosVersionName: $macosVersionName,
-              macosUrl: $macosUrl,
-              macosSha256: $macosSha256,
-              macosChangelog: $macosChangelog,
-              rootfsUrls: {
-                "arm64-v8a": $rootfsArm64,
-                "x86_64": $rootfsX64
-              },
-              bunUrls: {
-                "arm64-v8a": $bunArm64,
-                "x86_64": $bunX64,
-                "windows-x64": $bunWinX64,
-                "darwin-arm64": $bunMacArm64,
-                "darwin-x64": $bunMacX64
-              }
-            }' > update-manifest.json
-
-          cat update-manifest.json
-
-          if gh release view core-latest >/dev/null 2>&1; then
-            # Upload bundle BEFORE manifest so no client ever reads a manifest pointing to an older bundle
-            gh release upload core-latest mcsoa-core.tar.gz --clobber
-            gh release upload core-latest update-manifest.json --clobber
-          else
-            gh release create core-latest mcsoa-core.tar.gz update-manifest.json \
-              --latest=false \
-              --title "MCSOA Core (Latest OTA)" \
-              --notes "Rolling OTA bundle for MCSOA Android & iOS Apps (no app reinstall required)."
-          fi
+          export CORE_CHANGELOG
+          node .github/scripts/publish-core.mjs beta mcsoa-core.tar.gz "$CORE_VERSION"

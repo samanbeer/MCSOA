@@ -1,0 +1,29 @@
+name: Promote MCSOA Core (beta to all users)
+
+on:
+  workflow_dispatch:
+    inputs:
+      changelog:
+        description: "What's New notes (empty = keep the notes of the beta)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: core-release
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node .github/scripts/publish-core.mjs promote
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_CHANGELOG: ${{ github.event.inputs.changelog }}

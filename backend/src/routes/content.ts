@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { Hono } from 'hono';
+import { type Checksum, downloadFile, pickChecksum, USER_AGENT } from '../download.js';
 import { extractArchive } from '../archive.js';
 import { disableClientOnlyModsInDir } from '../modInspector.js';
 import { resolveChild, resolveInside } from '../safePath.js';
@@ -19,7 +18,6 @@ export const contentRoutes = new Hono();
 
 const MODRINTH_API = 'https://api.modrinth.com/v2';
 const CURSEFORGE_API = 'https://api.curseforge.com/v1';
-const USER_AGENT = 'MCSOA/0.4.0 (https://github.com/samanbeer/MCSOA)';
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 
 interface AppSettings {
@@ -66,23 +64,16 @@ function getContentFolder(
   return null;
 }
 
-async function downloadFileTo(
-  url: string,
-  destPath: string,
-  extraHeaders?: Record<string, string>
-): Promise<void> {
-  fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  const res = await fetch(url, {
-    redirect: 'follow',
-    headers: { 'User-Agent': USER_AGENT, ...(extraHeaders ?? {}) },
+interface CurseForgeHash {
+  value: string;
+  algo: number; // 1 = SHA-1, 2 = MD5
+}
+
+function curseForgeChecksum(hashes: CurseForgeHash[] | undefined): Checksum | null {
+  return pickChecksum({
+    sha1: hashes?.find((h) => h.algo === 1)?.value,
+    md5: hashes?.find((h) => h.algo === 2)?.value,
   });
-  if (!res.ok || !res.body) {
-    throw new Error(`Download failed (HTTP ${res.status}) for ${url}`);
-  }
-  const stream = Readable.fromWeb(
-    res.body as unknown as import('node:stream/web').ReadableStream
-  );
-  await pipeline(stream, fs.createWriteStream(destPath));
 }
 
 async function installExtractedModpack(
@@ -145,6 +136,7 @@ async function installExtractedModpack(
       files?: Array<{
         path: string;
         downloads: string[];
+        hashes?: { sha1?: string; sha512?: string };
         env?: { client?: string; server?: string };
       }>;
     };
@@ -193,7 +185,7 @@ async function installExtractedModpack(
           const safeRel = f.path.replace(/\\/g, '/').replace(/^\/+/, '');
           try {
             const dest = resolveInside(serverDir, safeRel);
-            await downloadFileTo(f.downloads[0], dest);
+            await downloadFile(f.downloads[0], dest, { checksum: pickChecksum(f.hashes) });
             installed++;
           } catch {
             // Skip individual failed download
@@ -347,13 +339,15 @@ async function installExtractedModpack(
             );
             if (!res.ok) return;
             const info = (await res.json()) as {
-              data?: { downloadUrl?: string; fileName?: string };
+              data?: { downloadUrl?: string; fileName?: string; hashes?: CurseForgeHash[] };
             };
             const dlUrl = info.data?.downloadUrl;
             const fileName = info.data?.fileName;
             if (dlUrl && fileName) {
               label = path.basename(fileName);
-              await downloadFileTo(dlUrl, path.join(destModsDir, label));
+              await downloadFile(dlUrl, path.join(destModsDir, label), {
+                checksum: curseForgeChecksum(info.data?.hashes),
+              });
               installed++;
             }
           } catch {
@@ -677,6 +671,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
           id: number;
           fileName: string;
           downloadUrl?: string;
+          hashes?: CurseForgeHash[];
           gameVersions: string[];
           serverPackFileId?: number;
         }>;
@@ -689,6 +684,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
       if (kind === 'modpack') {
         let dlUrl = chosen.downloadUrl;
         let dlName = chosen.fileName;
+        let dlHashes = chosen.hashes;
         if (chosen.serverPackFileId) {
           const spRes = await fetch(
             `${CURSEFORGE_API}/mods/${encodeURIComponent(body.projectId)}/files/${chosen.serverPackFileId}`,
@@ -696,11 +692,12 @@ contentRoutes.post('/:id/content/install', async (c) => {
           );
           if (spRes.ok) {
             const spData = (await spRes.json()) as {
-              data?: { downloadUrl?: string; fileName?: string };
+              data?: { downloadUrl?: string; fileName?: string; hashes?: CurseForgeHash[] };
             };
             if (spData.data?.downloadUrl) {
               dlUrl = spData.data.downloadUrl;
               dlName = spData.data.fileName ?? dlName;
+              dlHashes = spData.data.hashes;
             }
           }
         }
@@ -718,7 +715,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
             percent: 5,
             message: `Downloading modpack "${dlName}"...`,
           });
-          await downloadFileTo(dlUrl, tmpZip);
+          await downloadFile(dlUrl, tmpZip, { checksum: curseForgeChecksum(dlHashes) });
           serverManager.setInstallProgress(id, {
             stage: 'archive',
             percent: 12,
@@ -767,7 +764,9 @@ contentRoutes.post('/:id/content/install', async (c) => {
         return c.json({ error: 'This file blocks direct CurseForge API downloads.' }, 400);
       }
       const dest = path.join(serverDir, meta.folder, path.basename(chosen.fileName));
-      await downloadFileTo(chosen.downloadUrl, dest);
+      await downloadFile(chosen.downloadUrl, dest, {
+        checksum: curseForgeChecksum(chosen.hashes),
+      });
       return c.json({
         ok: true,
         filename: path.basename(chosen.fileName),
@@ -804,7 +803,12 @@ contentRoutes.post('/:id/content/install', async (c) => {
       id: string;
       version_number: string;
       game_versions: string[];
-      files: Array<{ url: string; filename: string; primary: boolean }>;
+      files: Array<{
+        url: string;
+        filename: string;
+        primary: boolean;
+        hashes?: { sha1?: string; sha512?: string };
+      }>;
     }>;
 
     if (!versions.length) {
@@ -831,7 +835,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
           percent: 5,
           message: `Downloading "${file.filename}"...`,
         });
-        await downloadFileTo(file.url, tmpPack);
+        await downloadFile(file.url, tmpPack, { checksum: pickChecksum(file.hashes) });
         serverManager.setInstallProgress(id, {
           stage: 'archive',
           percent: 12,
@@ -881,7 +885,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
 
     const safeName = path.basename(file.filename);
     const destPath = path.join(serverDir, meta.folder, safeName);
-    await downloadFileTo(file.url, destPath);
+    await downloadFile(file.url, destPath, { checksum: pickChecksum(file.hashes) });
 
     return c.json({
       ok: true,

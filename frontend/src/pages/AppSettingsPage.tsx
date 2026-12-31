@@ -41,6 +41,7 @@ function formatBytes(bytes: number): string {
 
 export function AppSettingsPage({ onServerDeleted }: AppSettingsPageProps) {
   const bridge = typeof window !== 'undefined' ? window.McsoaAndroid : undefined;
+  const [betaUpdates, setBetaUpdates] = useState(() => bridge?.getBetaUpdates?.() ?? false);
   const [appInfo, setAppInfo] = useState<AndroidAppInfo | null>(() => {
     if (!bridge) return null;
     try {
@@ -695,6 +696,27 @@ export function AppSettingsPage({ onServerDeleted }: AppSettingsPageProps) {
                 Check Updates
               </button>
             </div>
+
+            {bridge.setBetaUpdates && (
+              <div className="option-card">
+                <div>
+                  <div className="option-label">Beta Updates</div>
+                  <div className="option-desc">
+                    Get new versions early, before they are released to everyone.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`toggle-switch ${betaUpdates ? 'on' : ''}`}
+                  aria-label="Beta updates"
+                  aria-pressed={betaUpdates}
+                  onClick={() => {
+                    bridge.setBetaUpdates?.(!betaUpdates);
+                    setBetaUpdates(!betaUpdates);
+                  }}
+                />
+              </div>
+            )}
 
             <div className="option-card">
               <div>

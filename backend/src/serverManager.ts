@@ -2,9 +2,8 @@ import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { analyzeCrash } from './crashAnalyzer.js';
+import { downloadFile, pickChecksum, USER_AGENT } from './download.js';
 import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
 import { relayClient } from './relayClient.js';
 import {
@@ -519,19 +518,14 @@ class ServerManager {
     return this.getServerView(store.get(id)!);
   }
 
-  private async downloadPluginJar(url: string, destPath: string): Promise<void> {
-    fs.mkdirSync(path.dirname(destPath), { recursive: true });
-    const res = await fetch(url, {
-      redirect: 'follow',
-      headers: { 'User-Agent': 'MCSOA/0.4.0' },
+  private async downloadGeyserPlugin(project: 'geyser' | 'floodgate', dest: string) {
+    const build = `https://download.geysermc.org/v2/projects/${project}/versions/latest/builds/latest`;
+    const res = await fetch(build, { headers: { 'User-Agent': USER_AGENT } });
+    if (!res.ok) throw new Error(`HTTP ${res.status} looking up ${project}`);
+    const info = (await res.json()) as { downloads?: { spigot?: { sha256?: string } } };
+    await downloadFile(`${build}/downloads/spigot`, dest, {
+      checksum: pickChecksum({ sha256: info.downloads?.spigot?.sha256 }),
     });
-    if (!res.ok || !res.body) {
-      throw new Error(`HTTP ${res.status} downloading ${path.basename(destPath)}`);
-    }
-    const stream = Readable.fromWeb(
-      res.body as unknown as import('node:stream/web').ReadableStream
-    );
-    await pipeline(stream, fs.createWriteStream(destPath));
   }
 
   async installBedrockCrossplayPlugins(id: string): Promise<void> {
@@ -555,8 +549,8 @@ class ServerManager {
     );
 
     try {
-      await this.downloadPluginJar(
-        'https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot',
+      await this.downloadGeyserPlugin(
+        'geyser',
         path.join(pluginsDir, 'Geyser-Spigot.jar')
       );
 
@@ -567,8 +561,8 @@ class ServerManager {
           message: 'Installing Floodgate (Bedrock auth)...',
         },
       });
-      await this.downloadPluginJar(
-        'https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot',
+      await this.downloadGeyserPlugin(
+        'floodgate',
         path.join(pluginsDir, 'Floodgate-Spigot.jar')
       );
 
@@ -581,19 +575,23 @@ class ServerManager {
       });
       const vvRes = await fetch(
         'https://api.modrinth.com/v2/project/P1OZGk5p/version?loaders=%5B%22paper%22%5D',
-        { headers: { 'User-Agent': 'MCSOA/0.4.0' } }
+        { headers: { 'User-Agent': USER_AGENT } }
       );
       if (vvRes.ok) {
         const versions = (await vvRes.json()) as Array<{
-          files: Array<{ url: string; filename: string; primary: boolean }>;
+          files: Array<{
+            url: string;
+            filename: string;
+            primary: boolean;
+            hashes?: { sha512?: string };
+          }>;
         }>;
         const file =
           versions[0]?.files.find((f) => f.primary) ?? versions[0]?.files[0];
         if (file?.url) {
-          await this.downloadPluginJar(
-            file.url,
-            path.join(pluginsDir, path.basename(file.filename))
-          );
+          await downloadFile(file.url, path.join(pluginsDir, path.basename(file.filename)), {
+            checksum: pickChecksum(file.hashes),
+          });
         }
       }
 

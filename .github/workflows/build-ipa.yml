@@ -178,20 +178,10 @@ jobs:
               --notes "Latest MCSOA installers for Android, iPhone/iPad, and Linux."
           fi
 
-          # Update iOS fields inside core-latest/update-manifest.json
-          if gh release download core-latest -p update-manifest.json -O manifest.json 2>/dev/null; then
-            jq \
-              --arg ipaVersion "$VN" \
-              --argjson ipaBuildNumber "$BN" \
-              --arg ipaUrl "$IPA_URL" \
-              --arg ipaSha256 "$IPA_SHA256" \
-              --arg tipaUrl "$TIPA_URL" \
-              --arg ipaChangelog "$NOTES" \
-              '.ipaVersion = $ipaVersion | .ipaBuildNumber = $ipaBuildNumber | .ipaUrl = $ipaUrl | .ipaSha256 = $ipaSha256 | .tipaUrl = $tipaUrl | .ipaChangelog = $ipaChangelog' \
-              manifest.json > updated-manifest.json
-            mv updated-manifest.json update-manifest.json
-            gh release upload core-latest update-manifest.json --clobber
-          fi
+          # Installed apps detect the update through the shared manifest
+          node .github/scripts/publish-manifest.mjs ios \
+            "ipaVersion=$VN" "ipaBuildNumber:=$BN" "ipaUrl=$IPA_URL" \
+            "ipaSha256=$IPA_SHA256" "tipaUrl=$TIPA_URL" "ipaChangelog=$NOTES"
 
           # Update docs/altstore-source.json for AltStore / SideStore v2
           if [ -f docs/altstore-source.json ]; then

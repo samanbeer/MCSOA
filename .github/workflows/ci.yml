@@ -1,0 +1,103 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_call: # Releases run this first
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: relay
+      - run: npm ci
+        working-directory: backend
+      - run: npm run build
+        working-directory: backend
+      - run: npm test
+        working-directory: backend
+
+  # The apps run the backend on Bun, not Node
+  backend-on-bun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the released Bun version
+        run: |
+          set -euo pipefail
+          VERSION=$(jq -r .bunVersion .github/release-pins.json)
+          FILE=$(jq -r '.bun["x86_64"].file' .github/release-pins.json)
+          SHA=$(jq -r '.bun["x86_64"].sha256' .github/release-pins.json)
+          curl -fsSLO "https://github.com/oven-sh/bun/releases/download/${VERSION}/${FILE}"
+          echo "${SHA}  ${FILE}" | sha256sum -c
+          unzip -q "$FILE"
+          echo "$PWD/${FILE%.zip}" >> "$GITHUB_PATH"
+      - run: npm ci
+        working-directory: backend
+      - run: node --import tsx --test test/access.test.ts test/data-safety.test.ts
+        working-directory: backend
+        env:
+          TEST_RUNTIME: bun
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+
+  release-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test .github/scripts/release-lib.test.mjs
+
+  desktop:
+    runs-on: ubuntu-latest
+    env:
+      GOOS: windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - run: go mod tidy && go vet ./...
+        working-directory: desktop
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - run: gradle :app:compileReleaseKotlin --no-daemon
+        working-directory: android

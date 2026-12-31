@@ -121,19 +121,8 @@ jobs:
             gh release create latest MCSOA.exe --latest --title "MCSOA — Latest Release (All Platforms • Beta)" --notes "Latest MCSOA installers for Windows, Android, iPhone/iPad, and Linux."
           }
 
-          # Update Windows fields inside core-latest/update-manifest.json
-          try {
-            gh release download core-latest -p update-manifest.json -O manifest.json --clobber
-            if (Test-Path manifest.json) {
-              $obj = Get-Content manifest.json -Raw | ConvertFrom-Json
-              $obj | Add-Member -NotePropertyName windowsVersionCode -NotePropertyValue $vc -Force
-              $obj | Add-Member -NotePropertyName windowsVersionName -NotePropertyValue $vn -Force
-              $obj | Add-Member -NotePropertyName windowsUrl -NotePropertyValue $url -Force
-              $obj | Add-Member -NotePropertyName windowsSha256 -NotePropertyValue $sha -Force
-              $obj | Add-Member -NotePropertyName windowsChangelog -NotePropertyValue $notes -Force
-              $obj | ConvertTo-Json -Depth 10 | Set-Content -Path update-manifest.json -Encoding utf8
-              gh release upload core-latest update-manifest.json --clobber
-            }
-          } catch {
-            Write-Warning "Could not update core-latest manifest: $_"
-          }
+          # Installed apps detect the update through the shared manifest
+          node .github/scripts/publish-manifest.mjs windows `
+            "windowsVersionCode:=$vc" "windowsVersionName=$vn" "windowsUrl=$url" `
+            "windowsSha256=$sha" "windowsChangelog=$notes"
+          if ($LASTEXITCODE -ne 0) { exit 1 }

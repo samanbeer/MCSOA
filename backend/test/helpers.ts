@@ -8,6 +8,12 @@ import WebSocket from 'ws';
 
 const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// CI also runs these tests on Bun, which the released apps use
+const runtime: [string, string[]] =
+  process.env.TEST_RUNTIME === 'bun'
+    ? ['bun', ['src/index.ts']]
+    : [process.execPath, ['--import', 'tsx', 'src/index.ts']];
+
 /** Headers of a request arriving from another device through a proxy on this one. */
 export const REMOTE = { 'X-Forwarded-For': '203.0.113.7' };
 export const PASSWORD = 'test-password';
@@ -65,7 +71,7 @@ export class TestBackend {
     }
     fs.writeFileSync(path.join(dataDir, 'servers.json'), JSON.stringify(servers));
     const port = await freePort();
-    const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], {
+    const child = spawn(...runtime, {
       cwd: backendDir,
       env: {
         ...process.env,

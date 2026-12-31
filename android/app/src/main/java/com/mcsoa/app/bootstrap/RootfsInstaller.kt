@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Build
 import com.mcsoa.app.AppConfig
 import com.mcsoa.app.ExecutionMode
-import com.mcsoa.app.McsoaConfig
 import com.mcsoa.app.updater.UpdateManager
 import java.io.File
 
@@ -45,7 +44,7 @@ object RootfsInstaller {
         val cacheDir = File(context.cacheDir, "bootstrap").apply { mkdirs() }
 
         onProgress(2, "Fetching release manifest ($abi)...")
-        val manifest = UpdateManager.fetchManifest()
+        val manifest = UpdateManager.fetchManifest(context)
 
         val rootfsUrl = manifest.rootfsUrls[abi] ?: when (abi) {
             "arm64-v8a" -> FALLBACK_ROOTFS_ARM64
@@ -65,6 +64,11 @@ object RootfsInstaller {
             onProgress(5, "Downloading minimal Debian Linux ($abi)...")
             UpdateManager.downloadFile(rootfsUrl, rootfsArchive) { pct ->
                 onProgress(5 + (pct * 0.35).toInt(), "Downloading Debian rootfs ($pct%)...")
+            }
+
+            // Manifests published before checksums were added do not have one yet
+            manifest.rootfsSha256[abi]?.let {
+                UpdateManager.verifySha256(rootfsArchive, it, "Debian rootfs")
             }
 
             onProgress(42, "Extracting Debian rootfs...")
@@ -89,6 +93,9 @@ object RootfsInstaller {
             UpdateManager.downloadFile(bunUrl, bunZip) { pct ->
                 onProgress(55 + (pct * 0.18).toInt(), "Downloading Bun runtime ($pct%)...")
             }
+            manifest.bunSha256[abi]?.let {
+                UpdateManager.verifySha256(bunZip, it, "Bun runtime")
+            }
             onProgress(74, "Installing Bun binary...")
             val extracted = ArchiveExtractor.extractSingleBinaryFromZip(bunZip, "bun", bunBin)
             bunZip.delete()
@@ -107,9 +114,8 @@ object RootfsInstaller {
         val current = AppConfig.load(context)
         AppConfig.save(
             context,
-            McsoaConfig(
+            current.copy(
                 mode = mode,
-                port = current.port,
                 bootstrapped = true,
                 rootfsVersion = "debian-bookworm-v1"
             )

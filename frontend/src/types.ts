@@ -310,6 +310,8 @@ export interface McsoaAndroidBridgeApi {
   requestPermission(type: 'notifications' | 'battery' | 'install_unknown' | 'root'): void;
   switchExecutionMode(): void;
   checkForUpdates(): void;
+  getBetaUpdates?(): boolean;
+  setBetaUpdates?(enabled: boolean): void;
   showAppLogs(): void;
   restartMcsoa(): void;
   stopMcsoa(): void;

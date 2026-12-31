@@ -131,15 +131,7 @@ jobs:
               --notes "Latest MCSOA installers for Windows, macOS, Android, iPhone/iPad, and Linux."
           fi
 
-          # Update macOS fields inside core-latest/update-manifest.json
-          if gh release download core-latest -p update-manifest.json -O manifest.json --clobber 2>/dev/null; then
-            jq \
-              --argjson macosVersionCode "$VC" \
-              --arg macosVersionName "$VN" \
-              --arg macosUrl "$URL" \
-              --arg macosSha256 "$SHA" \
-              --arg macosChangelog "$NOTES" \
-              '.macosVersionCode = $macosVersionCode | .macosVersionName = $macosVersionName | .macosUrl = $macosUrl | .macosSha256 = $macosSha256 | .macosChangelog = $macosChangelog' \
-              manifest.json > update-manifest.json
-            gh release upload core-latest update-manifest.json --clobber
-          fi
+          # Installed apps detect the update through the shared manifest
+          node .github/scripts/publish-manifest.mjs macos \
+            "macosVersionCode:=$VC" "macosVersionName=$VN" "macosUrl=$URL" \
+            "macosSha256=$SHA" "macosChangelog=$NOTES"

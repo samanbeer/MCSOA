@@ -1,10 +1,9 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 import { extractArchive } from './archive.js';
+import { downloadFile, reportBytes, USER_AGENT } from './download.js';
 import { RUNTIMES_DIR } from './store.js';
 import { setSystemJavaVersionCache } from './system.js';
 
@@ -190,7 +189,12 @@ export async function ensureJavaRuntime(
 
   // 3. Auto-download Adoptium Temurin JRE
   const { os: adoptOs, arch: adoptArch, ext } = getAdoptiumTarget();
-  const url = `https://api.adoptium.net/v3/binary/latest/${requiredMajor}/ga/${adoptOs}/${adoptArch}/jre/hotspot/normal/eclipse`;
+  const query = new URLSearchParams({
+    architecture: adoptArch,
+    image_type: 'jre',
+    os: adoptOs,
+    vendor: 'eclipse',
+  });
 
   onProgress?.(
     5,
@@ -200,29 +204,25 @@ export async function ensureJavaRuntime(
   fs.mkdirSync(runtimeDir, { recursive: true });
   const archivePath = path.join(runtimeDir, `jre-${requiredMajor}.${ext}`);
 
-  const res = await fetch(url, { redirect: 'follow' });
-  if (!res.ok || !res.body) {
-    throw new Error(
-      `Failed to download Java ${requiredMajor} from Adoptium (HTTP ${res.status})`
-    );
+  const metaRes = await fetch(
+    `https://api.adoptium.net/v3/assets/latest/${requiredMajor}/hotspot?${query}`,
+    { headers: { 'User-Agent': USER_AGENT } }
+  );
+  if (!metaRes.ok) {
+    throw new Error(`Failed to find Java ${requiredMajor} at Adoptium (HTTP ${metaRes.status})`);
   }
-
-  const totalBytes = Number(res.headers.get('content-length') ?? '0');
-  let downloaded = 0;
-
-  const nodeStream = Readable.fromWeb(res.body as unknown as import('node:stream/web').ReadableStream);
-  nodeStream.on('data', (chunk: Buffer) => {
-    downloaded += chunk.length;
-    if (totalBytes > 0) {
-      const pct = Math.min(85, 5 + Math.round((downloaded / totalBytes) * 80));
-      onProgress?.(
-        pct,
-        `Downloading Java ${requiredMajor} (${Math.round(downloaded / 1048576)} / ${Math.round(totalBytes / 1048576)} MB)...`
-      );
-    }
+  const [asset] = (await metaRes.json()) as Array<{
+    binary: { package: { link: string; checksum: string; size: number } };
+  }>;
+  if (!asset) {
+    throw new Error(`Adoptium has no Java ${requiredMajor} for ${adoptOs}/${adoptArch}`);
+  }
+  const { link, checksum, size } = asset.binary.package;
+  await downloadFile(link, archivePath, {
+    checksum: { algorithm: 'sha256', value: checksum },
+    sizeHint: size,
+    onProgress: reportBytes(`Java ${requiredMajor}`, 5, 85, onProgress),
   });
-
-  await pipeline(nodeStream, fs.createWriteStream(archivePath));
 
   onProgress?.(90, `Extracting Java ${requiredMajor} runtime...`);
 

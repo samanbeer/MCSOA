@@ -10,12 +10,6 @@ import (
 	"github.com/samanbeer/mcsoa-desktop/internal/updater"
 )
 
-const (
-	fallbackBunWinX64    = "https://github.com/oven-sh/bun/releases/latest/download/bun-windows-x64.zip"
-	fallbackBunMacArm64  = "https://github.com/oven-sh/bun/releases/latest/download/bun-darwin-aarch64.zip"
-	fallbackBunMacX64    = "https://github.com/oven-sh/bun/releases/latest/download/bun-darwin-x64.zip"
-)
-
 type StepUpdate struct {
 	StepID  string `json:"stepId"`
 	Status  string `json:"status"` // pending | active | done | error
@@ -65,14 +59,9 @@ func RunFirstTimeSetup(emit func(StepUpdate)) error {
 		}
 		bunURL := manifest.BunURLs[bunKey]
 		if bunURL == "" {
-			switch bunKey {
-			case "darwin-arm64":
-				bunURL = fallbackBunMacArm64
-			case "darwin-x64":
-				bunURL = fallbackBunMacX64
-			default:
-				bunURL = fallbackBunWinX64
-			}
+			err := fmt.Errorf("the update manifest has no Bun runtime for %s", bunKey)
+			emit(StepUpdate{StepID: "bun", Status: "error", Message: err.Error(), Percent: 15})
+			return err
 		}
 
 		emit(StepUpdate{StepID: "bun", Status: "active", Message: "Downloading Bun runtime...", Percent: 15})
@@ -89,6 +78,14 @@ func RunFirstTimeSetup(emit func(StepUpdate)) error {
 		}); err != nil {
 			emit(StepUpdate{StepID: "bun", Status: "error", Message: err.Error(), Percent: 20})
 			return err
+		}
+
+		// Manifests published before checksums were added do not have one yet
+		if sum := manifest.BunSHA256[bunKey]; sum != "" {
+			if err := updater.VerifySHA256(tmpZip, sum, "Bun runtime"); err != nil {
+				emit(StepUpdate{StepID: "bun", Status: "error", Message: err.Error(), Percent: 46})
+				return err
+			}
 		}
 
 		emit(StepUpdate{StepID: "bun", Status: "active", Message: "Extracting Bun binary...", Percent: 48})

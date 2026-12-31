@@ -121,7 +121,7 @@ jobs:
           echo "version_name=${VN}" >> "$GITHUB_OUTPUT"
           echo "Building MCSOA APK v${VN} (code ${VC})"
 
-      - name: Decode or Generate Release Keystore
+      - name: Decode Release Keystore
         id: sign
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -129,24 +129,16 @@ jobs:
           KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > /tmp/mcsoa-release.jks
-            echo "keystore_path=/tmp/mcsoa-release.jks" >> "$GITHUB_OUTPUT"
-            echo "keystore_password=${KS_PASS}" >> "$GITHUB_OUTPUT"
-            echo "key_alias=${KS_ALIAS}" >> "$GITHUB_OUTPUT"
-            echo "key_password=${KEY_PASS}" >> "$GITHUB_OUTPUT"
-          else
-            echo "No ANDROID_KEYSTORE_BASE64 secret set — generating temporary signing keystore."
-            keytool -genkeypair -v \
-              -keystore /tmp/mcsoa-release.jks \
-              -storepass android -keypass android \
-              -alias mcsoa -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=MCSOA, OU=Android, O=MCSOA, L=Unknown, ST=Unknown, C=US"
-            echo "keystore_path=/tmp/mcsoa-release.jks" >> "$GITHUB_OUTPUT"
-            echo "keystore_password=android" >> "$GITHUB_OUTPUT"
-            echo "key_alias=mcsoa" >> "$GITHUB_OUTPUT"
-            echo "key_password=android" >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          # Android refuses updates signed with another key, so a throwaway key is never an option
+          for name in KEYSTORE_B64 KS_PASS KS_ALIAS KEY_PASS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Signing secret for $name is missing. Not building an APK that cannot update existing installs."
+              exit 1
+            fi
+          done
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/mcsoa-release.jks"
+          echo "keystore_path=$RUNNER_TEMP/mcsoa-release.jks" >> "$GITHUB_OUTPUT"
 
       - name: Build Universal Release APK
         working-directory: android
@@ -154,9 +146,9 @@ jobs:
           APK_VERSION_CODE: ${{ steps.ver.outputs.version_code }}
           APK_VERSION_NAME: ${{ steps.ver.outputs.version_name }}
           ANDROID_KEYSTORE_PATH: ${{ steps.sign.outputs.keystore_path }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ steps.sign.outputs.keystore_password }}
-          ANDROID_KEY_ALIAS: ${{ steps.sign.outputs.key_alias }}
-          ANDROID_KEY_PASSWORD: ${{ steps.sign.outputs.key_password }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../mcsoa-universal.apk
@@ -209,16 +201,7 @@ jobs:
               --notes "Latest MCSOA installers for Android, iPhone/iPad, and Linux."
           fi
 
-          # Update APK fields inside core-latest/update-manifest.json so installed apps detect the APK update
-          if gh release download core-latest -p update-manifest.json -O manifest.json 2>/dev/null; then
-            jq \
-              --argjson apkVersionCode "$VC" \
-              --arg apkVersionName "$VN" \
-              --arg apkUrl "$APK_URL" \
-              --arg apkSha256 "$APK_SHA256" \
-              --arg apkChangelog "$NOTES" \
-              '.apkVersionCode = $apkVersionCode | .apkVersionName = $apkVersionName | .apkUrl = $apkUrl | .apkSha256 = $apkSha256 | .apkChangelog = $apkChangelog' \
-              manifest.json > updated-manifest.json
-            mv updated-manifest.json update-manifest.json
-            gh release upload core-latest update-manifest.json --clobber
-          fi
+          # Installed apps detect the update through the shared manifest
+          node .github/scripts/publish-manifest.mjs apk \
+            "apkVersionCode:=$VC" "apkVersionName=$VN" "apkUrl=$APK_URL" \
+            "apkSha256=$APK_SHA256" "apkChangelog=$NOTES"

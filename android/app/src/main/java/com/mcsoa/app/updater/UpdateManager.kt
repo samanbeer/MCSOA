@@ -27,7 +27,9 @@ data class UpdateManifest(
     val apkSha256: String,
     val apkChangelog: String,
     val rootfsUrls: Map<String, String>,
-    val bunUrls: Map<String, String>
+    val bunUrls: Map<String, String>,
+    val rootfsSha256: Map<String, String>,
+    val bunSha256: Map<String, String>
 )
 
 data class UpdateCheckResult(
@@ -39,19 +41,16 @@ data class UpdateCheckResult(
 
 object UpdateManager {
 
-    fun fetchManifest(): UpdateManifest {
-        val bustUrl = "${BuildConfig.UPDATE_MANIFEST_URL}?t=${System.currentTimeMillis() / 1000}"
-        val conn = openFollowRedirects(bustUrl)
-        val text = conn.inputStream.bufferedReader().readText()
-        val json = JSONObject(text)
-
-        val rootfsMap = mutableMapOf<String, String>()
-        json.optJSONObject("rootfsUrls")?.let { obj ->
-            obj.keys().forEach { k -> rootfsMap[k] = obj.getString(k) }
-        }
-        val bunMap = mutableMapOf<String, String>()
-        json.optJSONObject("bunUrls")?.let { obj ->
-            obj.keys().forEach { k -> bunMap[k] = obj.getString(k) }
+    /** The stable manifest. Users of the beta channel get its Core on top. */
+    fun fetchManifest(context: Context): UpdateManifest {
+        val json = fetchJson(BuildConfig.UPDATE_MANIFEST_URL)
+        if (AppConfig.load(context).betaUpdates) {
+            // The beta manifest only describes the Core. Without one, stable updates keep working.
+            runCatching { fetchJson(BuildConfig.BETA_MANIFEST_URL) }.getOrNull()?.let { beta ->
+                listOf("coreVersion", "coreUrl", "coreSha256", "coreChangelog")
+                    .filter { beta.has(it) }
+                    .forEach { json.put(it, beta.getString(it)) }
+            }
         }
 
         return UpdateManifest(
@@ -64,13 +63,33 @@ object UpdateManager {
             apkUrl = json.optString("apkUrl", ""),
             apkSha256 = json.optString("apkSha256", ""),
             apkChangelog = json.optString("apkChangelog", "Native Android shell optimizations."),
-            rootfsUrls = rootfsMap,
-            bunUrls = bunMap
+            rootfsUrls = stringMap(json, "rootfsUrls"),
+            bunUrls = stringMap(json, "bunUrls"),
+            rootfsSha256 = stringMap(json, "rootfsSha256"),
+            bunSha256 = stringMap(json, "bunSha256")
         )
     }
 
+    private fun fetchJson(url: String): JSONObject {
+        val conn = openFollowRedirects("$url?t=${System.currentTimeMillis() / 1000}")
+        return JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+    }
+
+    private fun stringMap(json: JSONObject, key: String): Map<String, String> {
+        val obj = json.optJSONObject(key) ?: return emptyMap()
+        return obj.keys().asSequence().associateWith { obj.getString(it) }
+    }
+
+    /** Deletes the file and throws unless it matches the checksum. */
+    fun verifySha256(file: File, expected: String, name: String) {
+        if (expected.isBlank() || !sha256(file).equals(expected, ignoreCase = true)) {
+            file.delete()
+            throw IllegalStateException("Checksum verification failed for $name.")
+        }
+    }
+
     fun checkForUpdates(context: Context): UpdateCheckResult {
-        val manifest = fetchManifest()
+        val manifest = fetchManifest(context)
         val installedCore = AppConfig.readInstalledCoreVersion(context)
         val coreUpdate = manifest.coreUrl.isNotBlank() &&
             manifest.coreVersion != "dev" &&
@@ -116,14 +135,8 @@ object UpdateManager {
             onProgress(10 + (pct * 0.55).toInt(), "Downloading MCSOA Core ($pct%)...")
         }
 
-        if (manifest.coreSha256.isNotBlank()) {
-            onProgress(70, "Verifying SHA-256 checksum...")
-            val actual = sha256(bundleFile)
-            if (!actual.equals(manifest.coreSha256, ignoreCase = true)) {
-                bundleFile.delete()
-                throw IllegalStateException("Checksum mismatch for Core update.")
-            }
-        }
+        onProgress(70, "Verifying SHA-256 checksum...")
+        verifySha256(bundleFile, manifest.coreSha256, "MCSOA Core")
 
         onProgress(80, "Installing update (preserving server worlds & data)...")
         val mcsoaDir = AppConfig.mcsoaAppDir(context)
@@ -161,14 +174,8 @@ object UpdateManager {
             onProgress(5 + (pct * 0.85).toInt(), "Downloading APK ($pct%)...")
         }
 
-        if (manifest.apkSha256.isNotBlank()) {
-            onProgress(92, "Verifying APK checksum...")
-            val actual = sha256(apkFile)
-            if (!actual.equals(manifest.apkSha256, ignoreCase = true)) {
-                apkFile.delete()
-                throw IllegalStateException("APK checksum verification failed.")
-            }
-        }
+        onProgress(92, "Verifying APK checksum...")
+        verifySha256(apkFile, manifest.apkSha256, "the APK")
 
         val config = AppConfig.load(context)
         if (config.mode == ExecutionMode.ROOT_CHROOT && Shell.getShell().isRoot) {

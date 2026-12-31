@@ -149,6 +149,7 @@ function hydrateManager(state) {
   $('chkAutoOpen').checked = Boolean(state.settings.autoOpenBrowser);
   $('chkStartOS').checked = Boolean(state.settings.startWithOS);
   $('chkPreventSleep').checked = Boolean(state.settings.preventSleep);
+  $('chkBeta').checked = Boolean(state.settings.betaUpdates);
 
   $('logViewport').innerHTML = '';
   for (const line of state.logs || []) {
@@ -164,6 +165,7 @@ async function saveToggles() {
     autoOpenBrowser: $('chkAutoOpen').checked,
     startWithOS: $('chkStartOS').checked,
     preventSleep: $('chkPreventSleep').checked,
+    betaUpdates: $('chkBeta').checked,
   };
   currentState.settings = updated;
   await window.go.main.App.UpdateSettings(updated);

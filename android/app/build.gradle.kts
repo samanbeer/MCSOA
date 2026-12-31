@@ -34,6 +34,11 @@ android {
         )
         buildConfigField(
             "String",
+            "BETA_MANIFEST_URL",
+            "\"https://github.com/samanbeer/MCSOA/releases/download/core-beta/update-manifest.json\""
+        )
+        buildConfigField(
+            "String",
             "GITHUB_REPO",
             "\"samanbeer/MCSOA\""
         )

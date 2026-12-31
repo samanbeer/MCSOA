@@ -1,13 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { downloadFile, pickChecksum, reportBytes, USER_AGENT } from '../download.js';
 import { inferRequiredJavaForMcVersion } from '../javaManager.js';
 import type { SoftwareVersion } from '../types.js';
 
 const MANIFEST_URL =
   'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
-const USER_AGENT = 'mc_anything/0.1.0';
 
 interface MojangManifest {
   latest: { release: string; snapshot: string };
@@ -73,7 +70,7 @@ export async function downloadVanillaJar(
   }
 
   const meta = (await metaRes.json()) as {
-    downloads?: { server?: { url: string; size?: number } };
+    downloads?: { server?: { url: string; size?: number; sha1?: string } };
     javaVersion?: { majorVersion?: number };
   };
 
@@ -87,38 +84,14 @@ export async function downloadVanillaJar(
 
   const jarFile = `vanilla-${version}.jar`;
   const destPath = path.join(serverDir, jarFile);
-  fs.mkdirSync(serverDir, { recursive: true });
 
   onProgress?.(10, `Downloading ${jarFile}...`);
 
-  const jarRes = await fetch(serverDownload.url, {
-    headers: { 'User-Agent': USER_AGENT },
+  await downloadFile(serverDownload.url, destPath, {
+    checksum: pickChecksum({ sha1: serverDownload.sha1 }),
+    sizeHint: serverDownload.size,
+    onProgress: reportBytes(jarFile, 10, 98, onProgress),
   });
-  if (!jarRes.ok || !jarRes.body) {
-    throw new Error(`Failed to download Vanilla JAR (HTTP ${jarRes.status})`);
-  }
-
-  const totalBytes =
-    Number(jarRes.headers.get('content-length') ?? '0') ||
-    serverDownload.size ||
-    0;
-  let downloaded = 0;
-
-  const stream = Readable.fromWeb(
-    jarRes.body as unknown as import('node:stream/web').ReadableStream
-  );
-  stream.on('data', (chunk: Buffer) => {
-    downloaded += chunk.length;
-    if (totalBytes > 0) {
-      const pct = Math.min(98, 10 + Math.round((downloaded / totalBytes) * 88));
-      onProgress?.(
-        pct,
-        `Downloading ${jarFile} (${(downloaded / 1048576).toFixed(1)} / ${(totalBytes / 1048576).toFixed(1)} MB)...`
-      );
-    }
-  });
-
-  await pipeline(stream, fs.createWriteStream(destPath));
   onProgress?.(100, `Installed Vanilla ${version}`);
   return { jarFile, requiredJava };
 }

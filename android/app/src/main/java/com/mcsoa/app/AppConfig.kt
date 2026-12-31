@@ -20,7 +20,8 @@ data class McsoaConfig(
     val bootstrapped: Boolean = false,
     val rootfsVersion: String = "",
     val skippedCoreVersion: String = "",
-    val skippedApkVersionCode: Int = 0
+    val skippedApkVersionCode: Int = 0,
+    val betaUpdates: Boolean = false
 )
 
 /**
@@ -45,7 +46,8 @@ object AppConfig {
                 bootstrapped = json.optBoolean("bootstrapped", false),
                 rootfsVersion = json.optString("rootfsVersion", ""),
                 skippedCoreVersion = json.optString("skippedCoreVersion", ""),
-                skippedApkVersionCode = json.optInt("skippedApkVersionCode", 0)
+                skippedApkVersionCode = json.optInt("skippedApkVersionCode", 0),
+                betaUpdates = json.optBoolean("betaUpdates", false)
             )
         } catch (_: Exception) {
             McsoaConfig()
@@ -60,6 +62,7 @@ object AppConfig {
             put("rootfsVersion", config.rootfsVersion)
             put("skippedCoreVersion", config.skippedCoreVersion)
             put("skippedApkVersionCode", config.skippedApkVersionCode)
+            put("betaUpdates", config.betaUpdates)
         }
         val target = File(context.filesDir, FILE_NAME)
         val tmp = File(context.filesDir, "$FILE_NAME.tmp")

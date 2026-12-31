@@ -1,9 +1,8 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
+import { downloadFile, reportBytes, USER_AGENT } from '../download.js';
 import {
   ensureJavaRuntime,
   inferRequiredJavaForMcVersion,
@@ -16,7 +15,6 @@ const PROMOTIONS_URL =
   'https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json';
 const MAVEN_BASE =
   'https://maven.minecraftforge.net/net/minecraftforge/forge';
-const USER_AGENT = 'mc_anything/0.3.0';
 
 interface ForgePromotions {
   promos: Record<string, string>;
@@ -87,26 +85,12 @@ export async function downloadForgeServer(
   fs.mkdirSync(serverDir, { recursive: true });
   onProgress?.(12, `Downloading Forge ${fullVer} installer...`);
 
-  const res = await fetch(installerUrl, {
-    headers: { 'User-Agent': USER_AGENT },
+  const sha1 = await fetch(`${installerUrl}.sha1`, { headers: { 'User-Agent': USER_AGENT } });
+  if (!sha1.ok) throw new Error(`Forge publishes no checksum for ${fullVer} (HTTP ${sha1.status})`);
+  await downloadFile(installerUrl, installerPath, {
+    checksum: { algorithm: 'sha1', value: await sha1.text() },
+    onProgress: reportBytes(`Forge ${fullVer} installer`, 12, 45, onProgress),
   });
-  if (!res.ok || !res.body) {
-    throw new Error(`Failed to download Forge installer (HTTP ${res.status})`);
-  }
-
-  const totalBytes = Number(res.headers.get('content-length') ?? '0');
-  let downloaded = 0;
-  const stream = Readable.fromWeb(
-    res.body as unknown as import('node:stream/web').ReadableStream
-  );
-  stream.on('data', (chunk: Buffer) => {
-    downloaded += chunk.length;
-    if (totalBytes > 0) {
-      const pct = Math.min(45, 12 + Math.round((downloaded / totalBytes) * 33));
-      onProgress?.(pct, `Downloading Forge ${fullVer} installer...`);
-    }
-  });
-  await pipeline(stream, fs.createWriteStream(installerPath));
 
   const requiredJava = inferRequiredJavaForMcVersion(mcVersion);
   onProgress?.(50, `Preparing Java ${requiredJava} to run Forge installer...`);

@@ -1327,6 +1327,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun getBetaUpdates(): Boolean = AppConfig.load(this@MainActivity).betaUpdates
+
+        @JavascriptInterface
+        fun setBetaUpdates(enabled: Boolean) {
+            val cfg = AppConfig.load(this@MainActivity)
+            AppConfig.save(this@MainActivity, cfg.copy(betaUpdates = enabled))
+        }
+
+        @JavascriptInterface
         fun requestStorageScan(force: Boolean) {
             val now = System.currentTimeMillis()
             val cached = cachedStorageJson

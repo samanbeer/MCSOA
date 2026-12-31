@@ -172,6 +172,13 @@ Note: Every player joining through the public address gets their own local addre
 
 Note: Opening the panel from another device always requires signing in. Users and their roles are managed in the **Access** tab.
 
+## Development
+
+- Tests: `npm ci` in `relay` and `backend`, then `npm test` in `backend`. They run on every branch and before each release.
+- Every change on `main` is published to the **beta** channel. To release it to everyone, run the **Promote MCSOA Core** workflow; it passes on the exact same file.
+- Bun and the Debian image are pinned with checksums in `.github/release-pins.json`.
+- The relay (`relay/`) is deployed by hand. Deploy it before a client that depends on its changes.
+
 ---
 
 ## License

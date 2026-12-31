@@ -20,7 +20,10 @@ import (
 	"github.com/samanbeer/mcsoa-desktop/internal/platform"
 )
 
-const ManifestURL = "https://github.com/samanbeer/MCSOA/releases/download/core-latest/update-manifest.json"
+const (
+	ManifestURL     = "https://github.com/samanbeer/MCSOA/releases/download/core-latest/update-manifest.json"
+	BetaManifestURL = "https://github.com/samanbeer/MCSOA/releases/download/core-beta/update-manifest.json"
+)
 
 type UpdateManifest struct {
 	CoreVersion        string            `json:"coreVersion"`
@@ -38,6 +41,7 @@ type UpdateManifest struct {
 	MacOSSHA256        string            `json:"macosSha256"`
 	MacOSChangelog     string            `json:"macosChangelog"`
 	BunURLs            map[string]string `json:"bunUrls"`
+	BunSHA256          map[string]string `json:"bunSha256"`
 }
 
 type UpdateCheckResult struct {
@@ -51,8 +55,24 @@ var httpClient = &http.Client{
 	Timeout: 120 * time.Second,
 }
 
+// FetchManifest returns the stable manifest. Users of the beta channel get its Core on top.
 func FetchManifest() (*UpdateManifest, error) {
-	url := fmt.Sprintf("%s?t=%d", ManifestURL, time.Now().Unix())
+	m, err := fetchManifestFrom(ManifestURL)
+	if err != nil || !paths.LoadSettings().BetaUpdates {
+		return m, err
+	}
+	// The beta manifest only describes the Core. Without one, stable updates keep working.
+	if beta, err := fetchManifestFrom(BetaManifestURL); err == nil && beta.CoreURL != "" {
+		m.CoreVersion = beta.CoreVersion
+		m.CoreURL = beta.CoreURL
+		m.CoreSHA256 = beta.CoreSHA256
+		m.CoreChangelog = beta.CoreChangelog
+	}
+	return m, nil
+}
+
+func fetchManifestFrom(manifestURL string) (*UpdateManifest, error) {
+	url := fmt.Sprintf("%s?t=%d", manifestURL, time.Now().Unix())
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, err
@@ -193,6 +213,21 @@ func SHA256File(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
+// VerifySHA256 checks a download. Nothing is executed or installed without a known checksum.
+func VerifySHA256(path string, expected string, name string) error {
+	if expected == "" {
+		return fmt.Errorf("the update manifest has no checksum for %s", name)
+	}
+	actual, err := SHA256File(path)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(actual, expected) {
+		return fmt.Errorf("%s SHA-256 checksum mismatch", name)
+	}
+	return nil
+}
+
 func ExtractTarGz(archivePath string, destDir string, skipTopDirs map[string]bool) error {
 	f, err := os.Open(archivePath)
 	if err != nil {
@@ -303,15 +338,9 @@ func ApplyCoreUpdate(manifest *UpdateManifest, onProgress func(int, string)) err
 		return err
 	}
 
-	if manifest.CoreSHA256 != "" {
-		onProgress(75, "Verifying SHA-256 checksum...")
-		actual, err := SHA256File(tmpFile)
-		if err != nil {
-			return err
-		}
-		if !strings.EqualFold(actual, manifest.CoreSHA256) {
-			return fmt.Errorf("Core update SHA-256 checksum mismatch")
-		}
+	onProgress(75, "Verifying SHA-256 checksum...")
+	if err := VerifySHA256(tmpFile, manifest.CoreSHA256, "MCSOA Core"); err != nil {
+		return err
 	}
 
 	onProgress(82, "Extracting Dashboard & Engine (preserving config)...")
@@ -349,17 +378,10 @@ func ApplyExeSelfUpdate(manifest *UpdateManifest, onProgress func(int, string)) 
 		return err
 	}
 
-	if manifest.WindowsSHA256 != "" {
-		onProgress(90, "Verifying SHA-256 checksum...")
-		actual, err := SHA256File(newPath)
-		if err != nil {
-			_ = os.Remove(newPath)
-			return err
-		}
-		if !strings.EqualFold(actual, manifest.WindowsSHA256) {
-			_ = os.Remove(newPath)
-			return fmt.Errorf("MCSOA.exe SHA-256 checksum mismatch")
-		}
+	onProgress(90, "Verifying SHA-256 checksum...")
+	if err := VerifySHA256(newPath, manifest.WindowsSHA256, "MCSOA.exe"); err != nil {
+		_ = os.Remove(newPath)
+		return err
 	}
 
 	onProgress(96, "Replacing MCSOA.exe and restarting...")

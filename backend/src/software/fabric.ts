@@ -1,12 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { downloadFile, reportBytes, USER_AGENT } from '../download.js';
 import { inferRequiredJavaForMcVersion } from '../javaManager.js';
 import type { SoftwareVersion } from '../types.js';
 
 const FABRIC_META = 'https://meta.fabricmc.net/v2/versions';
-const USER_AGENT = 'mc_anything/0.1.0';
 
 let gameCache: { data: SoftwareVersion[]; fetchedAt: number } | null = null;
 
@@ -70,32 +67,15 @@ export async function downloadFabricJar(
 
   const url = `${FABRIC_META}/loader/${encodeURIComponent(version)}/${encodeURIComponent(loader)}/${encodeURIComponent(installer)}/server/jar`;
 
-  fs.mkdirSync(serverDir, { recursive: true });
   const jarFile = `fabric-${version}.jar`;
   const destPath = path.join(serverDir, jarFile);
 
   onProgress?.(15, `Downloading Fabric ${version} (loader ${loader})...`);
 
-  const jarRes = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-  if (!jarRes.ok || !jarRes.body) {
-    throw new Error(`Failed to download Fabric server JAR (HTTP ${jarRes.status})`);
-  }
-
-  const totalBytes = Number(jarRes.headers.get('content-length') ?? '0');
-  let downloaded = 0;
-
-  const stream = Readable.fromWeb(
-    jarRes.body as unknown as import('node:stream/web').ReadableStream
-  );
-  stream.on('data', (chunk: Buffer) => {
-    downloaded += chunk.length;
-    if (totalBytes > 0) {
-      const pct = Math.min(98, 15 + Math.round((downloaded / totalBytes) * 83));
-      onProgress?.(pct, `Downloading Fabric ${version}...`);
-    }
+  // Fabric builds this launcher per request and publishes no checksum for it
+  await downloadFile(url, destPath, {
+    onProgress: reportBytes(`Fabric ${version}`, 15, 98, onProgress),
   });
-
-  await pipeline(stream, fs.createWriteStream(destPath));
   onProgress?.(100, `Installed Fabric ${version} (loader ${loader})`);
 
   return {

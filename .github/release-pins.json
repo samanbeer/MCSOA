@@ -1,0 +1,36 @@
+{
+  "bunVersion": "bun-v1.5.0",
+  "bun": {
+    "arm64-v8a": {
+      "file": "bun-linux-aarch64.zip",
+      "sha256": "24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159"
+    },
+    "x86_64": {
+      "file": "bun-linux-x64.zip",
+      "sha256": "a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e"
+    },
+    "windows-x64": {
+      "file": "bun-windows-x64.zip",
+      "sha256": "a0d14cdac6a3b97cb232fa0786fd371f2634241067e3e6b7f0ed73dcb3054511"
+    },
+    "darwin-arm64": {
+      "file": "bun-darwin-aarch64.zip",
+      "sha256": "f194c2c97c18cf3b1e55b5be86bcc6f31d8fb614e196da266986df44027e6e67"
+    },
+    "darwin-x64": {
+      "file": "bun-darwin-x64.zip",
+      "sha256": "02fc11bf84ae4fc0ff8b63e744f4e25599a277109e144f65b0e2f491bc9e29d5"
+    }
+  },
+  "rootfsRelease": "rootfs-v1",
+  "rootfs": {
+    "arm64-v8a": {
+      "file": "debian-rootfs-arm64.tar.gz",
+      "sha256": "241554cf3b253de010051b6d42b98c62475b77e9b408306052ddc443d15f4d61"
+    },
+    "x86_64": {
+      "file": "debian-rootfs-x86_64.tar.gz",
+      "sha256": "a03d2621fed67363209860690a193e3b36c9360bfa65dcdd6a7ab8de49aac776"
+    }
+  }
+}

@@ -192,6 +192,7 @@ export const api = {
       properties?: Record<string, string>;
       jvm?: {
         memoryMb?: number;
+        memoryAuto?: boolean;
         jvmArgs?: string;
         port?: number;
         autoUpdate?: 'ask' | 'auto' | 'off';

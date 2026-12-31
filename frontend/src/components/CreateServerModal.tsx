@@ -4,7 +4,7 @@ import { api } from '../api';
 import type { ServerView, SoftwareId, SoftwareVersion } from '../types';
 
 interface CreateServerModalProps {
-  maxMemoryMb: number;
+  maxHeapMb: number;
   onCreated: (server: ServerView) => void;
   onClose: () => void;
 }
@@ -20,17 +20,13 @@ function getRecommendedRamLabel(
 }
 
 export function CreateServerModal({
-  maxMemoryMb,
+  maxHeapMb,
   onCreated,
   onClose,
 }: CreateServerModalProps) {
   const isMobile =
     typeof window !== 'undefined' &&
     (Boolean(window.McsoaAndroid?.isAndroidApp?.()) || window.innerWidth <= 820);
-  const maxAllowedRam = Math.max(
-    2048,
-    Math.min(16384, Math.floor((maxMemoryMb - 512) / 256) * 256)
-  );
 
   const [name, setName] = useState('MyServer');
   const [software, setSoftware] = useState<SoftwareId>('paper');
@@ -39,19 +35,10 @@ export function CreateServerModal({
   const [versions, setVersions] = useState<SoftwareVersion[]>([]);
   const [version, setVersion] = useState('');
   const [loadingVersions, setLoadingVersions] = useState(true);
-  const [memoryMb, setMemoryMb] = useState(
-    isMobile
-      ? maxAllowedRam
-      : Math.min(2048, Math.max(1024, Math.floor(maxMemoryMb / 2)))
-  );
+  // null: as much as the device can spare
+  const [memoryMb, setMemoryMb] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (isMobile) {
-      setMemoryMb(maxAllowedRam);
-    }
-  }, [isMobile, maxAllowedRam]);
 
   const effectiveSoftware: SoftwareId = bedrockCrossplay ? 'paper' : software;
 
@@ -95,7 +82,7 @@ export function CreateServerModal({
         name: name.trim(),
         software: effectiveSoftware,
         version,
-        memoryMb,
+        memoryMb: memoryMb ?? undefined,
         bedrockCrossplay,
         cracked,
       });
@@ -280,21 +267,22 @@ export function CreateServerModal({
           {!isMobile && (
             <div className="form-field">
               <label>
-                Memory (RAM): {(memoryMb / 1024).toFixed(2)} GB ({memoryMb} MB)
+                Memory (RAM): {((memoryMb ?? maxHeapMb) / 1024).toFixed(2)} GB
+                {memoryMb === null && ' (automatic)'}
               </label>
               <input
                 type="range"
                 min={512}
-                max={maxAllowedRam}
+                max={maxHeapMb}
                 step={256}
-                value={memoryMb}
+                value={memoryMb ?? maxHeapMb}
                 onChange={(e) => setMemoryMb(Number(e.target.value))}
               />
               <span style={{ fontSize: 12.5, color: '#166534', fontWeight: 700 }}>
                 Recommended: {recLabel}
               </span>
               <span style={{ fontSize: 12, color: '#5f6670' }}>
-                Host total RAM: {(maxMemoryMb / 1024).toFixed(1)} GB. You will be
+                Automatic uses all memory this computer can spare. You will be
                 asked to accept the Minecraft EULA on first start.
               </span>
             </div>

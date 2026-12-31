@@ -411,7 +411,7 @@ export default function App() {
         return (
           <OptionsPage
             server={selectedServer}
-            maxMemoryMb={system?.memTotalMb ?? 4096}
+            maxHeapMb={system?.maxHeapMb ?? 2048}
           />
         );
       case 'console':
@@ -505,7 +505,7 @@ export default function App() {
 
       {createOpen && (
         <CreateServerModal
-          maxMemoryMb={system?.memTotalMb ?? 4096}
+          maxHeapMb={system?.maxHeapMb ?? 2048}
           onCreated={handleCreated}
           onClose={() => setCreateOpen(false)}
         />

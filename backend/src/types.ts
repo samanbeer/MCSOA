@@ -44,6 +44,8 @@ export interface ServerConfig {
   /** Installed build of the server software (Paper build, Fabric loader, Forge version). */
   build?: string;
   memoryMb: number;
+  /** Use as much memory as the device can spare, instead of memoryMb. */
+  memoryAuto?: boolean;
   jvmArgs: string;
   requiredJava: number;
   autoUpdate: 'ask' | 'auto' | 'off';
@@ -146,6 +148,8 @@ export interface SystemStats {
   memTotalMb: number;
   memUsedMb: number;
   memFreeMb: number;
+  /** Largest heap a server can use without starving the system. */
+  maxHeapMb: number;
   diskTotalGb: number;
   diskUsedGb: number;
   diskFreeGb: number;

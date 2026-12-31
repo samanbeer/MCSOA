@@ -46,7 +46,8 @@ optionsRoutes.get('/:id/options', (c) => {
   return c.json({
     properties,
     jvm: {
-      memoryMb: cfg.memoryMb,
+      memoryMb: serverManager.getServerViewById(id)!.memoryMb,
+      memoryAuto: Boolean(cfg.memoryAuto),
       jvmArgs: cfg.jvmArgs,
       port: cfg.port,
       autoUpdate: cfg.autoUpdate,
@@ -64,6 +65,7 @@ optionsRoutes.patch('/:id/options', async (c) => {
     properties?: Record<string, string>;
     jvm?: {
       memoryMb?: number;
+      memoryAuto?: boolean;
       jvmArgs?: string;
       port?: number;
       autoUpdate?: 'ask' | 'auto' | 'off';
@@ -73,6 +75,7 @@ optionsRoutes.patch('/:id/options', async (c) => {
   const propUpdates: Record<string, string> = { ...(body.properties ?? {}) };
   const cfgPatch: Partial<{
     memoryMb: number;
+    memoryAuto: boolean;
     jvmArgs: string;
     port: number;
     autoUpdate: 'ask' | 'auto' | 'off';
@@ -81,7 +84,9 @@ optionsRoutes.patch('/:id/options', async (c) => {
   if (body.jvm) {
     if (typeof body.jvm.memoryMb === 'number' && body.jvm.memoryMb >= 512) {
       cfgPatch.memoryMb = Math.round(body.jvm.memoryMb);
+      cfgPatch.memoryAuto = false;
     }
+    if (typeof body.jvm.memoryAuto === 'boolean') cfgPatch.memoryAuto = body.jvm.memoryAuto;
     if (typeof body.jvm.jvmArgs === 'string') {
       cfgPatch.jvmArgs = body.jvm.jvmArgs;
     }
@@ -124,7 +129,8 @@ optionsRoutes.patch('/:id/options', async (c) => {
   return c.json({
     properties: updatedProps,
     jvm: {
-      memoryMb: updatedCfg.memoryMb,
+      memoryMb: serverManager.getServerViewById(id)!.memoryMb,
+      memoryAuto: Boolean(updatedCfg.memoryAuto),
       jvmArgs: updatedCfg.jvmArgs,
       port: updatedCfg.port,
       autoUpdate: updatedCfg.autoUpdate,
@@ -173,7 +179,8 @@ optionsRoutes.post('/:id/options/optimize-chunks', (c) => {
     },
     properties: updatedProps,
     jvm: {
-      memoryMb: updatedCfg.memoryMb,
+      memoryMb: serverManager.getServerViewById(id)!.memoryMb,
+      memoryAuto: Boolean(updatedCfg.memoryAuto),
       jvmArgs: updatedCfg.jvmArgs,
       port: updatedCfg.port,
       autoUpdate: updatedCfg.autoUpdate,

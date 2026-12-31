@@ -42,7 +42,10 @@ export interface ServerView {
   version: string;
   jarFile: string | null;
   build?: string;
+  /** Heap in use, or the one the server would start with. */
   memoryMb: number;
+  /** Use as much memory as the device can spare, instead of memoryMb. */
+  memoryAuto?: boolean;
   jvmArgs: string;
   requiredJava: number;
   autoUpdate: 'ask' | 'auto' | 'off';
@@ -129,6 +132,8 @@ export interface SystemStats {
   memTotalMb: number;
   memUsedMb: number;
   memFreeMb: number;
+  /** Largest heap a server can use without starving the system. */
+  maxHeapMb: number;
   diskTotalGb: number;
   diskUsedGb: number;
   diskFreeGb: number;
@@ -156,6 +161,7 @@ export interface ServerOptionsResponse {
   properties: Record<string, string>;
   jvm: {
     memoryMb: number;
+    memoryAuto: boolean;
     jvmArgs: string;
     port: number;
     autoUpdate: 'ask' | 'auto' | 'off';

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { DATA_DIR } from './store.js';
+import { type Device, maxHeapMb } from './memory.js';
 import type { DeviceSpecs, SystemStats, TelemetryPoint } from './types.js';
 
 const MAX_HISTORY = 60;
@@ -238,6 +239,22 @@ function getDiskInfoGb(): { totalGb: number; freeGb: number; usedGb: number } {
   }
 }
 
+function isPhone(): boolean {
+  return (
+    process.env.MCSOA_MOBILE === '1' ||
+    Boolean(process.env.MCSOA_IOS_JVM_BRIDGE) ||
+    Boolean(process.env.TERMUX_VERSION) ||
+    fs.existsSync('/data/data/com.termux')
+  );
+}
+
+export function describeDevice(): Device {
+  const { totalMb, freeMb } = getMemoryInfoMb();
+  const kind = isPhone() ? 'phone' : process.platform === 'linux' ? 'server' : 'desktop';
+  // macOS counts memory it could free at once as used
+  return { kind, totalMb, freeMb: process.platform === 'darwin' ? null : freeMb };
+}
+
 export function computeOptimalDistances(software: string = 'paper'): {
   viewDistance: number;
   simulationDistance: number;
@@ -245,11 +262,7 @@ export function computeOptimalDistances(software: string = 'paper'): {
   const mem = getMemoryInfoMb();
   const cores = os.cpus().length;
   const freqMhz = detectCpuFreqMhz() ?? 0;
-  const isMobile =
-    process.env.MCSOA_MOBILE === '1' ||
-    process.env.MCSOA_IOS_JVM_BRIDGE === '1' ||
-    Boolean(process.env.TERMUX_VERSION) ||
-    fs.existsSync('/data/data/com.termux');
+  const isMobile = isPhone();
   const isProot = Boolean(process.env.PROOT_TMP_DIR || process.env.PROOT_NO_SECCOMP);
 
   let viewDistance: number;
@@ -330,6 +343,7 @@ export function getSystemStats(): SystemStats {
     cpuCores: os.cpus().length,
     memTotalMb: mem.totalMb,
     memUsedMb: mem.usedMb,
+    maxHeapMb: maxHeapMb(describeDevice()),
     memFreeMb: mem.freeMb,
     diskTotalGb: disk.totalGb,
     diskUsedGb: disk.usedGb,

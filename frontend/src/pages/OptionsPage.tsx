@@ -13,7 +13,7 @@ import type { ServerView } from '../types';
 
 interface OptionsPageProps {
   server: ServerView;
-  maxMemoryMb: number;
+  maxHeapMb: number;
 }
 
 const BOOL_OPTIONS: Array<{
@@ -76,9 +76,10 @@ const BOOL_OPTIONS: Array<{
   },
 ];
 
-export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
+export function OptionsPage({ server, maxHeapMb }: OptionsPageProps) {
   const [props, setProps] = useState<Record<string, string>>({});
   const [memoryMb, setMemoryMb] = useState(server.memoryMb);
+  const [memoryAuto, setMemoryAuto] = useState(Boolean(server.memoryAuto));
   const [port, setPort] = useState(server.port);
   const [jvmArgs, setJvmArgs] = useState(server.jvmArgs);
   const [loading, setLoading] = useState(true);
@@ -98,6 +99,7 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
         if (!active) return;
         setProps(res.properties);
         setMemoryMb(res.jvm.memoryMb);
+        setMemoryAuto(res.jvm.memoryAuto);
         setPort(res.jvm.port);
         setJvmArgs(res.jvm.jvmArgs);
       })
@@ -114,7 +116,7 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
 
   const persist = async (
     nextProps?: Record<string, string>,
-    nextJvm?: { memoryMb?: number; jvmArgs?: string; port?: number }
+    nextJvm?: { memoryMb?: number; memoryAuto?: boolean; jvmArgs?: string; port?: number }
   ) => {
     setSaving(true);
     setError(null);
@@ -125,6 +127,7 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
       });
       setProps(res.properties);
       setMemoryMb(res.jvm.memoryMb);
+      setMemoryAuto(res.jvm.memoryAuto);
       setPort(res.jvm.port);
       setJvmArgs(res.jvm.jvmArgs);
       setSavedAt(Date.now());
@@ -225,13 +228,24 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
             <div style={{ flex: 1 }}>
               <div className="option-label">Memory (RAM): {memoryMb} MB</div>
               <div className="option-desc">
-                Allocated max heap (-Xmx). Restart required.
+                {memoryAuto
+                  ? 'As much as this device can spare. Applies on the next start.'
+                  : 'Set by hand. Applies on the next start.'}
               </div>
+              <label style={{ display: 'flex', gap: 8, marginTop: 8, fontSize: 13, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={memoryAuto}
+                  onChange={(e) => void persist(undefined, { memoryAuto: e.target.checked })}
+                />
+                Automatic (recommended)
+              </label>
               <input
                 type="range"
                 style={{ width: '100%', marginTop: 8 }}
                 min={512}
-                max={Math.max(2048, Math.min(16384, maxMemoryMb - 512))}
+                max={maxHeapMb}
+                disabled={memoryAuto}
                 step={256}
                 value={memoryMb}
                 onChange={(e) => setMemoryMb(Number(e.target.value))}
@@ -368,7 +382,7 @@ export function OptionsPage({ server, maxMemoryMb }: OptionsPageProps) {
             />
             <button
               className="btn-green"
-              onClick={() => void persist(undefined, { memoryMb, port, jvmArgs })}
+              onClick={() => void persist(undefined, { port, jvmArgs })}
             >
               <Save size={14} /> Save
             </button>

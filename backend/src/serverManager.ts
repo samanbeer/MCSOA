@@ -16,7 +16,8 @@ import {
 } from './properties.js';
 import { downloadServerSoftware, getLatestBuild } from './software/index.js';
 import { getServerDir, store } from './store.js';
-import { computeOptimalDistances, detectLanIp } from './system.js';
+import { heapForStart, maxHeapMb } from './memory.js';
+import { computeOptimalDistances, describeDevice, detectLanIp } from './system.js';
 import type {
   ConsoleLine,
   ServerConfig,
@@ -90,6 +91,8 @@ class ServerManager {
   /** Servers whose files are being replaced or packed, with what is happening to them. */
   private busyFiles = new Map<string, string>();
   private lineSeq = 1;
+  /** Heaps of the running servers. */
+  private heaps = new Map<string, number>();
   private listeners = new Set<EventListener>();
 
   onEvent(listener: EventListener): () => void {
@@ -371,6 +374,7 @@ class ServerManager {
   }
 
   private updateState(id: string, patch: Partial<ServerRuntimeState>): void {
+    if (patch.status === 'offline' || patch.status === 'crashed') this.heaps.delete(id);
     const current = this.getOrInitState(id);
     const next: ServerRuntimeState = { ...current, ...patch };
     this.states.set(id, next);
@@ -423,6 +427,7 @@ class ServerManager {
     return {
       ...publicCfg,
       ...state,
+      memoryMb: this.heaps.get(cfg.id) ?? this.heapFor(cfg),
       eulaAccepted: cfg.eulaAccepted ?? isEulaAccepted(getServerDir(cfg.id)),
       address,
       lanAddress,
@@ -431,6 +436,11 @@ class ServerManager {
       tunnelStatus: tunnel.status,
       tunnelError: tunnel.error,
     };
+  }
+
+  private heapFor(cfg: ServerConfig): number {
+    const others = [...this.heaps].filter(([id]) => id !== cfg.id).map(([, heap]) => heap);
+    return heapForStart(describeDevice(), cfg.memoryAuto ? null : cfg.memoryMb, others);
   }
 
   listServerViews(): ServerView[] {
@@ -447,6 +457,7 @@ class ServerManager {
     name: string;
     software: SoftwareId;
     version: string;
+    /** Left out: as much as the device can spare. */
     memoryMb?: number;
     port?: number;
     bedrockCrossplay?: boolean;
@@ -455,7 +466,7 @@ class ServerManager {
   }): Promise<ServerView> {
     const id = store.generateId(input.name);
     const port = input.port || store.nextFreePort();
-    const memoryMb = Math.max(512, input.memoryMb || 2048);
+    const memoryMb = Math.max(512, input.memoryMb || maxHeapMb(describeDevice()));
     const bedrockCrossplay = Boolean(input.bedrockCrossplay);
     const software: SoftwareId = bedrockCrossplay ? 'paper' : input.software;
 
@@ -467,6 +478,7 @@ class ServerManager {
       version: input.version,
       jarFile: null,
       memoryMb,
+      memoryAuto: !input.memoryMb,
       jvmArgs: AIKAR_FLAGS,
       requiredJava: inferRequiredJavaForMcVersion(input.version),
       autoUpdate: 'ask',
@@ -890,18 +902,26 @@ class ServerManager {
       extraArgs.push('-Djava.net.preferIPv4Stack=true');
     }
 
-    const xms = Math.min(512, Math.max(256, Math.floor(freshCfg.memoryMb / 4)));
+    const heapMb = this.heapFor(freshCfg);
+    if (!freshCfg.memoryAuto && heapMb < freshCfg.memoryMb) {
+      this.appendConsole(
+        id,
+        'system',
+        `Using ${heapMb} MB instead of ${freshCfg.memoryMb} MB, so that the device keeps enough memory to run smoothly.`
+      );
+    }
+    const xms = Math.min(512, Math.max(256, Math.floor(heapMb / 4)));
     const args = freshCfg.jarFile.startsWith('@')
       ? [
           `-Xms${xms}M`,
-          `-Xmx${freshCfg.memoryMb}M`,
+          `-Xmx${heapMb}M`,
           ...extraArgs,
           freshCfg.jarFile,
           'nogui',
         ]
       : [
           `-Xms${xms}M`,
-          `-Xmx${freshCfg.memoryMb}M`,
+          `-Xmx${heapMb}M`,
           ...extraArgs,
           '-jar',
           freshCfg.jarFile,
@@ -911,9 +931,10 @@ class ServerManager {
     this.appendConsole(
       id,
       'system',
-      `Starting ${freshCfg.name} (${freshCfg.software} ${freshCfg.version}) with Java ${javaRes.majorVersion} (${javaRes.source}) — ${freshCfg.memoryMb} MB RAM`
+      `Starting ${freshCfg.name} (${freshCfg.software} ${freshCfg.version}) with Java ${javaRes.majorVersion} (${javaRes.source}) — ${heapMb} MB RAM`
     );
 
+    this.heaps.set(id, heapMb);
     const iosBridge = process.env.MCSOA_IOS_JVM_BRIDGE;
     if (iosBridge) {
       return this.startViaIosJvmBridge(id, freshCfg, dir, args, javaRes, iosBridge);

@@ -412,6 +412,7 @@ export default function App() {
           <OptionsPage
             server={selectedServer}
             maxHeapMb={system?.maxHeapMb ?? 2048}
+            onServerUpdated={handleServerUpdated}
           />
         );
       case 'console':

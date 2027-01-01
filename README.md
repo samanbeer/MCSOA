@@ -71,6 +71,7 @@ Think of it as a free, self-hosted exaroton running on your own hardware.
 - Free Global Tunnel: Share a public address so friends anywhere in the world can connect to Java or Bedrock servers with no port forwarding and no VPN.
 - Java and Bedrock Crossplay: Enable crossplay with a single toggle when creating a server.
 - Automatic Java Management: Downloads the exact Java version required for any Minecraft release automatically.
+- Speed Boost: New Fabric and NeoForge servers get Lithium, FerriteCore and ServerCore already set up. In our test with 4 players and 400 mobs, ticks took 43% less time. Can be turned off in Options.
 - Crash Protection: Automatically detects and disables client-only mods that would crash the server and provides 1-click crash fixes on the Dashboard.
 - Content Manager: Search and install plugins and mods from Modrinth and CurseForge, upload `.jar` files, or toggle individual files on and off without deleting them.
 - Task Manager: Live charts for CPU, memory, disk, temperature, and Minecraft server TPS.

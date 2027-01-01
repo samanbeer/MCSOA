@@ -70,6 +70,7 @@ serversRoutes.patch('/:id', async (c) => {
     name?: string;
     autoUpdate?: 'ask' | 'auto' | 'off';
     autoRestart?: boolean;
+    boost?: boolean;
     backupSchedule?: BackupSchedule | null;
   };
 
@@ -79,6 +80,7 @@ serversRoutes.patch('/:id', async (c) => {
     patch.autoUpdate = body.autoUpdate;
   }
   if (typeof body.autoRestart === 'boolean') patch.autoRestart = body.autoRestart;
+  if (typeof body.boost === 'boolean') patch.boost = body.boost;
   if (body.backupSchedule === null) patch.backupSchedule = null;
   else if (body.backupSchedule) {
     const { intervalHours, keep } = body.backupSchedule;

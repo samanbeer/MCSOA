@@ -14,6 +14,7 @@ import type { ServerView } from '../types';
 interface OptionsPageProps {
   server: ServerView;
   maxHeapMb: number;
+  onServerUpdated: (server: ServerView) => void;
 }
 
 const BOOL_OPTIONS: Array<{
@@ -76,7 +77,7 @@ const BOOL_OPTIONS: Array<{
   },
 ];
 
-export function OptionsPage({ server, maxHeapMb }: OptionsPageProps) {
+export function OptionsPage({ server, maxHeapMb, onServerUpdated }: OptionsPageProps) {
   const [props, setProps] = useState<Record<string, string>>({});
   const [memoryMb, setMemoryMb] = useState(server.memoryMb);
   const [memoryAuto, setMemoryAuto] = useState(Boolean(server.memoryAuto));
@@ -113,6 +114,15 @@ export function OptionsPage({ server, maxHeapMb }: OptionsPageProps) {
       active = false;
     };
   }, [server.id]);
+
+  const handleBoost = async () => {
+    setError(null);
+    try {
+      onServerUpdated(await api.updateServer(server.id, { boost: !server.boost }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const persist = async (
     nextProps?: Record<string, string>,
@@ -271,6 +281,25 @@ export function OptionsPage({ server, maxHeapMb }: OptionsPageProps) {
               onBlur={() => void persist(undefined, { port })}
             />
           </div>
+
+          {(server.software === 'fabric' || server.software === 'neoforge') && (
+            <div className="option-card full-width">
+              <div style={{ flex: 1 }}>
+                <div className="option-label">Speed Boost</div>
+                <div className="option-desc">
+                  Adds Lithium, FerriteCore and ServerCore and sets them up. Mobs far from players are
+                  calculated less often, so farms far away may run slower. Applies on the next start.
+                </div>
+              </div>
+              <button
+                type="button"
+                className={`toggle-switch ${server.boost ? 'on' : ''}`}
+                aria-label="Speed boost"
+                aria-pressed={Boolean(server.boost)}
+                onClick={() => void handleBoost()}
+              />
+            </div>
+          )}
 
           <div className="option-card full-width" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>

@@ -128,6 +128,7 @@ export const api = {
       name?: string;
       autoUpdate?: 'ask' | 'auto' | 'off';
       autoRestart?: boolean;
+      boost?: boolean;
       backupSchedule?: BackupSchedule | null;
     }
   ) =>

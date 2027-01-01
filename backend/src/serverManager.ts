@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { analyzeCrash } from './crashAnalyzer.js';
+import { applyBoost, hasBoostWork, supportsBoost } from './boost.js';
 import { bridgeFetch } from './iosBridge.js';
 import { downloadFile, pickChecksum, USER_AGENT } from './download.js';
 import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
@@ -484,6 +485,7 @@ class ServerManager {
       autoUpdate: 'ask',
       eulaAccepted: false,
       bedrockCrossplay,
+      boost: supportsBoost(software),
       createdAt: new Date().toISOString(),
     };
 
@@ -761,6 +763,24 @@ class ServerManager {
     this.updateState(id, { status: 'offline', installProgress: null, lastError: null });
   }
 
+  /** The server starts without the mods when they cannot be fetched. */
+  private async prepareBoost(cfg: ServerConfig): Promise<void> {
+    if (!hasBoostWork(cfg)) return;
+    const { id } = cfg;
+    this.updateState(id, {
+      status: 'installing',
+      installProgress: { stage: 'plugins', percent: 50, message: 'Checking speed-up mods...' },
+    });
+    try {
+      const message = await applyBoost(cfg);
+      if (message) this.appendConsole(id, 'system', message);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      this.appendConsole(id, 'system', `Speed-up mods were not changed this time. ${reason}`);
+    }
+    this.updateState(id, { status: 'offline', installProgress: null });
+  }
+
   async startServer(id: string): Promise<ServerView> {
     const cfg = store.get(id);
     if (!cfg) throw new Error(`Server "${id}" not found`);
@@ -789,6 +809,8 @@ class ServerManager {
     } else if (cfg.autoUpdate === 'auto') {
       await this.updateBeforeStart(cfg);
     }
+
+    await this.prepareBoost(store.get(id)!);
 
     const freshCfg = store.get(id)!;
     if (!freshCfg.jarFile) {

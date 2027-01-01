@@ -49,6 +49,8 @@ export interface ServerView {
   jvmArgs: string;
   requiredJava: number;
   autoUpdate: 'ask' | 'auto' | 'off';
+  /** Add mods that make the server faster, where the software supports it. */
+  boost?: boolean;
   /** Start the server again when it crashes while running. */
   autoRestart?: boolean;
   backupSchedule?: BackupSchedule | null;

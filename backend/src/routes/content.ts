@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { dropBoost } from '../boost.js';
 import { type Checksum, downloadFile, pickChecksum, USER_AGENT } from '../download.js';
 import { extractForeignArchive } from '../archive.js';
 import { saveUpload, uploadName } from '../fileTransfer.js';
@@ -110,11 +111,19 @@ function curseForgeChecksum(hashes: CurseForgeHash[] | undefined): Checksum | nu
   });
 }
 
+/** A modpack comes with mods that were tested together, so MCSOA adds none of its own. */
+function leaveModsToPack(id: string): void {
+  dropBoost(id);
+  store.update(id, { boost: false });
+}
+
 async function installExtractedModpack(
   extractDir: string,
   serverDir: string,
   options?: {
     cleanOldMods?: boolean;
+    /** The pack is valid and is about to be installed. */
+    onAccepted?: () => void;
     onProgress?: (stage: string, percent: number, message: string) => void;
   }
 ): Promise<{
@@ -128,6 +137,7 @@ async function installExtractedModpack(
 }> {
   // Called only once the pack is known to be usable: this deletes the current world
   const wipeOldPack = () => {
+    options?.onAccepted?.();
     if (!options?.cleanOldMods) return;
     // Cleanly wipe old modpack folders & previous world so the new modpack starts fresh
     const wipeDirs = [
@@ -750,6 +760,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
           await extractForeignArchive(tmpZip, tmpDir, 'zip');
           const result = await installExtractedModpack(tmpDir, serverDir, {
             cleanOldMods: autoSetup,
+            onAccepted: () => leaveModsToPack(id),
             onProgress: (stage, percent, message) =>
               serverManager.setInstallProgress(id, { stage, percent, message }),
           });
@@ -870,6 +881,7 @@ contentRoutes.post('/:id/content/install', async (c) => {
         await extractForeignArchive(tmpPack, tmpDir, 'zip');
         const result = await installExtractedModpack(tmpDir, serverDir, {
           cleanOldMods: autoSetup,
+          onAccepted: () => leaveModsToPack(id),
           onProgress: (stage, percent, message) =>
             serverManager.setInstallProgress(id, { stage, percent, message }),
         });
@@ -946,6 +958,7 @@ contentRoutes.post('/:id/content/upload-modpack', async (c) => {
     const autoSetup = c.req.query('autoSetupLoader') !== 'false';
     const result = await installExtractedModpack(tmpDir, getServerDir(id), {
       cleanOldMods: autoSetup,
+      onAccepted: () => leaveModsToPack(id),
       onProgress: (stage, percent, message) =>
         serverManager.setInstallProgress(id, { stage, percent, message }),
     });

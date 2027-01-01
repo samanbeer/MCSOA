@@ -57,6 +57,8 @@ export interface ServerConfig {
   wakeOnJoin?: boolean;
   /** Who may start it that way: anyone, or only players who have been on the server before. */
   wakeFor?: 'anyone' | 'known';
+  /** Where players wait while the server starts. Automatic: only on devices that are strong enough. */
+  lobby?: 'auto' | 'on' | 'off';
   /** Stop the server after this many minutes without players. */
   idleStopMinutes?: number | null;
   backupSchedule?: BackupSchedule | null;
@@ -97,6 +99,9 @@ export interface ServerView extends Omit<ServerConfig, 'tunnelToken' | 'tunnelKe
   lanAddress: string;
   publicDomain: string | null;
   bedrockPort: number | null;
+  /** Whether the waiting lobby is used, and whether this device and version can run it. */
+  lobbyOn: boolean;
+  lobbySupported: boolean;
   tunnelStatus: 'disconnected' | 'connecting' | 'connected' | 'error';
   tunnelError: string | null;
 }

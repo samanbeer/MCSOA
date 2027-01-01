@@ -279,6 +279,36 @@ export function OptionsPage({ server, maxHeapMb, onServerUpdated }: OptionsPageP
             />
           </div>
 
+          {server.wakeOnJoin && (
+            <div className="option-card">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="option-label">Waiting lobby</div>
+                <div className="option-desc">
+                  {server.lobbySupported
+                    ? 'Players wait on a small parkour, see how the server is starting and move over by themselves. Needs Minecraft 1.20.5 or newer.'
+                    : 'Not available on this device or for this Minecraft version. Players get a message to join again instead.'}
+                </div>
+                {server.lobbySupported && (
+                  <select
+                    className="option-select"
+                    style={{ marginTop: 8, width: '100%' }}
+                    aria-label="Waiting lobby"
+                    value={server.lobby ?? 'auto'}
+                    onChange={(e) =>
+                      void saveSleep({ lobby: e.target.value as 'auto' | 'on' | 'off' })
+                    }
+                  >
+                    <option value="auto">
+                      Automatic{(server.lobby ?? 'auto') === 'auto' ? (server.lobbyOn ? ' (on for this device)' : ' (off, this device is too weak)') : ''}
+                    </option>
+                    <option value="on">On</option>
+                    <option value="off">Off</option>
+                  </select>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="option-card">
             <div style={{ flex: 1, minWidth: 0 }}>
               <div className="option-label">Stop when nobody plays</div>

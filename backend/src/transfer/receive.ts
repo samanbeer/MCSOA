@@ -206,6 +206,7 @@ function addServer(from: ServerConfig, staged: string): string {
     autoRestart: from.autoRestart === true,
     wakeOnJoin: from.wakeOnJoin === true,
     wakeFor: from.wakeFor === 'known' ? 'known' : 'anyone',
+    lobby: from.lobby === 'on' || from.lobby === 'off' ? from.lobby : 'auto',
     idleStopMinutes: Number(from.idleStopMinutes) >= 1 ? Number(from.idleStopMinutes) : null,
     backupSchedule:
       schedule && schedule.intervalHours >= 1 && schedule.keep >= 1

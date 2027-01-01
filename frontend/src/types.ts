@@ -55,6 +55,9 @@ export interface ServerView {
   /** Start the stopped server when somebody tries to join it. */
   wakeOnJoin?: boolean;
   wakeFor?: 'anyone' | 'known';
+  lobby?: 'auto' | 'on' | 'off';
+  lobbyOn: boolean;
+  lobbySupported: boolean;
   idleStopMinutes?: number | null;
   autoRestart?: boolean;
   backupSchedule?: BackupSchedule | null;

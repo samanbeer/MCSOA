@@ -74,6 +74,7 @@ serversRoutes.patch('/:id', async (c) => {
     boost?: boolean;
     wakeOnJoin?: boolean;
     wakeFor?: 'anyone' | 'known';
+    lobby?: 'auto' | 'on' | 'off';
     idleStopMinutes?: number | null;
     backupSchedule?: BackupSchedule | null;
   };
@@ -96,6 +97,7 @@ serversRoutes.patch('/:id', async (c) => {
   if (typeof body.boost === 'boolean') patch.boost = body.boost;
   if (typeof body.wakeOnJoin === 'boolean') patch.wakeOnJoin = body.wakeOnJoin;
   if (body.wakeFor === 'anyone' || body.wakeFor === 'known') patch.wakeFor = body.wakeFor;
+  if (body.lobby && ['auto', 'on', 'off'].includes(body.lobby)) patch.lobby = body.lobby;
   if (body.idleStopMinutes === null) patch.idleStopMinutes = null;
   else if (body.idleStopMinutes !== undefined) {
     const minutes = body.idleStopMinutes;

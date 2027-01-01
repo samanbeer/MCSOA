@@ -209,4 +209,6 @@ Thank you for using MCSOA! If you like it, you can help me keep the free public 
 
 MCSOA is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see the [LICENSE](LICENSE) file for details.
 
+The optional waiting lobby runs on [PicoLimbo](https://github.com/Quozul/PicoLimbo) (MIT), which MCSOA downloads when the lobby is used.
+
 Copyright © 2026 **Tomáš Pachomov** (`samanbeer`).

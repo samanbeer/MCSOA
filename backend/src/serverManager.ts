@@ -8,6 +8,7 @@ import { applyBoost, hasBoostWork, supportsBoost } from './boost.js';
 import { bridgeFetch } from './iosBridge.js';
 import { downloadFile, pickChecksum, USER_AGENT } from './download.js';
 import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
+import { canUseLobby, isLobbyOn } from './lobby/picolimbo.js';
 import { relayClient } from './relayClient.js';
 import {
   ensureEulaAccepted,
@@ -458,6 +459,8 @@ class ServerManager {
       lanAddress,
       publicDomain: tunnel.publicDomain,
       bedrockPort: tunnel.bedrockPort,
+      lobbyOn: isLobbyOn(cfg),
+      lobbySupported: canUseLobby(cfg),
       tunnelStatus: tunnel.status,
       tunnelError: tunnel.error,
     };

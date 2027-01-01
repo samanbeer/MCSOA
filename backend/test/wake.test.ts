@@ -11,7 +11,7 @@ process.env.MC_DATA_DIR = dataDir;
 const { store, getServerDir } = await import('../src/store.js');
 const { serverManager } = await import('../src/serverManager.js');
 const { writeEulaFile } = await import('../src/properties.js');
-const { mayWake, startWaking, stopWaking, stopWhenEmpty } = await import('../src/wake/index.js');
+const { lobbyStatus, mayMove, mayWake, startWaking, stopWaking, stopWhenEmpty } = await import('../src/wake/index.js');
 const { PacketReader, packet, splitPackets, text, varInt } = await import('../src/wake/protocol.js');
 const manager = serverManager as any;
 
@@ -74,7 +74,7 @@ const canConnect = (port: number) =>
 
 async function addServer(id: string, extra: Record<string, unknown> = {}) {
   const port = await freePort();
-  store.create(serverConfig(id, { port, jarFile: 'paper.jar', wakeOnJoin: true, ...extra }) as any);
+  store.create(serverConfig(id, { port, jarFile: 'paper.jar', wakeOnJoin: true, lobby: 'off', ...extra }) as any);
   const dir = getServerDir(id);
   writeEulaFile(dir, true);
   fs.mkdirSync(path.join(dir, 'world'), { recursive: true });
@@ -180,4 +180,28 @@ test('an empty server stops, one with a hidden player does not', async () => {
   await stopWhenEmpty(now);
   await stopWhenEmpty(now + 11 * 60_000);
   assert.equal(status('hidden'), 'online', 'the server said that somebody is playing');
+});
+
+test('the lobby says how the server is doing', async () => {
+  await addServer('bar', { name: 'Home', wakeOnJoin: false });
+  const show = (state: Record<string, unknown>, now = Date.now()) => {
+    manager.updateState('bar', state);
+    const { text: line, color, ready } = lobbyStatus('bar', now);
+    return [line, color, ready];
+  };
+  const progress = { stage: 'java', percent: 40, message: '' };
+  assert.deepEqual(show({ status: 'installing', installProgress: progress }), ['Preparing Home (40 %)', 'yellow', false]);
+  const [line, , ready] = show({ status: 'starting' }, Date.now() + 7000);
+  assert.match(String(line), /^Home is starting: 7 s$/);
+  assert.equal(ready, false);
+  assert.deepEqual(show({ status: 'online' }), ['Home is ready, taking you there', 'green', true]);
+  assert.deepEqual(show({ status: 'crashed' }).slice(1), ['red', false]);
+  show({ status: 'offline' });
+});
+
+test('players from one home move one after another', () => {
+  assert.equal(mayMove('s 10.0.0.1', 1000), true);
+  assert.equal(mayMove('s 10.0.0.1', 3000), false);
+  assert.equal(mayMove('s 10.0.0.2', 3000), true);
+  assert.equal(mayMove('s 10.0.0.1', 6000), true);
 });

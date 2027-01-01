@@ -1,14 +1,26 @@
 import fs from 'node:fs';
 import type net from 'node:net';
 import path from 'node:path';
-import { isEulaAccepted, readServerProperties } from '../properties.js';
+import { type Status, packetIds } from '../lobby/packets.js';
+import {
+  enterLobby,
+  installLobby,
+  isLobbyInstalled,
+  isLobbyOn,
+  stopLobby,
+} from '../lobby/picolimbo.js';
+import { hostVisitor } from '../lobby/session.js';
+import { isEulaAccepted, readServerProperties, writeServerProperties } from '../properties.js';
 import { serverManager } from '../serverManager.js';
 import { getServerDir, store } from '../store.js';
 import type { ServerConfig } from '../types.js';
-import { openGate } from './gate.js';
+import { type JoinAnswer, type Visitor, loginRefusal, openGate } from './gate.js';
 
 const TICK_MS = 15_000;
 const RETRY_MS = 10_000;
+const LOBBY_RETRY_MS = 10 * 60_000;
+/** Paper refuses a second connection from the same address within 4 seconds. */
+const MOVE_PAUSE_MS = 4500;
 /** Players who were just disconnected by a stop should not start the server again at once. */
 const QUIET_AFTER_STOP_MS = 20_000;
 
@@ -24,6 +36,8 @@ const startTook = new Map<string, number>();
 /** The server process is about to open its port, which has to be free by then. */
 const portNeeded = new Set<string>();
 const emptySince = new Map<string, number>();
+let lobbyTriedAt = 0;
+const movedAt = new Map<string, number>();
 
 function readNames(dir: string, file: string): string[] {
   try {
@@ -54,12 +68,78 @@ function expectedWait(id: string): string {
   return took ? `in about ${Math.max(5, Math.ceil(took / 5000) * 5)} seconds` : 'in a minute';
 }
 
-function handleJoin(id: string, player: string): string {
+/** What players in the lobby see at the top of their screen. */
+export function lobbyStatus(id: string, now = Date.now()): Status & { ready: boolean } {
+  const view = serverManager.getServerViewById(id);
+  const name = view?.name ?? 'The server';
+  if (view?.status === 'online') {
+    return { text: `${name} is ready, taking you there`, color: 'green', progress: 1, ready: true };
+  }
+  if (view?.status === 'installing') {
+    const percent = view.installProgress?.percent ?? 0;
+    return {
+      text: `Preparing ${name} (${percent} %)`,
+      color: 'yellow',
+      progress: Math.min(1, Math.max(0, percent / 100)),
+      ready: false,
+    };
+  }
+  if (view?.status === 'starting') {
+    const passed = now - (startedAt.get(id) ?? now);
+    const took = startTook.get(id);
+    const left = took ? Math.ceil((took - passed) / 1000) : 0;
+    const time = left > 0 ? `about ${left} s left` : took ? 'almost there' : `${Math.round(passed / 1000)} s`;
+    return {
+      text: `${name} is starting: ${time}`,
+      color: 'yellow',
+      progress: Math.min(0.95, passed / (took ?? 60_000)),
+      ready: false,
+    };
+  }
+  return { text: `${name} could not start. Try again later.`, color: 'red', progress: 1, ready: false };
+}
+
+/** Players behind the same address, such as one home, are moved one after another. */
+export function mayMove(address: string, now = Date.now()): boolean {
+  for (const [key, time] of movedAt) if (now - time >= MOVE_PAUSE_MS) movedAt.delete(key);
+  if (movedAt.has(address)) return false;
+  movedAt.set(address, now);
+  return true;
+}
+
+/** Lets the player wait in the lobby, or returns null when that is not possible for them. */
+function lobbyFor(cfg: ServerConfig, visitor: Visitor): JoinAnswer | null {
+  if (!isLobbyOn(cfg) || !isLobbyInstalled() || !packetIds(visitor.protocol)) return null;
+  return (client, received) => {
+    client.on('error', () => client.destroy());
+    enterLobby().then(
+      (lobby) => {
+        if (client.destroyed) lobby.destroy();
+        else {
+          const address = `${cfg.id} ${client.remoteAddress}`;
+          hostVisitor(client, received, lobby, visitor, () => {
+            const status = lobbyStatus(cfg.id);
+            return { ...status, ready: status.ready && mayMove(address) };
+          });
+        }
+      },
+      (err: Error) => {
+        console.warn('[lobby]', err.message);
+        client.end(loginRefusal(`The server is starting. Join again ${expectedWait(cfg.id)}.`));
+      }
+    );
+  };
+}
+
+function handleJoin(id: string, visitor: Visitor): JoinAnswer {
+  const { player } = visitor;
   const cfg = store.get(id);
   const view = serverManager.getServerViewById(id);
   if (!cfg || !view) return 'This server does not exist anymore.';
   if (view.status === 'starting' || view.status === 'installing') {
-    return `The server is starting. Join again ${expectedWait(id)}.`;
+    return (
+      lobbyFor(cfg, visitor) ?? `The server is starting. Join again ${expectedWait(id)}.`
+    );
   }
   if (!mayWake(cfg, player)) return 'The server is offline and you cannot start it.';
   if (Date.now() - (stoppedAt.get(id) ?? 0) < QUIET_AFTER_STOP_MS) {
@@ -70,7 +150,24 @@ function handleJoin(id: string, player: string): string {
     const reason = err instanceof Error ? err.message : String(err);
     serverManager.notify(id, `The server could not be started for ${player}: ${reason}`, true);
   });
-  return `The server was sleeping and is starting now. Join again ${expectedWait(id)}.`;
+  return (
+    lobbyFor(cfg, visitor) ??
+    `The server was sleeping and is starting now. Join again ${expectedWait(id)}.`
+  );
+}
+
+/** Downloads the lobby ahead of time and lets the server accept the players it sends over. */
+function prepareLobby(cfg: ServerConfig): void {
+  if (!isLobbyOn(cfg)) return;
+  const dir = getServerDir(cfg.id);
+  if (readServerProperties(dir, cfg.port, cfg.name)['accepts-transfers'] !== 'true') {
+    writeServerProperties(dir, { 'accepts-transfers': 'true' }, cfg.port, cfg.name);
+  }
+  if (isLobbyInstalled() || Date.now() - lobbyTriedAt < LOBBY_RETRY_MS) return;
+  lobbyTriedAt = Date.now();
+  installLobby().catch((err: Error) => {
+    console.warn('[lobby] Not available, players get a message instead:', err.message);
+  });
 }
 
 /** Whether the gate should answer on the port of this server right now. */
@@ -104,7 +201,9 @@ function update(): void {
     if (!wants) closeGate(cfg.id);
     return wants;
   });
-  for (const { id, port } of wanted) {
+  for (const cfg of wanted) {
+    const { id, port } = cfg;
+    if (serverManager.getServerViewById(id)?.status === 'offline') prepareLobby(cfg);
     if (gates.has(id)) continue;
     const server = openGate(port, {
       motd: () => {
@@ -114,7 +213,7 @@ function update(): void {
       },
       maxPlayers: () => serverManager.getServerViewById(id)?.playersMax ?? 20,
       versionName: () => store.get(id)?.version ?? 'MCSOA',
-      onJoin: (player) => handleJoin(id, player),
+      onJoin: (visitor) => handleJoin(id, visitor),
       onError: (err) => {
         // Usually the old process has not let go of the port yet
         if (gates.get(id)?.server !== server) return;
@@ -195,4 +294,5 @@ export function startWaking(): void {
 
 export function stopWaking(): void {
   for (const id of [...gates.keys()]) closeGate(id);
+  stopLobby();
 }

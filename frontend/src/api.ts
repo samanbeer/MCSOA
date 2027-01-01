@@ -156,6 +156,7 @@ export const api = {
       boost?: boolean;
       wakeOnJoin?: boolean;
       wakeFor?: 'anyone' | 'known';
+      lobby?: 'auto' | 'on' | 'off';
       idleStopMinutes?: number | null;
       backupSchedule?: BackupSchedule | null;
     }

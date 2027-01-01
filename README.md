@@ -21,6 +21,10 @@
   <a href="#iphone-and-ipad-ios--beta"><img src="https://img.shields.io/badge/iOS-AltStore%20%7C%20TrollStore-26b832?style=flat&labelColor=1a1a1a" alt="iOS Beta" /></a>
 </p>
 
+<p>
+  <a href="https://ko-fi.com/K2V722WMAB"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support MCSOA on Ko-fi" /></a>
+</p>
+
 <img src="./docs/screenshots/dashboard.png" width="720" alt="MCSOA Server Dashboard" />
 
 </div>

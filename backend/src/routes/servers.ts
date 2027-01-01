@@ -72,6 +72,9 @@ serversRoutes.patch('/:id', async (c) => {
     autoUpdate?: 'ask' | 'auto' | 'off';
     autoRestart?: boolean;
     boost?: boolean;
+    wakeOnJoin?: boolean;
+    wakeFor?: 'anyone' | 'known';
+    idleStopMinutes?: number | null;
     backupSchedule?: BackupSchedule | null;
   };
 
@@ -91,6 +94,16 @@ serversRoutes.patch('/:id', async (c) => {
   }
   if (typeof body.autoRestart === 'boolean') patch.autoRestart = body.autoRestart;
   if (typeof body.boost === 'boolean') patch.boost = body.boost;
+  if (typeof body.wakeOnJoin === 'boolean') patch.wakeOnJoin = body.wakeOnJoin;
+  if (body.wakeFor === 'anyone' || body.wakeFor === 'known') patch.wakeFor = body.wakeFor;
+  if (body.idleStopMinutes === null) patch.idleStopMinutes = null;
+  else if (body.idleStopMinutes !== undefined) {
+    const minutes = body.idleStopMinutes;
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+      return c.json({ error: 'Choose 1 to 1440 minutes' }, 400);
+    }
+    patch.idleStopMinutes = minutes;
+  }
   if (body.backupSchedule === null) patch.backupSchedule = null;
   else if (body.backupSchedule) {
     const { intervalHours, keep } = body.backupSchedule;

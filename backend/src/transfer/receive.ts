@@ -204,6 +204,9 @@ function addServer(from: ServerConfig, staged: string): string {
     autoUpdate: ['ask', 'auto', 'off'].includes(from.autoUpdate) ? from.autoUpdate : 'ask',
     boost: from.boost === true,
     autoRestart: from.autoRestart === true,
+    wakeOnJoin: from.wakeOnJoin === true,
+    wakeFor: from.wakeFor === 'known' ? 'known' : 'anyone',
+    idleStopMinutes: Number(from.idleStopMinutes) >= 1 ? Number(from.idleStopMinutes) : null,
     backupSchedule:
       schedule && schedule.intervalHours >= 1 && schedule.keep >= 1
         ? { intervalHours: Number(schedule.intervalHours), keep: Number(schedule.keep) }

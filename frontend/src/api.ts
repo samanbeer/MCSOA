@@ -154,6 +154,9 @@ export const api = {
       autoUpdate?: 'ask' | 'auto' | 'off';
       autoRestart?: boolean;
       boost?: boolean;
+      wakeOnJoin?: boolean;
+      wakeFor?: 'anyone' | 'known';
+      idleStopMinutes?: number | null;
       backupSchedule?: BackupSchedule | null;
     }
   ) =>

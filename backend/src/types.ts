@@ -53,6 +53,12 @@ export interface ServerConfig {
   boost?: boolean;
   /** Start the server again when it crashes while running. */
   autoRestart?: boolean;
+  /** Start the stopped server when somebody tries to join it. */
+  wakeOnJoin?: boolean;
+  /** Who may start it that way: anyone, or only players who have been on the server before. */
+  wakeFor?: 'anyone' | 'known';
+  /** Stop the server after this many minutes without players. */
+  idleStopMinutes?: number | null;
   backupSchedule?: BackupSchedule | null;
   eulaAccepted?: boolean;
   bedrockCrossplay?: boolean;

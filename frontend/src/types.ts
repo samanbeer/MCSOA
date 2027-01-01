@@ -52,6 +52,10 @@ export interface ServerView {
   /** Add mods that make the server faster, where the software supports it. */
   boost?: boolean;
   /** Start the server again when it crashes while running. */
+  /** Start the stopped server when somebody tries to join it. */
+  wakeOnJoin?: boolean;
+  wakeFor?: 'anyone' | 'known';
+  idleStopMinutes?: number | null;
   autoRestart?: boolean;
   backupSchedule?: BackupSchedule | null;
   eulaAccepted?: boolean;

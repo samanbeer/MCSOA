@@ -388,6 +388,14 @@ class ServerManager {
     });
   }
 
+  /** Asks the server whether nobody is playing. False also when it does not answer clearly. */
+  async confirmEmpty(id: string): Promise<boolean> {
+    const empty = this.waitForConsole(id, /There are (?:currently )?0\b/i, 15_000);
+    const occupied = this.waitForConsole(id, /There are (?:currently )?[1-9]/i, 15_000);
+    if (!this.writeCommand(id, 'list')) return false;
+    return Promise.race([empty, occupied.then(() => false)]);
+  }
+
   private updateState(id: string, patch: Partial<ServerRuntimeState>): void {
     if (patch.status === 'offline' || patch.status === 'crashed') this.heaps.delete(id);
     const current = this.getOrInitState(id);

@@ -3,6 +3,7 @@ import {
   Cpu,
   HelpCircle,
   Loader2,
+  Moon,
   Save,
   SlidersHorizontal,
   Zap,
@@ -10,6 +11,8 @@ import {
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { ServerView } from '../types';
+
+const DEFAULT_IDLE_MINUTES = 10;
 
 interface OptionsPageProps {
   server: ServerView;
@@ -114,6 +117,18 @@ export function OptionsPage({ server, maxHeapMb, onServerUpdated }: OptionsPageP
       active = false;
     };
   }, [server.id]);
+
+  const [idleMinutes, setIdleMinutes] = useState(server.idleStopMinutes ?? DEFAULT_IDLE_MINUTES);
+
+  const saveSleep = async (patch: Parameters<typeof api.updateServer>[1]) => {
+    setError(null);
+    try {
+      onServerUpdated(await api.updateServer(server.id, patch));
+      setSavedAt(Date.now());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const handleBoost = async () => {
     setError(null);
@@ -226,6 +241,79 @@ export function OptionsPage({ server, maxHeapMb, onServerUpdated }: OptionsPageP
       </div>
 
       {error && <div className="alert-error">{error}</div>}
+
+      <div className="options-section">
+        <div className="options-section-title">
+          <Moon size={18} color="#26b832" />
+          Start and Stop by Itself
+        </div>
+        <div className="options-grid">
+          <div className="option-card">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="option-label">Start when somebody joins</div>
+              <div className="option-desc">
+                {server.eulaAccepted
+                  ? 'The sleeping server stays in the server list. Joining starts it, and the player joins again when it is ready. MCSOA has to keep running.'
+                  : 'Start the server yourself once first, to accept the Minecraft EULA.'}
+              </div>
+              {server.wakeOnJoin && (
+                <select
+                  className="option-select"
+                  style={{ marginTop: 8, width: '100%' }}
+                  aria-label="Who can start the server by joining"
+                  value={server.wakeFor ?? 'anyone'}
+                  onChange={(e) => void saveSleep({ wakeFor: e.target.value as 'anyone' | 'known' })}
+                >
+                  <option value="anyone">Any player</option>
+                  <option value="known">Only players who were here before</option>
+                </select>
+              )}
+            </div>
+            <button
+              type="button"
+              className={`toggle-switch ${server.wakeOnJoin ? 'on' : ''}`}
+              aria-label="Start when somebody joins"
+              aria-pressed={Boolean(server.wakeOnJoin)}
+              disabled={!server.eulaAccepted && !server.wakeOnJoin}
+              onClick={() => void saveSleep({ wakeOnJoin: !server.wakeOnJoin })}
+            />
+          </div>
+
+          <div className="option-card">
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="option-label">Stop when nobody plays</div>
+              <div className="option-desc">
+                Saves battery and memory when nobody is on the server. The world is saved first.
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
+                After
+                <input
+                  type="number"
+                  className="option-input"
+                  style={{ width: 76 }}
+                  min={1}
+                  max={1440}
+                  value={idleMinutes}
+                  onChange={(e) => setIdleMinutes(Number(e.target.value))}
+                  onBlur={() => {
+                    if (server.idleStopMinutes) void saveSleep({ idleStopMinutes: idleMinutes });
+                  }}
+                />
+                minutes
+              </label>
+            </div>
+            <button
+              type="button"
+              className={`toggle-switch ${server.idleStopMinutes ? 'on' : ''}`}
+              aria-label="Stop when nobody plays"
+              aria-pressed={Boolean(server.idleStopMinutes)}
+              onClick={() =>
+                void saveSleep({ idleStopMinutes: server.idleStopMinutes ? null : idleMinutes })
+              }
+            />
+          </div>
+        </div>
+      </div>
 
       {/* Performance & JVM */}
       <div className="options-section">

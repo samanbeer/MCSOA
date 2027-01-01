@@ -15,6 +15,8 @@ require('node:readline')
         console.log('[Server thread/INFO]: Saved the game');
       }, 100);
     }
+    const players = process.argv.includes('--hidden-player') ? 1 : 0;
+    if (line === 'list') console.log(`[INFO]: There are ${players} of a max of 20 players online:`);
     if (line === 'stop') setTimeout(() => process.exit(0), 300);
     if (line === 'crash') process.exit(1);
   });

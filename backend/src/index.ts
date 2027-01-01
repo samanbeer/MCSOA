@@ -46,6 +46,7 @@ import { startTelemetryHeartbeat } from './telemetry.js';
 import { isPeerExpected } from './transfer/send.js';
 import type { WsEvent } from './types.js';
 import { startUpdateChecker } from './updates.js';
+import { startWaking, stopWaking } from './wake/index.js';
 
 const PORT = Number(process.env.PORT ?? '3000');
 const HOST = process.env.HOST ?? '0.0.0.0';
@@ -278,6 +279,7 @@ startSystemSampler((stats, point) => {
 startTelemetryHeartbeat(readCoreVersion);
 startUpdateChecker();
 startBackupScheduler();
+startWaking();
 
 // Probe system Java on startup (non-blocking)
 void detectSystemJava();
@@ -526,6 +528,7 @@ async function shutdown(signal: string): Promise<void> {
   shuttingDown = true;
   console.log(`\n[MCSOA] Received ${signal}, stopping running Minecraft servers...`);
   relayClient.disconnectAll();
+  stopWaking();
   await serverManager.stopAll();
   process.exit(0);
 }

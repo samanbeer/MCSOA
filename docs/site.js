@@ -34,12 +34,14 @@ const DEV={android:phone('#39424a'),ios:phone('#e9ecee'),
 const cloud=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" opacity=".85">${B(-2,-1,0,4,2,.6,'#ffffff').replace(/#d6d6d6/g,'#e8f4fb').replace(/#a3a3a3/g,'#d3eaf7')}${B(-.6,-.6,.6,2,1.2,.5,'#ffffff').replace(/#d6d6d6/g,'#e8f4fb').replace(/#a3a3a3/g,'#d3eaf7')}</g>`;
 const mini=(x,y,c,art)=>`<g transform="translate(${x} ${y})"><g class="bob ${c}">${art}</g></g>`;
 const root=document.documentElement,still={get matches(){return !root.classList.contains('motion')}},arc=(k,h)=>Math.sin(Math.min(1,Math.max(0,k))*Math.PI)*h,ease=k=>k<.5?2*k*k:1-2*(1-k)**2;
+// Small pages such as /move have no walker and no islands, so both parts are skipped there.
+const motionHooks=[];if($('walker')){
 $('walker').innerHTML=man(-.5,-.4,1,'#2f9e44','#4a2d1a','#2b3440');
-const label=()=>$('motion').textContent=still.matches?'Turn animations on':'Turn animations off';label();const motionHooks=[];
+const label=()=>$('motion').textContent=still.matches?'Turn animations on':'Turn animations off';label();
 $('motion').onclick=()=>{root.classList.toggle('motion');try{localStorage.setItem('motion',still.matches?'off':'on')}catch{}label();motionHooks.forEach(f=>f());walk()};
 let last=0,flip=1,tick=0;const walk=()=>{tick=0;const h=document.querySelector('.hero').offsetHeight,w=document.documentElement.clientWidth,k=Math.min(1,scrollY/h),x=Math.min(w-58,(still.matches?.08:.05+k*.86)*w);if(Math.abs(x-last)>1)flip=x>last?1:-1;last=x;
  $('walker').style.transform=`translate(${x.toFixed(1)}px,${still.matches?0:(-Math.abs(Math.sin(x/16))*9).toFixed(1)}px) scaleX(${-flip})`};
-addEventListener('scroll',()=>tick||(tick=requestAnimationFrame(walk)),{passive:true});addEventListener('resize',walk);walk();
+addEventListener('scroll',()=>tick||(tick=requestAnimationFrame(walk)),{passive:true});addEventListener('resize',walk);walk()}
 const burst=(host,x,y,cols,n=16,ns)=>{if(still.matches)return;for(let i=0;i<n;i++){const e=ns?document.createElementNS('http://www.w3.org/2000/svg','rect'):document.createElement('i'),a=i*2.4,v=40+i*37%60,s=6+i*5%7;
   if(ns){e.setAttribute('width',s);e.setAttribute('height',s);e.setAttribute('fill',cols[i%cols.length])}else e.style.cssText=`position:fixed;z-index:50;left:0;top:0;width:${s}px;height:${s}px;background:${cols[i%cols.length]};pointer-events:none`;
   host.append(e);const at=(dx,dy)=>`translate(${x+dx}px,${y+dy}px)`;e.animate([{transform:at(0,0)},{transform:at(Math.cos(a)*v,Math.sin(a)*v*.5-55),offset:.4,easing:'ease-in'},{transform:at(Math.cos(a)*v*1.5,90),opacity:0}],{duration:750,easing:'ease-out'}).onfinish=()=>e.remove()}};
@@ -47,6 +49,7 @@ document.addEventListener('click',e=>e.target.closest('.btn')&&burst(document.bo
 
 /* ---------- the floating islands (any page with #world) ---------- */
 const setDevice=(k,anim)=>{const d=$('dev');d.innerHTML=T('#54973a',...{windows:[-2.1,-.5,5,2.6],mac:[-1.6,-.7,3.9,2.4],linux:[-1.8,-1.2,4.3,3]}[k]||[-1,-.2,2.6,.9],0)+DEV[k];d.classList.remove('drop');if(anim){d.getBoundingClientRect();d.classList.add('drop');setTimeout(burst,260,$('bits'),0,95,['#8a5e3c','#77c24a','#549a35'],18,1)}};
+if($('world')){
 $('world').innerHTML=cloud(-300,-120,1)+cloud(90,-285,.8)+cloud(330,20,.7)
  +`<g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="square"><path class="link" d="M-10 -60Q-170 -250 -290 -215"/><path class="link" d="M20 -60Q180 -250 300 -185"/></g>`
  +mini(-300,-150,'',isle(2,3))
@@ -64,7 +67,7 @@ let seen=true,raf=0;const loop=n=>{raf=0;place(n/1000);if(seen&&!still.matches&&
 const heroSeen=new IntersectionObserver(e=>{seen=e[0].isIntersecting;wake()});heroSeen.observe($('world'));
 document.addEventListener('visibilitychange',wake);place(0);wake();
 motionHooks.push(()=>{if(still.matches)place(0);wake()});
-if($('world').dataset.device)setDevice($('world').dataset.device);
+if($('world').dataset.device)setDevice($('world').dataset.device)}
 
 /* ---------- pixel ground edges ---------- */
 const PAL={grass:['#5fae3a','#6fbf46','#549a35'],stone:['#dde1de'],slate:['#262b30'],bed:['#121517']};

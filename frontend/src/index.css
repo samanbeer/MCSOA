@@ -366,6 +366,7 @@ input[type='range']::-webkit-slider-thumb:hover {
 }
 
 .nav-item {
+  text-decoration: none;
   position: relative;
   display: flex;
   align-items: center;
@@ -845,6 +846,7 @@ input[type='range']::-webkit-slider-thumb:hover {
 
 /* Buttons */
 .btn-green {
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;

@@ -184,6 +184,14 @@ Turn it off in the panel under **Access → Anonymous Usage Statistics**, or sta
 
 ---
 
+## Support
+
+MCSOA is free for you, but not for me: I pay for the server and the domain behind the free public addresses myself. If it is useful to you, **€1 is more than enough**.
+
+**[Support MCSOA](https://www.mcsoa.party/support)**
+
+---
+
 ## Development
 
 - Tests: `npm ci` in `relay` and `backend`, then `npm test` in `backend`. They run on every branch and before each release.

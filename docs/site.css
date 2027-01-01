@@ -144,3 +144,4 @@ nav a[aria-current=page]{background:#ffffff8c}
 @media(max-width:640px){.step{grid-template-columns:minmax(0,1fr)}.phone{height:340px;max-width:280px;margin:auto}.phone.pp{height:auto}
  .req td:nth-child(2){padding:4px 0;margin:0}}
 .live{display:flex;align-items:center;gap:10px;margin-top:20px;font-weight:600;font-size:15px}.live[hidden]{display:none}.live i{width:12px;height:12px;background:#1f8f2c}
+.give{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 32px;margin-top:40px;padding:22px 24px;border-radius:8px;background:#0003}.give h3{margin:0 0 4px}.give p{margin:0;max-width:60ch}

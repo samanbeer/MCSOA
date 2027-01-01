@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
+import { SupportCard } from '../components/SupportCard';
 import type { AndroidAppInfo, StorageBreakdown } from '../types';
 
 interface AppSettingsPageProps {
@@ -756,6 +757,8 @@ export function AppSettingsPage({ onServerDeleted }: AppSettingsPageProps) {
           </div>
         </div>
       )}
+
+      <SupportCard />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 const MAX_LOGS = 150;
+const SUPPORT_URL = 'https://www.mcsoa.party/support';
 const IS_MAC = navigator.platform.toLowerCase().includes('mac');
 let currentState = null;
 let engine = { state: 'stopped' };
@@ -330,6 +331,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   $('btnRetrySetup').addEventListener('click', runSetupFlow);
   $('btnOpenConfig').addEventListener('click', () => app().OpenConfigFolder());
   $('btnQuit').addEventListener('click', handleQuit);
+  $('btnSupport').addEventListener('click', () => window.runtime.BrowserOpenURL(SUPPORT_URL));
   $('btnCheckUpdates').addEventListener('click', checkUpdates);
   $('btnSkipUpdate').addEventListener('click', skipUpdate);
   $('btnApplyUpdate').addEventListener('click', applyUpdate);

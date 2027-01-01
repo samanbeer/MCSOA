@@ -312,6 +312,8 @@ struct MCSOAWebView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         let webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 0.05, green: 0.06, blue: 0.08, alpha: 1)
         webView.scrollView.bounces = true
@@ -331,4 +333,44 @@ struct MCSOAWebView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(panel: url) }
+
+    /// Keeps the panel in the app and opens every other link, such as the Minecraft EULA, in Safari.
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        private let panel: URL
+
+        init(panel: URL) { self.panel = panel }
+
+        private func isPanel(_ url: URL) -> Bool {
+            url.scheme == panel.scheme && url.host == panel.host && url.port == panel.port
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            guard let url = navigationAction.request.url,
+                  navigationAction.navigationType == .linkActivated, !isPanel(url) else {
+                decisionHandler(.allow)
+                return
+            }
+            UIApplication.shared.open(url)
+            decisionHandler(.cancel)
+        }
+
+        // Links with target="_blank" ask for a new window, which the app does not have
+        func webView(
+            _ webView: WKWebView,
+            createWebViewWith configuration: WKWebViewConfiguration,
+            for navigationAction: WKNavigationAction,
+            windowFeatures: WKWindowFeatures
+        ) -> WKWebView? {
+            if let url = navigationAction.request.url {
+                if isPanel(url) { webView.load(navigationAction.request) } else { UIApplication.shared.open(url) }
+            }
+            return nil
+        }
+    }
 }

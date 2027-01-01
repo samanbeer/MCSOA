@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { SupportCard } from '../components/SupportCard';
 import type { ServerView, TunnelInfo } from '../types';
 
 interface TunnelsPageProps {
@@ -291,6 +292,8 @@ export function TunnelsPage({ server, onServerUpdated }: TunnelsPageProps) {
           </div>
         )}
       </div>
+
+      <SupportCard />
     </div>
   );
 }

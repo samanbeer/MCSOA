@@ -8,6 +8,7 @@ import {
   FileText,
   FolderOpen,
   Globe,
+  Heart,
   Layers,
   Power,
   Radio,
@@ -16,6 +17,7 @@ import {
   Terminal,
   Users,
 } from 'lucide-react';
+import { SUPPORT_URL } from './SupportCard';
 import type { NavTab, ServerView } from '../types';
 
 interface SidebarProps {
@@ -169,6 +171,19 @@ export function Sidebar({
             <ChevronRight size={15} className="nav-chevron" />
           )}
         </button>
+        <a
+          className="nav-item"
+          href={SUPPORT_URL}
+          target="_blank"
+          rel="noreferrer"
+          onClick={onCloseMobile}
+          title={collapsed ? 'Support MCSOA' : undefined}
+        >
+          <span className="nav-icon">
+            <Heart size={17} />
+          </span>
+          {!collapsed && <span>Support MCSOA</span>}
+        </a>
       </nav>
 
       <div className="sidebar-footer">

@@ -8,6 +8,8 @@ import type {
   InstalledContentItem,
   LogFileInfo,
   PlayersData,
+  ReceiveStatus,
+  SendStatus,
   ServerOptionsResponse,
   ServerView,
   SoftwareId,
@@ -50,6 +52,22 @@ async function uploadTo<T>(url: string, file: File): Promise<T> {
 }
 
 export const api = {
+  // Moving a server between devices
+  getTransfer: () =>
+    request<{ send: SendStatus | null; receive: ReceiveStatus | null }>('/api/transfer'),
+  sendServer: (serverId: string) =>
+    request<{ send: SendStatus }>('/api/transfer/send', {
+      method: 'POST',
+      body: JSON.stringify({ serverId }),
+    }).then((r) => r.send),
+  cancelSend: () => request<{ ok: boolean }>('/api/transfer/send', { method: 'DELETE' }),
+  receiveServer: (code: string) =>
+    request<{ receive: ReceiveStatus }>('/api/transfer/receive', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }).then((r) => r.receive),
+  cancelReceive: () => request<{ ok: boolean }>('/api/transfer/receive', { method: 'DELETE' }),
+
   // System & Task Manager
   getSystem: () => request<SystemStats>('/api/system'),
   getTelemetry: () => request<TelemetryResponse>('/api/system/telemetry'),

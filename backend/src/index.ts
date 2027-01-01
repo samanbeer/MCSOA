@@ -21,6 +21,7 @@ import { playersRoutes } from './routes/players.js';
 import { serversRoutes } from './routes/servers.js';
 import { softwareRoutes } from './routes/software.js';
 import { systemRoutes } from './routes/system.js';
+import { transferRoutes } from './routes/transfer.js';
 import { tunnelsRoutes } from './routes/tunnels.js';
 import { worldsRoutes } from './routes/worlds.js';
 import {
@@ -39,6 +40,7 @@ import {
   startSystemSampler,
 } from './system.js';
 import { startTelemetryHeartbeat } from './telemetry.js';
+import { isPeerExpected } from './transfer/send.js';
 import type { WsEvent } from './types.js';
 import { startUpdateChecker } from './updates.js';
 
@@ -87,6 +89,7 @@ app.get('/api/health', (c) => {
 app.route('/api/auth', accessRoutes);
 app.route('/api/system', systemRoutes);
 app.route('/api/software', softwareRoutes);
+app.route('/api/transfer', transferRoutes);
 app.route('/api/servers', serversRoutes);
 app.route('/api/servers', optionsRoutes);
 app.route('/api/servers', logsRoutes);
@@ -337,7 +340,9 @@ function guardRequest(req: Request, peerIp: string | null | undefined): Response
   }
   const legacy = ctx.isLocal ? answerInstalledApp(req, pathname) : null;
   if (legacy) return legacy;
-  if (!isLanAccessAllowed() && !isLoopbackIp(peerIp)) {
+  // Phones keep the panel closed to the network, but must let in the device they move a server to
+  const isPeer = pathname.startsWith('/api/transfer/peer/') && isPeerExpected();
+  if (!isLanAccessAllowed() && !isLoopbackIp(peerIp) && !isPeer) {
     return new Response(
       'MCSOA Dashboard LAN access is disabled on this device. Enable "Allow LAN Dashboard Access" in MCSOA -> Access.',
       { status: 403, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }

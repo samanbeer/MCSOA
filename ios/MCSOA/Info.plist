@@ -48,6 +48,8 @@
         <key>NSAllowsArbitraryLoads</key>
         <true/>
     </dict>
+    <key>NSCameraUsageDescription</key>
+    <string>MCSOA uses the camera only to scan the QR code that moves a server from another device.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>MCSOA hosts your Minecraft server and web panel on your local network so devices on Wi-Fi can connect.</string>
     <key>CFBundleURLTypes</key>

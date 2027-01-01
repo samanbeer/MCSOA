@@ -1,5 +1,9 @@
-import { Plus, Power, Server, Square, Trash2 } from 'lucide-react';
+import { Download, Plus, Power, Server, Smartphone, Square, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../api';
+import { MoveServerModal } from '../components/MoveServerModal';
+import { ReceiveServerModal } from '../components/ReceiveServerModal';
 import type { ServerView } from '../types';
 
 interface ServersPageProps {
@@ -15,6 +19,10 @@ export function ServersPage({
   onOpenCreate,
   onDeleted,
 }: ServersPageProps) {
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [receiving, setReceiving] = useState(false);
+  const moving = servers.find((s) => s.id === movingId);
+
   const handleDelete = async (e: React.MouseEvent, server: ServerView) => {
     e.stopPropagation();
     const confirmed = window.confirm(
@@ -38,10 +46,20 @@ export function ServersPage({
     <div className="page-container">
       <div className="page-header">
         <h1 className="page-title">Servers</h1>
-        <button className="btn-green" onClick={onOpenCreate}>
-          <Plus size={16} />
-          Create Server
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            className="btn-outline"
+            onClick={() => setReceiving(true)}
+            title="Move a server here from another device"
+          >
+            <Download size={16} />
+            Receive
+          </button>
+          <button className="btn-green" onClick={onOpenCreate}>
+            <Plus size={16} />
+            Create Server
+          </button>
+        </div>
       </div>
 
       {servers.length === 0 ? (
@@ -142,6 +160,18 @@ export function ServersPage({
                   </button>
                   <button
                     className="btn-dark"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMovingId(s.id);
+                    }}
+                    disabled={s.status === 'installing' || s.status === 'stopping'}
+                    title="Move to another device"
+                  >
+                    <Smartphone size={14} />
+                    Move
+                  </button>
+                  <button
+                    className="btn-dark"
                     onClick={(e) => handleDelete(e, s)}
                     title="Delete server"
                   >
@@ -153,6 +183,25 @@ export function ServersPage({
           })}
         </div>
       )}
+
+      {/* The animated page would cut off a window placed inside it */}
+      {moving &&
+        createPortal(
+          <MoveServerModal
+            server={moving}
+            onClose={() => setMovingId(null)}
+            onDeleted={onDeleted}
+          />,
+          document.body
+        )}
+      {receiving &&
+        createPortal(
+          <ReceiveServerModal
+            onClose={() => setReceiving(false)}
+            onOpenServer={onSelectServer}
+          />,
+          document.body
+        )}
     </div>
   );
 }

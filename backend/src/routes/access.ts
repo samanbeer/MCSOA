@@ -226,11 +226,17 @@ const PUBLIC_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/logout',
   '/api/auth/setup',
+  // Protected by the code of the transfer
+  '/api/transfer/peer/open',
+  '/api/transfer/peer/files',
+  '/api/transfer/peer/done',
 ]);
 
 /** Settings of the whole installation rather than of one Minecraft server. */
 function isAdminOnly(method: string, reqPath: string): boolean {
   if (reqPath.startsWith('/api/auth/')) return true;
+  // A whole server leaves or enters this device, with its passwords and keys
+  if (/^\/api\/transfer(?:\/|$)/.test(reqPath)) return true;
   if (method === 'GET') return false;
   return reqPath === '/api/system/telemetry-settings' || reqPath.endsWith('/content/settings');
 }

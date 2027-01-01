@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Move a server with MCSOA</title>
+<meta name="description" content="Move your Minecraft server to another device with MCSOA.">
+<link rel="canonical" href="https://www.mcsoa.party/move">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Move a server with MCSOA">
+<meta property="og:description" content="Move your Minecraft server to another device.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.mcsoa.party/move">
+<meta property="og:image" content="https://www.mcsoa.party/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#a8dbf7">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="img/logo-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<script>{let m=null;try{m=localStorage.getItem('motion')}catch{}if(m?m=='on':!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion')}</script>
+</head>
+<body>
+<header>
+ <a class="brand" href="/"><img src="img/logo-mark.svg" width="34" height="34" alt="">MCSOA</a>
+ <button id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+ <nav id="nav"><a href="/#demo">Video</a><a href="/#features">Features</a><a href="/#install">Install</a><a href="/#faq">Questions</a><a href="/how-to-host-minecraft-server-on-android">Android guide</a><a href="https://github.com/samanbeer/MCSOA">GitHub</a></nav>
+</header>
+<main id="top">
+<section class="band hero page">
+ <div>
+  <h1>Move your server here</h1>
+  <p class="lead">This code works inside the MCSOA app. Open MCSOA on this device, go to Servers and tap Receive, then scan the code again or type it in.</p>
+  <p class="lead" id="code" style="font-family:'JetBrains Mono',monospace;font-weight:700" hidden></p>
+  <div class="get" style="margin-top:30px"><a class="btn" href="/#install">Get MCSOA</a><small>Not installed yet?<br>It is free.</small></div>
+ </div>
+</section>
+
+<section class="band bed dark"><div class="strip" data-strip="bed"></div>
+ <div class="foot"><p>MCSOA is free, open-source software under the <a href="https://github.com/samanbeer/MCSOA/blob/main/LICENSE">GPL-3.0 license</a>.<br>Not affiliated with Mojang or Microsoft.</p><a class="btn" href="/support"><svg viewBox="0 0 9 8" width="18" height="16" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M1 1h1V0h2v1h1V0h2v1h1v1h1v2H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V2h1z"/></svg>Donate</a><div class="links"><a href="/">Home</a><a href="/how-to-host-minecraft-server-on-android">Android guide</a><a href="/download-android">Android download</a><a href="https://github.com/samanbeer/MCSOA">Source code</a><a href="https://github.com/samanbeer/MCSOA/issues">Report a problem</a></div></div>
+</section>
+</main>
+<script src="site.js"></script>
+<script>
+// The code stands behind #, so browsers never send it to this website.
+{const c=decodeURIComponent(location.hash.slice(1));if(/^[0-9A-Z]{5}(-[0-9A-Z]{5}){3}$/.test(c)){const e=document.getElementById('code');e.textContent=c;e.hidden=false}}
+</script>
+</body>
+</html>

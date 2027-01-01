@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -152,6 +153,20 @@ class MainActivity : AppCompatActivity() {
             fileChooserCallback?.onReceiveValue(uris)
             fileChooserCallback = null
         }
+
+    private var cameraRequest: PermissionRequest? = null
+    private val cameraPermLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            answerCameraRequest(granted)
+        }
+
+    private fun answerCameraRequest(granted: Boolean) {
+        val request = cameraRequest ?: return
+        cameraRequest = null
+        runCatching {
+            if (granted) request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else request.deny()
+        }
+    }
 
     private val notifPermLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* best effort */ }
@@ -604,6 +619,25 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             webChromeClient = object : WebChromeClient() {
+                // The panel scans the QR code of another device. Nothing else gets the camera
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    val wantsCamera = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
+                    if (!wantsCamera || !isPanel(request.origin)) {
+                        request.deny()
+                        return
+                    }
+                    cameraRequest?.deny()
+                    cameraRequest = request
+                    val allowed = ContextCompat.checkSelfPermission(
+                        this@MainActivity, Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (allowed) answerCameraRequest(true) else cameraPermLauncher.launch(Manifest.permission.CAMERA)
+                }
+
+                override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                    if (cameraRequest === request) cameraRequest = null
+                }
+
                 override fun onShowFileChooser(
                     webView: WebView?,
                     filePathCallback: ValueCallback<Array<Uri>>?,

@@ -380,3 +380,27 @@ export type WsEvent =
   | { type: 'server:updated'; server: ServerView }
   | { type: 'server:deleted'; serverId: string }
   | { type: 'system:stats'; stats: SystemStats; point: TelemetryPoint };
+
+/** A server being moved from this device. */
+export interface SendStatus {
+  serverId: string;
+  code: string;
+  expiresAt: number;
+  state: 'waiting' | 'connected' | 'sending' | 'sent' | 'done' | 'failed';
+  totalBytes: number;
+  sentBytes: number;
+  peerName: string | null;
+  error: string | null;
+}
+
+/** A server being moved to this device. */
+export interface ReceiveStatus {
+  state: 'connecting' | 'receiving' | 'done' | 'failed';
+  name: string | null;
+  from: string | null;
+  totalBytes: number;
+  receivedBytes: number;
+  serverId: string | null;
+  error: string | null;
+  warning: string | null;
+}

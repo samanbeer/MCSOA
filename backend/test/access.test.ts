@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { LoginThrottle } from '../src/loginThrottle.js';
+import { PERMISSIONS, requirementFor } from '../src/permissions.js';
 import { PASSWORD, REMOTE, TestBackend, serverConfig } from './helpers.js';
 
 let b: TestBackend;
@@ -95,6 +96,57 @@ test('panel access', async (t) => {
     assert.equal(seen['management-server-secret'], undefined);
     const full = (await b.call('GET', `${base}/options`, undefined, operator)).body.properties;
     assert.equal(full['rcon.password'], 'hunter2');
+  });
+
+  await t.test('a user can do exactly what the admin allowed', async () => {
+    const admin = await b.login('admin');
+    const create = { username: 'frin', password: PASSWORD, role: 'operator', permissions: ['start'] };
+    const { id } = (await b.call('POST', '/api/auth/users', create, admin)).body.user;
+    const frin = await b.login('frin');
+    const allow = (permissions: string[], role = 'operator') =>
+      b.call('PATCH', `/api/auth/users/${id}`, { role, permissions }, admin);
+    const status = async (method: string, p: string, body?: unknown) =>
+      (await b.call(method, `/api/servers${p}`, body, frin)).status;
+
+    assert.equal(await status('GET', ''), 200, 'the list of servers is always visible');
+    for (const [method, p] of [
+      ['GET', '/alpha/console'],
+      ['POST', '/alpha/stop'],
+      ['GET', '/alpha/options'],
+      ['GET', '/alpha/files'],
+      ['GET', '/alpha/%66iles'],
+      ['GET', '/alpha/backups'],
+      ['GET', '/alpha/tunnel'],
+      ['PATCH', '/alpha'],
+      ['POST', ''],
+      ['DELETE', '/alpha'],
+    ]) {
+      assert.equal(await status(method, p, method === 'GET' ? undefined : {}), 403, `${method} ${p}`);
+    }
+    assert.equal((await b.call('GET', '/api/transfer', undefined, frin)).status, 403);
+    assert.equal((await b.call('GET', '/api/auth/users', undefined, frin)).status, 403);
+    assert.equal((await b.call('PATCH', `/api/auth/users/${id}`, { role: 'admin' }, frin)).status, 403);
+
+    // The console must not leak through the socket either
+    const ws = (await b.socket(frin))!;
+    const types: string[] = [];
+    ws.on('message', (d) => types.push(JSON.parse(d.toString()).type));
+    ws.send(JSON.stringify({ type: 'subscribe_console', serverId: 'alpha' }));
+    await new Promise((r) => setTimeout(r, 200));
+    assert.ok(!types.includes('server:console_history'));
+
+    const closed = new Promise<number>((r) => ws.once('close', r));
+    assert.equal((await allow(['console', 'backups', 'nonsense'])).body.user.permissions.length, 2);
+    assert.equal(await closed, 4401, 'an open panel learns about the change');
+    assert.equal(await status('GET', '/alpha/console'), 200);
+    assert.equal(await status('POST', '/alpha/start', {}), 403);
+    assert.equal(await status('PATCH', '/alpha', { backupSchedule: null }), 200);
+    assert.equal(await status('PATCH', '/alpha', { backupSchedule: null, name: 'x' }), 403);
+
+    assert.equal((await b.call('PATCH', `/api/auth/users/${id}`, { role: 'operator' }, admin)).status, 400);
+    const me = (await b.call('GET', '/api/auth/status', undefined, admin)).body.user.sub;
+    const demote = { role: 'operator', permissions: [] };
+    assert.equal((await b.call('PATCH', `/api/auth/users/${me}`, demote, admin)).status, 400);
   });
 
   await t.test('removing a user ends their sessions and open sockets', async () => {
@@ -190,4 +242,31 @@ test('in the phone apps only the app itself counts as local', async () => {
   } finally {
     await phone.stop();
   }
+});
+
+test('a route nobody listed is left to admins', () => {
+  assert.equal(requirementFor('GET', '/api/servers/a/something-new'), 'admin');
+  assert.equal(requirementFor('POST', '/api/system/something-new'), 'admin');
+  assert.equal(requirementFor('GET', '/api/transfer'), 'admin');
+  assert.equal(requirementFor('PUT', '/api/servers/a/content/settings'), 'admin');
+  assert.deepEqual(requirementFor('HEAD', '/api/servers/a/files/download'), ['files']);
+});
+
+test('every route an operator had stays reachable with all permissions', () => {
+  // Old accounts have no list and get everything, so no route may fall back to admins unnoticed
+  const dir = new URL('../src/routes/', import.meta.url);
+  const all = new Set<string>(PERMISSIONS);
+  const used = new Set<string>();
+  const files = ['servers', 'options', 'logs', 'players', 'files', 'worlds', 'content', 'backups', 'tunnels'];
+  for (const name of files) {
+    const source = fs.readFileSync(new URL(`${name}.ts`, dir), 'utf-8');
+    for (const [, method, route] of source.matchAll(/Routes\.(get|post|put|patch|delete)\('([^']+)'/g)) {
+      const p = `/api/servers${route === '/' ? '' : route.replace(/:\w+/g, 'x')}`;
+      const needed = requirementFor(method.toUpperCase(), p);
+      if (needed === 'admin') assert.equal(p, '/api/servers/x/content/settings', `${method} ${p}`);
+      else if (needed !== 'signed-in') needed.forEach((n) => used.add(n));
+    }
+  }
+  used.add('storage');
+  assert.deepEqual([...used].sort(), [...all].sort());
 });

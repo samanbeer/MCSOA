@@ -19,6 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useAccess } from '../access';
 import { api } from '../api';
 import { ConnectModal } from '../components/ConnectModal';
 import { EulaModal } from '../components/EulaModal';
@@ -45,6 +46,7 @@ export function DashboardPage({
   onNavigate,
   onServerUpdated,
 }: DashboardPageProps) {
+  const { can, canOpen } = useAccess();
   const [connectOpen, setConnectOpen] = useState(false);
   const [eulaOpen, setEulaOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -55,6 +57,12 @@ export function DashboardPage({
   const isRunning = server.status === 'online' || server.status === 'starting';
   const isBusyState =
     server.status === 'installing' || server.status === 'stopping';
+
+  const crashAction = server.crashDiagnosis?.action;
+  const canFixCrash =
+    crashAction === 'disable_mod'
+      ? can('content') && can('start')
+      : canOpen(crashAction === 'open_console' ? 'console' : 'options');
 
   const handleCopy = () => {
     void navigator.clipboard?.writeText(server.address);
@@ -257,7 +265,7 @@ export function DashboardPage({
 
           <button
             className="btn-green"
-            disabled={fixingCrash}
+            disabled={fixingCrash || !canFixCrash}
             onClick={() => void handleAutoFixCrash()}
           >
             {fixingCrash && <Loader2 size={14} className="spin" />}
@@ -294,7 +302,7 @@ export function DashboardPage({
             <Plug size={14} />
             Connect
           </button>
-          {!server.publicDomain && (
+          {!server.publicDomain && can('tunnel') && (
             <button
               className="connect-pill"
               style={{
@@ -309,7 +317,7 @@ export function DashboardPage({
             </button>
           )}
         </div>
-        {!server.publicDomain && (
+        {!server.publicDomain && can('tunnel') && (
           <div
             style={{
               marginTop: 8,
@@ -356,7 +364,8 @@ export function DashboardPage({
           <button
             className="btn-start-big"
             onClick={handleStart}
-            disabled={busy || isBusyState}
+            disabled={busy || isBusyState || !can('start')}
+            title={can('start') ? undefined : 'You do not have permission to start the server'}
           >
             <Power size={24} strokeWidth={2.8} />
             Start
@@ -366,7 +375,7 @@ export function DashboardPage({
             <button
               className="btn-stop-big"
               onClick={handleStop}
-              disabled={busy}
+              disabled={busy || !can('stop')}
             >
               <Square size={18} fill="currentColor" />
               Stop
@@ -374,7 +383,7 @@ export function DashboardPage({
             <button
               className="btn-restart-big"
               onClick={handleRestart}
-              disabled={busy}
+              disabled={busy || !can('stop')}
             >
               <RotateCw size={18} />
               Restart
@@ -418,6 +427,7 @@ export function DashboardPage({
             <button
               type="button"
               className="ex-stat-widget"
+              disabled={!canOpen('players')}
               onClick={() => onNavigate('players')}
               title={
                 server.playerNames.length > 0
@@ -537,7 +547,7 @@ export function DashboardPage({
           <button
             className="btn-green"
             onClick={() => onNavigate('software')}
-            disabled={isRunning || isBusyState}
+            disabled={isRunning || isBusyState || !can('software')}
           >
             <Shuffle size={14} />
             Change
@@ -570,7 +580,7 @@ export function DashboardPage({
           <button
             className="btn-green"
             onClick={() => onNavigate('software')}
-            disabled={isRunning || isBusyState}
+            disabled={isRunning || isBusyState || !can('software')}
           >
             <Shuffle size={14} />
             Change
@@ -581,6 +591,7 @@ export function DashboardPage({
             <span>Automatic updates</span>
             <select
               value={server.autoUpdate}
+              disabled={!can('options')}
               onChange={(e) =>
                 handleAutoUpdateChange(
                   e.target.value as 'ask' | 'auto' | 'off'
@@ -599,7 +610,7 @@ export function DashboardPage({
               </span>
               <button
                 className="btn-green"
-                disabled={isRunning || isBusyState}
+                disabled={isRunning || isBusyState || !can('software')}
                 title={isRunning ? 'Stop the server to update' : undefined}
                 onClick={() => void handleInstallUpdate()}
               >
@@ -708,7 +719,11 @@ export function DashboardPage({
             {server.memoryMb} MB RAM &nbsp;·&nbsp; Port {server.port} &nbsp;·&nbsp;
             Java {server.javaVersion ?? server.requiredJava}
           </span>
-          <button className="btn-green" onClick={() => onNavigate('options')}>
+          <button
+            className="btn-green"
+            onClick={() => onNavigate('options')}
+            disabled={!canOpen('options')}
+          >
             <SlidersHorizontal size={14} />
             Options
           </button>
@@ -719,6 +734,7 @@ export function DashboardPage({
             <input
               type="checkbox"
               checked={Boolean(server.autoRestart)}
+              disabled={!can('options')}
               onChange={(e) => void handleAutoRestartChange(e.target.checked)}
             />
           </label>

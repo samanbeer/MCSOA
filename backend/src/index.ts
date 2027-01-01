@@ -4,12 +4,15 @@ import { Hono } from 'hono';
 import { detectSystemJava } from './javaManager.js';
 import { relayClient } from './relayClient.js';
 import {
+  type Access,
   accessRoutes,
   authMiddleware,
   ensureSetupCode,
   extractToken,
   isLanAccessAllowed,
+  resolveAccess,
   resolveRole,
+  setAccessChangeListener,
 } from './routes/access.js';
 import { startBackupScheduler } from './backupScheduler.js';
 import { backupsRoutes } from './routes/backups.js';
@@ -194,9 +197,14 @@ interface WsSession {
 // Sessions are checked on every use, so signing out users or enabling login cuts open sockets off
 const wsSessions = new WeakMap<WsClient, WsSession>();
 
-function getWsRole(client: WsClient) {
+function getWsAccess(client: WsClient) {
   const session = wsSessions.get(client);
-  return session ? resolveRole(session.isLocal, session.token) : null;
+  return session ? resolveAccess(session.isLocal, session.token) : null;
+}
+
+/** Viewers have no list of permissions: they may read the console, but not write to it. */
+function mayReadConsole(access: Access): boolean {
+  return access.role === 'viewer' || Boolean(access.permissions?.includes('console'));
 }
 
 function dropWsClient(client: WsClient): void {
@@ -214,10 +222,12 @@ function broadcastEvent(event: WsEvent): void {
   if (wsClients.size === 0) return;
   const payload = JSON.stringify(event);
   for (const client of wsClients) {
-    if (!getWsRole(client)) {
+    const access = getWsAccess(client);
+    if (!access) {
       dropWsClient(client);
       continue;
     }
+    if (event.type === 'server:console' && !mayReadConsole(access)) continue;
     try {
       client.send(payload);
     } catch {
@@ -227,8 +237,8 @@ function broadcastEvent(event: WsEvent): void {
 }
 
 function handleClientMessage(client: WsClient, raw: string): void {
-  const role = getWsRole(client);
-  if (!role) {
+  const access = getWsAccess(client);
+  if (!access) {
     dropWsClient(client);
     return;
   }
@@ -238,6 +248,7 @@ function handleClientMessage(client: WsClient, raw: string): void {
       serverId?: string;
       command?: string;
     };
+    if (!mayReadConsole(access)) return;
     if (msg.type === 'subscribe_console' && msg.serverId) {
       const lines = serverManager.getConsoleHistory(msg.serverId);
       const reply: WsEvent = {
@@ -246,7 +257,7 @@ function handleClientMessage(client: WsClient, raw: string): void {
         lines,
       };
       client.send(JSON.stringify(reply));
-    } else if (msg.type === 'command' && role !== 'viewer' && msg.serverId && msg.command) {
+    } else if (msg.type === 'command' && access.role !== 'viewer' && msg.serverId && msg.command) {
       serverManager.sendCommand(msg.serverId, msg.command);
     }
   } catch {
@@ -255,6 +266,10 @@ function handleClientMessage(client: WsClient, raw: string): void {
 }
 
 serverManager.onEvent(broadcastEvent);
+// The panel asks again what it may show when its socket is closed this way
+setAccessChangeListener(() => {
+  for (const client of wsClients) if (wsSessions.get(client)?.token) dropWsClient(client);
+});
 relayClient.setChangeListener((serverId) => serverManager.refreshServer(serverId));
 relayClient.initAllFromStore();
 startSystemSampler((stats, point) => {

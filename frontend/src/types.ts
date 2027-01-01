@@ -256,11 +256,30 @@ export interface BackupInfo {
   createdAt: string;
 }
 
+export type Permission =
+  | 'start'
+  | 'stop'
+  | 'console'
+  | 'log'
+  | 'players'
+  | 'options'
+  | 'tunnel'
+  | 'create'
+  | 'delete'
+  | 'storage'
+  | 'files'
+  | 'worlds'
+  | 'content'
+  | 'backups'
+  | 'software';
+
 export interface AuthUser {
   id?: string;
   sub?: string;
   username: string;
   role: 'admin' | 'operator' | 'viewer';
+  /** Missing for viewers. */
+  permissions?: Permission[];
   createdAt?: string;
 }
 

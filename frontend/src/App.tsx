@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, getWsUrl } from './api';
+import { AccessContext, describeAccess } from './access';
 import { CreateServerModal } from './components/CreateServerModal';
 import { LoginScreen } from './components/LoginScreen';
 import { MobileBottomNav } from './components/MobileBottomNav';
@@ -21,6 +22,7 @@ import { TaskManagerPage } from './pages/TaskManagerPage';
 import { TunnelsPage } from './pages/TunnelsPage';
 import { WorldsPage } from './pages/WorldsPage';
 import type {
+  AuthUser,
   ConsoleLine,
   NavTab,
   ServerView,
@@ -59,6 +61,8 @@ function tabFromPath(pathname: string): NavTab | null {
 export default function App() {
   const [authRequired, setAuthRequired] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const access = useMemo(() => describeAccess(user), [user]);
 
   const [system, setSystem] = useState<SystemStats | null>(null);
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPoint[]>([]);
@@ -98,6 +102,7 @@ export default function App() {
       return;
     }
     setAuthRequired(false);
+    setUser(auth?.enabled ? auth.user : null);
 
     void api.getSystem().then(setSystem).catch(() => {});
     void api
@@ -348,6 +353,17 @@ export default function App() {
   }
 
   const renderMain = () => {
+    if (!access.canOpen(activeTab)) {
+      return (
+        <div className="page-container">
+          <div className="option-card">
+            You do not have permission to open this page. The admin of this panel can allow it under
+            Access.
+          </div>
+        </div>
+      );
+    }
+
     if (activeTab === 'taskmanager') {
       return (
         <TaskManagerPage
@@ -456,6 +472,7 @@ export default function App() {
   };
 
   return (
+    <AccessContext.Provider value={access}>
     <div className="app-shell">
       <TopBar
         system={system}
@@ -512,5 +529,6 @@ export default function App() {
         />
       )}
     </div>
+    </AccessContext.Provider>
   );
 }

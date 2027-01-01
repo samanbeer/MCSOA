@@ -1,5 +1,6 @@
 import { Power, RotateCw, Send, Square, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useAccess } from '../access';
 import { api } from '../api';
 import type { ConsoleLine, ServerView } from '../types';
 
@@ -22,6 +23,7 @@ export function ConsolePage({
   lines,
   onSendCommand,
 }: ConsolePageProps) {
+  const { can } = useAccess();
   const [command, setCommand] = useState('');
   const [history, setHistory] = useState<string[]>([]);
   const [historyIdx, setHistoryIdx] = useState(-1);
@@ -98,7 +100,7 @@ export function ConsolePage({
             <button
               className="btn-green"
               onClick={() => void api.startServer(server.id)}
-              disabled={server.status === 'installing'}
+              disabled={server.status === 'installing' || !can('start')}
             >
               <Power size={14} /> Start
             </button>
@@ -107,12 +109,14 @@ export function ConsolePage({
               <button
                 className="btn-danger"
                 onClick={() => void api.stopServer(server.id)}
+                disabled={!can('stop')}
               >
                 <Square size={13} /> Stop
               </button>
               <button
                 className="btn-dark"
                 onClick={() => void api.restartServer(server.id)}
+                disabled={!can('stop')}
               >
                 <RotateCw size={14} /> Restart
               </button>
@@ -122,6 +126,7 @@ export function ConsolePage({
           <button
             className="btn-outline"
             onClick={() => void api.clearConsole(server.id)}
+            disabled={!can('console')}
             title="Clear console view"
           >
             <Trash2 size={14} /> Clear
@@ -177,7 +182,7 @@ export function ConsolePage({
               ? 'Type a server command (e.g. list, say hello, op Player)...'
               : 'Server is offline — start it to send commands'
           }
-          disabled={!isRunning}
+          disabled={!isRunning || !can('console')}
         />
         <button
           type="submit"

@@ -5,6 +5,12 @@ import { promisify } from 'node:util';
 import type { Context, Next } from 'hono';
 import { Hono } from 'hono';
 import { LoginThrottle } from '../loginThrottle.js';
+import {
+  PERMISSIONS,
+  type Permission,
+  parsePermissions,
+  requirementFor,
+} from '../permissions.js';
 import { getRequestContext } from '../requestContext.js';
 import { DATA_DIR, ensureDataDirs } from '../store.js';
 import { detectLanIp } from '../system.js';
@@ -15,6 +21,8 @@ export interface StoredUser {
   id: string;
   username: string;
   role: UserRole;
+  /** What the admin allowed to an operator. Missing: everything, as before permissions existed. */
+  permissions?: Permission[];
   salt: string;
   hash: string;
   createdAt: string;
@@ -166,6 +174,34 @@ export interface Session {
   sub: string;
   username: string;
   role: UserRole;
+  /** Missing for viewers, who may look but not change anything. */
+  permissions?: Permission[];
+}
+
+function effectivePermissions(user: StoredUser): Permission[] | undefined {
+  if (user.role === 'viewer') return undefined;
+  return user.role === 'admin' || !user.permissions ? [...PERMISSIONS] : user.permissions;
+}
+
+function toSession(user: StoredUser): Session {
+  return {
+    sub: user.id,
+    username: user.username,
+    role: user.role,
+    permissions: effectivePermissions(user),
+  };
+}
+
+function describeUser(user: StoredUser) {
+  const { id, username, role, createdAt } = user;
+  return { id, username, role, createdAt, permissions: effectivePermissions(user) };
+}
+
+let onAccessChange = () => {};
+
+/** Called after the rights of somebody changed, so that open panels can adapt. */
+export function setAccessChangeListener(listener: () => void): void {
+  onAccessChange = listener;
 }
 
 export function verifyToken(token: string): Session | null {
@@ -187,7 +223,7 @@ export function verifyToken(token: string): Session | null {
     if (Date.now() > parsed.exp) return null;
     // The stored user decides, so deleting a user or changing a role applies at once
     const user = authConfig.users.find((u) => u.id === parsed.sub);
-    return user ? { sub: user.id, username: user.username, role: user.role } : null;
+    return user ? toSession(user) : null;
   } catch {
     return null;
   }
@@ -214,10 +250,18 @@ export function isLoginRequired(isLocal: boolean): boolean {
   return !isLocal || (authConfig.enabled && authConfig.users.length > 0);
 }
 
+const FULL_ACCESS: Access = { role: 'admin', permissions: [...PERMISSIONS] };
+
+export type Access = Pick<Session, 'role' | 'permissions'>;
+
 /** What a caller may do right now, or null when it has to sign in first. */
+export function resolveAccess(isLocal: boolean, token: string | null): Access | null {
+  if (!isLoginRequired(isLocal)) return FULL_ACCESS;
+  return token ? verifyToken(token) : null;
+}
+
 export function resolveRole(isLocal: boolean, token: string | null): UserRole | null {
-  if (!isLoginRequired(isLocal)) return 'admin';
-  return (token ? verifyToken(token)?.role : null) ?? null;
+  return resolveAccess(isLocal, token)?.role ?? null;
 }
 
 const PUBLIC_PATHS = new Set([
@@ -232,15 +276,6 @@ const PUBLIC_PATHS = new Set([
   '/api/transfer/peer/done',
 ]);
 
-/** Settings of the whole installation rather than of one Minecraft server. */
-function isAdminOnly(method: string, reqPath: string): boolean {
-  if (reqPath.startsWith('/api/auth/')) return true;
-  // A whole server leaves or enters this device, with its passwords and keys
-  if (/^\/api\/transfer(?:\/|$)/.test(reqPath)) return true;
-  if (method === 'GET') return false;
-  return reqPath === '/api/system/telemetry-settings' || reqPath.endsWith('/content/settings');
-}
-
 /**
  * What a viewer may read. Files, backups and world downloads are missing on purpose: they contain
  * passwords and keys of plugins, the RCON password and the like.
@@ -248,17 +283,31 @@ function isAdminOnly(method: string, reqPath: string): boolean {
 const VIEWER_PATHS =
   /^\/api\/(?:system(?:\/(?:telemetry|telemetry-settings|storage))?|software(?:\/[^/]+\/versions)?|servers(?:\/[^/]+(?:\/(?:console|logs(?:\/[^/]+)?|players|worlds|backups|tunnel|options|eula\/raw|content\/(?:installed|search|settings)))?)?)$/;
 
-/** Role of the caller of a route that already passed the middleware. */
-export function currentRole(c: Context): UserRole | null {
+/** Rights of the caller of a route that already passed the middleware. */
+export function currentAccess(c: Context): Access | null {
   const { isLocal } = getRequestContext(c.req.raw);
-  return resolveRole(isLocal, extractToken((name) => c.req.header(name)));
+  return resolveAccess(isLocal, extractToken((name) => c.req.header(name)));
+}
+
+/** Why a signed-in caller may not do this, or null when it may. */
+function refusal({ role, permissions }: Access, method: string, reqPath: string): string | null {
+  if (role === 'admin') return null;
+  if (role === 'viewer') {
+    if (method !== 'GET' && method !== 'HEAD') return 'Viewer role is read-only';
+    return VIEWER_PATHS.test(reqPath) ? null : 'Viewers cannot open or download files';
+  }
+  const needed = requirementFor(method, reqPath);
+  if (needed === 'signed-in') return null;
+  if (needed === 'admin') return 'Only an admin can do this';
+  return needed.some((p) => permissions?.includes(p))
+    ? null
+    : 'You do not have permission for this. Ask the admin of this panel.';
 }
 
 export async function authMiddleware(c: Context, next: Next) {
   if (PUBLIC_PATHS.has(c.req.path)) return next();
-  const { isLocal } = getRequestContext(c.req.raw);
-  const role = resolveRole(isLocal, extractToken((name) => c.req.header(name)));
-  if (!role) {
+  const access = currentAccess(c);
+  if (!access) {
     return c.json(
       {
         error: 'Authentication required',
@@ -268,16 +317,8 @@ export async function authMiddleware(c: Context, next: Next) {
       401
     );
   }
-  if (role === 'viewer' && c.req.method !== 'GET') {
-    return c.json({ error: 'Viewer role is read-only' }, 403);
-  }
-  if (role === 'viewer' && !VIEWER_PATHS.test(c.req.path)) {
-    return c.json({ error: 'Viewers cannot open or download files' }, 403);
-  }
-  if (role !== 'admin' && isAdminOnly(c.req.method, c.req.path)) {
-    return c.json({ error: 'Only an admin can manage access and app settings' }, 403);
-  }
-  return next();
+  const refused = refusal(access, c.req.method, c.req.path);
+  return refused ? c.json({ error: refused }, 403) : next();
 }
 
 export const accessRoutes = new Hono();
@@ -305,7 +346,7 @@ function startSession(c: Context, user: StoredUser) {
   return c.json({
     ok: true,
     token,
-    user: { sub: user.id, username: user.username, role: user.role },
+    user: toSession(user),
   });
 }
 
@@ -384,12 +425,7 @@ accessRoutes.get('/users', (c) => {
     allowLanAccess: isLanAccessAllowed(),
     isMobile: isMobileEnvironment(),
     lanIp: detectLanIp(),
-    users: authConfig.users.map((u) => ({
-      id: u.id,
-      username: u.username,
-      role: u.role,
-      createdAt: u.createdAt,
-    })),
+    users: authConfig.users.map(describeUser),
   });
 });
 
@@ -422,6 +458,7 @@ accessRoutes.post('/users', async (c) => {
     username?: string;
     password?: string;
     role?: UserRole;
+    permissions?: unknown;
   };
   const username = body.username?.trim();
   const password = body.password ?? '';
@@ -444,14 +481,37 @@ accessRoutes.post('/users', async (c) => {
   }
 
   const user = await createStoredUser(username, password, role);
+  const permissions = parsePermissions(body.permissions);
+  if (role === 'operator' && permissions) user.permissions = permissions;
   authConfig.users.push(user);
   if (isFirstUser && isLanAccessAllowed()) authConfig.enabled = true;
   saveAuth();
 
   return c.json({
     enabled: authConfig.enabled,
-    user: { id: user.id, username: user.username, role: user.role, createdAt: user.createdAt },
+    user: describeUser(user),
   });
+});
+
+/** Changes what a user may do. It applies at once, also to a panel that is already open. */
+accessRoutes.patch('/users/:id', async (c) => {
+  const user = authConfig.users.find((u) => u.id === c.req.param('id'));
+  if (!user) return c.json({ error: 'User not found' }, 404);
+  const body = (await c.req.json()) as { role?: UserRole; permissions?: unknown };
+  const { role } = body;
+  if (!role || !['admin', 'operator', 'viewer'].includes(role)) {
+    return c.json({ error: 'Invalid role' }, 400);
+  }
+  const permissions = parsePermissions(body.permissions);
+  if (role === 'operator' && !permissions) return c.json({ error: 'Invalid permissions' }, 400);
+  if (role !== 'admin' && !authConfig.users.some((u) => u !== user && u.role === 'admin')) {
+    return c.json({ error: 'At least one admin has to remain' }, 400);
+  }
+  user.role = role;
+  user.permissions = role === 'operator' ? permissions! : undefined;
+  saveAuth();
+  onAccessChange();
+  return c.json({ user: describeUser(user) });
 });
 
 accessRoutes.delete('/users/:id', (c) => {

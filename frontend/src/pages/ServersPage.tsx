@@ -1,6 +1,7 @@
 import { Download, Plus, Power, Server, Smartphone, Square, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useAccess } from '../access';
 import { api } from '../api';
 import { MoveServerModal } from '../components/MoveServerModal';
 import { ReceiveServerModal } from '../components/ReceiveServerModal';
@@ -19,6 +20,7 @@ export function ServersPage({
   onOpenCreate,
   onDeleted,
 }: ServersPageProps) {
+  const { can, isAdmin } = useAccess();
   const [movingId, setMovingId] = useState<string | null>(null);
   const [receiving, setReceiving] = useState(false);
   const moving = servers.find((s) => s.id === movingId);
@@ -47,18 +49,22 @@ export function ServersPage({
       <div className="page-header">
         <h1 className="page-title">Servers</h1>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            className="btn-outline"
-            onClick={() => setReceiving(true)}
-            title="Move a server here from another device"
-          >
-            <Download size={16} />
-            Receive
-          </button>
-          <button className="btn-green" onClick={onOpenCreate}>
-            <Plus size={16} />
-            Create Server
-          </button>
+          {isAdmin && (
+            <button
+              className="btn-outline"
+              onClick={() => setReceiving(true)}
+              title="Move a server here from another device"
+            >
+              <Download size={16} />
+              Receive
+            </button>
+          )}
+          {can('create') && (
+            <button className="btn-green" onClick={onOpenCreate}>
+              <Plus size={16} />
+              Create Server
+            </button>
+          )}
         </div>
       </div>
 
@@ -88,10 +94,12 @@ export function ServersPage({
             Create your first local Minecraft server with Vanilla, Paper, or
             Fabric — Java and server files will be set up automatically.
           </p>
-          <button className="btn-green" onClick={onOpenCreate}>
-            <Plus size={16} />
-            Create Your First Server
-          </button>
+          {can('create') && (
+            <button className="btn-green" onClick={onOpenCreate}>
+              <Plus size={16} />
+              Create Your First Server
+            </button>
+          )}
         </div>
       ) : (
         <div className="servers-grid">
@@ -147,36 +155,42 @@ export function ServersPage({
                   >
                     {s.status}
                   </span>
-                  <button
-                    className={running ? 'btn-danger' : 'btn-green'}
-                    onClick={(e) => handleQuickPower(e, s)}
-                    disabled={
-                      s.status === 'installing' || s.status === 'stopping'
-                    }
-                    title={running ? 'Stop server' : 'Start server'}
-                  >
-                    {running ? <Square size={14} /> : <Power size={14} />}
-                    {running ? 'Stop' : 'Start'}
-                  </button>
-                  <button
-                    className="btn-dark"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMovingId(s.id);
-                    }}
-                    disabled={s.status === 'installing' || s.status === 'stopping'}
-                    title="Move to another device"
-                  >
-                    <Smartphone size={14} />
-                    Move
-                  </button>
-                  <button
-                    className="btn-dark"
-                    onClick={(e) => handleDelete(e, s)}
-                    title="Delete server"
-                  >
-                    <Trash2 size={14} color="#f87171" />
-                  </button>
+                  {can(running ? 'stop' : 'start') && (
+                    <button
+                      className={running ? 'btn-danger' : 'btn-green'}
+                      onClick={(e) => handleQuickPower(e, s)}
+                      disabled={
+                        s.status === 'installing' || s.status === 'stopping'
+                      }
+                      title={running ? 'Stop server' : 'Start server'}
+                    >
+                      {running ? <Square size={14} /> : <Power size={14} />}
+                      {running ? 'Stop' : 'Start'}
+                    </button>
+                  )}
+                  {isAdmin && (
+                    <button
+                      className="btn-dark"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMovingId(s.id);
+                      }}
+                      disabled={s.status === 'installing' || s.status === 'stopping'}
+                      title="Move to another device"
+                    >
+                      <Smartphone size={14} />
+                      Move
+                    </button>
+                  )}
+                  {can('delete') && (
+                    <button
+                      className="btn-dark"
+                      onClick={(e) => handleDelete(e, s)}
+                      title="Delete server"
+                    >
+                      <Trash2 size={14} color="#f87171" />
+                    </button>
+                  )}
                 </div>
               </div>
             );

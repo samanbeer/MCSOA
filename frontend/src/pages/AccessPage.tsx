@@ -1,7 +1,8 @@
-import { Activity, KeyRound, Plus, Shield, Trash2, Wifi } from 'lucide-react';
+import { Activity, KeyRound, Plus, Shield, Wifi } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import type { AuthUser } from '../types';
+import { UserCard } from '../components/UserCard';
+import type { AuthUser, Permission } from '../types';
 
 interface AccessPageProps {
   onLoginRequired?: () => void;
@@ -17,6 +18,7 @@ export function AccessPage({ onLoginRequired }: AccessPageProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<AuthUser['role']>('admin');
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
@@ -31,6 +33,7 @@ export function AccessPage({ onLoginRequired }: AccessPageProps) {
       setIsMobile(res.isMobile);
       setLanIp(res.lanIp);
       setUsers(res.users);
+      setRole(res.users.length > 0 ? 'operator' : 'admin');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -52,6 +55,7 @@ export function AccessPage({ onLoginRequired }: AccessPageProps) {
         return;
       }
       await load();
+      if (res.user.role === 'operator') setEditingId(res.user.id ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -96,6 +100,17 @@ export function AccessPage({ onLoginRequired }: AccessPageProps) {
     try {
       const res = await api.setTelemetryEnabled(!telemetryEnabled);
       setTelemetryEnabled(res.enabled);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleSaveUser = async (id: string, nextRole: AuthUser['role'], permissions: Permission[]) => {
+    setError(null);
+    try {
+      await api.updateUser(id, nextRole, permissions);
+      setEditingId(null);
+      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -209,9 +224,9 @@ export function AccessPage({ onLoginRequired }: AccessPageProps) {
             value={role}
             onChange={(e) => setRole(e.target.value as AuthUser['role'])}
           >
-            <option value="admin">Admin (Full Control)</option>
-            <option value="operator">Operator (Manage Servers)</option>
-            <option value="viewer">Viewer (Read-Only)</option>
+            <option value="operator">Custom (choose permissions)</option>
+            <option value="viewer">Viewer (can only look)</option>
+            <option value="admin">Admin (everything)</option>
           </select>
           <button type="submit" className="btn-green">
             <Plus size={15} /> Add User
@@ -225,32 +240,15 @@ export function AccessPage({ onLoginRequired }: AccessPageProps) {
             </div>
           ) : (
             users.map((u) => (
-              <div key={u.id} className="option-card">
-                <div>
-                  <div className="option-label">
-                    {u.username}{' '}
-                    <span
-                      style={{
-                        fontSize: 11.5,
-                        background: '#eefbf0',
-                        color: '#198a22',
-                        padding: '2px 8px',
-                        borderRadius: 999,
-                        marginLeft: 6,
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      {u.role}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  className="btn-danger"
-                  onClick={() => u.id && void handleDelete(u.id)}
-                >
-                  <Trash2 size={14} /> Remove
-                </button>
-              </div>
+              <UserCard
+                key={u.id}
+                user={u}
+                editing={editingId === u.id}
+                onEdit={() => setEditingId(u.id ?? null)}
+                onClose={() => setEditingId(null)}
+                onSave={(nextRole, permissions) => handleSaveUser(u.id!, nextRole, permissions)}
+                onDelete={() => void handleDelete(u.id!)}
+              />
             ))
           )}
         </div>

@@ -7,6 +7,7 @@ import type {
   FileEntry,
   InstalledContentItem,
   LogFileInfo,
+  Permission,
   PlayersData,
   ReceiveStatus,
   SendStatus,
@@ -108,7 +109,13 @@ export const api = {
   createUser: (username: string, password: string, role: AuthUser['role']) =>
     request<{ user: AuthUser; enabled: boolean }>('/api/auth/users', {
       method: 'POST',
-      body: JSON.stringify({ username, password, role }),
+      // A new user may do nothing until the admin picks what to allow
+      body: JSON.stringify({ username, password, role, permissions: [] }),
+    }),
+  updateUser: (id: string, role: AuthUser['role'], permissions: Permission[]) =>
+    request<{ user: AuthUser }>(`/api/auth/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role, permissions }),
     }),
   deleteUser: (id: string) =>
     request<{ ok: boolean; enabled: boolean }>(`/api/auth/users/${id}`, {

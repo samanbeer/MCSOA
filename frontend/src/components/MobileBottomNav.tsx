@@ -6,6 +6,7 @@ import {
   SlidersHorizontal,
   Terminal,
 } from 'lucide-react';
+import { useAccess } from '../access';
 import type { NavTab } from '../types';
 
 interface MobileBottomNavProps {
@@ -19,6 +20,7 @@ export function MobileBottomNav({
   hasServer,
   onSelectTab,
 }: MobileBottomNavProps) {
+  const { canOpen } = useAccess();
   const isAndroidApp =
     typeof window !== 'undefined' && Boolean(window.McsoaAndroid?.isAndroidApp?.());
 
@@ -40,7 +42,7 @@ export function MobileBottomNav({
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Quick navigation">
-      {items.map((item) => {
+      {items.filter((item) => canOpen(item.id)).map((item) => {
         const disabled = item.requiresServer && !hasServer;
         const active = activeTab === item.id;
         return (

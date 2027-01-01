@@ -17,6 +17,7 @@ import {
   Terminal,
   Users,
 } from 'lucide-react';
+import { useAccess } from '../access';
 import { SUPPORT_URL } from './SupportCard';
 import type { NavTab, ServerView } from '../types';
 
@@ -48,6 +49,7 @@ export function Sidebar({
   onCloseMobile,
   onSelectTab,
 }: SidebarProps) {
+  const { canOpen } = useAccess();
   const serverItems: Array<{
     id: NavTab;
     label: string;
@@ -140,7 +142,7 @@ export function Sidebar({
 
       <nav className="sidebar-nav">
         {server &&
-          serverItems.map((item) => (
+          serverItems.filter((item) => canOpen(item.id)).map((item) => (
             <div key={item.id}>
               {item.dividerBefore && <div className="sidebar-divider" />}
               <button

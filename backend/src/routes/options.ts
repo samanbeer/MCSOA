@@ -6,7 +6,7 @@ import {
   readServerProperties,
   writeServerProperties,
 } from '../properties.js';
-import { currentRole } from './access.js';
+import { currentAccess } from './access.js';
 import { AIKAR_FLAGS, serverManager } from '../serverManager.js';
 import { getServerDir, store } from '../store.js';
 
@@ -38,7 +38,7 @@ optionsRoutes.get('/:id/options', (c) => {
   if (!cfg) return c.json({ error: 'Server not found' }, 404);
 
   const properties = readServerProperties(getServerDir(id), cfg.port, cfg.name);
-  if (currentRole(c) === 'viewer') {
+  if (currentAccess(c)?.role === 'viewer') {
     for (const key of Object.keys(properties)) {
       if (/password|secret|token/i.test(key)) delete properties[key];
     }

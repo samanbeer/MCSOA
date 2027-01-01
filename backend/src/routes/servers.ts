@@ -5,6 +5,7 @@ import { writeEulaFile } from '../properties.js';
 import { serverManager } from '../serverManager.js';
 import { getServerDir, store } from '../store.js';
 import type { BackupSchedule, ServerConfig, SoftwareId } from '../types.js';
+import { currentAccess } from './access.js';
 
 export const serversRoutes = new Hono();
 
@@ -73,6 +74,15 @@ serversRoutes.patch('/:id', async (c) => {
     boost?: boolean;
     backupSchedule?: BackupSchedule | null;
   };
+
+  const { backupSchedule, ...settings } = body;
+  const allowed = currentAccess(c)?.permissions ?? [];
+  if (
+    (backupSchedule !== undefined && !allowed.includes('backups')) ||
+    (Object.keys(settings).length > 0 && !allowed.includes('options'))
+  ) {
+    return c.json({ error: 'You do not have permission to change this setting' }, 403);
+  }
 
   const patch: Partial<ServerConfig> = {};
   if (body.name?.trim()) patch.name = body.name.trim();

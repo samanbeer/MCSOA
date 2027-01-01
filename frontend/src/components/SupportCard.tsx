@@ -7,10 +7,10 @@ export function SupportCard() {
   return (
     <div className="option-card" style={{ margin: '20px 0' }}>
       <div style={{ flex: '1 1 260px' }}>
-        <div className="option-label">MCSOA is free for you, but not for me</div>
+        <div className="option-label">Enjoying MCSOA?</div>
         <div className="option-desc">
-          I pay for the server and the domain behind the free public addresses myself. If MCSOA is
-          useful to you, €1 is more than enough.
+          Thank you for using it! If you like, you can help me keep the free public addresses
+          running. €1 is more than enough, and it is perfectly fine if you would rather not.
         </div>
       </div>
       <a className="btn-green" href={SUPPORT_URL} target="_blank" rel="noreferrer">

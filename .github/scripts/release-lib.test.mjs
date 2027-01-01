@@ -19,6 +19,12 @@ if (verb === 'create') fs.mkdirSync(dir, { recursive: true });
 else if (!fs.existsSync(dir)) process.exit(1);
 else if (verb === 'view') console.log(JSON.stringify({ assets: fs.readdirSync(dir).map((name) => ({ name })) }));
 else if (verb === 'upload') {
+  // GitHub refuses an upload that collides with another one
+  const refuse = path.join(process.env.FAKE_RELEASES, 'refuse-manifest');
+  if (rest[0].endsWith('update-manifest.json') && fs.existsSync(refuse)) {
+    fs.rmSync(refuse);
+    process.exit(1);
+  }
   // GitHub has no replace: --clobber deletes the asset and the file is missing for a while
   const dest = path.join(dir, path.basename(rest[0]));
   fs.rmSync(dest, { force: true });
@@ -90,6 +96,15 @@ test('a manifest that is being replaced is not taken for a missing one', async (
   fs.writeFileSync(path.join(releases, 'pending.json'), '{"coreUrl":"kept"}');
   await script('publish-manifest.mjs', ['apk', 'apkVersionCode:=7']);
   assert.deepEqual(manifest('core-latest'), { coreUrl: 'kept', ipaBuildNumber: 6, apkVersionCode: 7 });
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('an upload that collides with another run is repeated', async () => {
+  const { root, releases, script, manifest } = setup();
+  fs.writeFileSync(path.join(releases, 'core-latest', 'update-manifest.json'), '{"coreVersion":"v1"}');
+  fs.writeFileSync(path.join(releases, 'refuse-manifest'), '');
+  await script('publish-manifest.mjs', ['ios', 'ipaBuildNumber:=9']);
+  assert.deepEqual(manifest('core-latest'), { coreVersion: 'v1', ipaBuildNumber: 9 });
   fs.rmSync(root, { recursive: true, force: true });
 });
 

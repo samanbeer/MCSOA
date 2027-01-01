@@ -87,7 +87,12 @@ export async function publishPart(tag, name, part, { workDir, settleMs = 8000, a
     }
     Object.assign(merged, part);
     if (current && JSON.stringify(current) === JSON.stringify(merged)) return merged;
-    gh('release', 'upload', tag, writeJson(path.join(dir, MANIFEST), merged), '--clobber');
+    try {
+      gh('release', 'upload', tag, writeJson(path.join(dir, MANIFEST), merged), '--clobber');
+    } catch (err) {
+      if (attempt === attempts - 1) throw err;
+      // GitHub refuses one of two uploads at the same moment; the next round compares and retries
+    }
     await sleep(settleMs + Math.random() * settleMs);
   }
   throw new Error('The update manifest kept being overwritten by other runs');

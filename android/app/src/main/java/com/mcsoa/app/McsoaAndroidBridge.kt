@@ -164,6 +164,15 @@ class McsoaAndroidBridge(
     fun stopMcsoa() = activity.runOnUiThread { actions.stop() }
 
     @JavascriptInterface
+    fun isPowerSaveMode(): Boolean =
+        (activity.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode
+
+    @JavascriptInterface
+    fun openAppList() = activity.runOnUiThread {
+        openSettings(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
+    }
+
+    @JavascriptInterface
     fun clearAndroidCache(): String {
         val cacheDir = activity.cacheDir
         val before = storage.dirSize(cacheDir)

@@ -1,6 +1,7 @@
 import { Info, Loader2, Plus, Smartphone, Unlock, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { ConnectionCheck } from './ConnectionCheck';
 import type { ServerView, SoftwareId, SoftwareVersion } from '../types';
 
 interface CreateServerModalProps {
@@ -130,6 +131,8 @@ export function CreateServerModal({
               autoFocus
             />
           </div>
+
+          <ConnectionCheck />
 
           {/* Bedrock Crossplay Toggle */}
           <label

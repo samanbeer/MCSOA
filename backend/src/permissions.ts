@@ -33,6 +33,7 @@ const READ = /^GET$/;
 /** The first match decides. Under /api/servers/<id> the path starts after the id. */
 const SERVER_RULES: Array<[RegExp, RegExp, Requirement]> = [
   [READ, /^(?:\/eula\/raw)?$/, 'signed-in'],
+  [READ, /^\/slowness$/, 'signed-in'],
   [/^PATCH$/, /^$/, ['options', 'backups']], // The route checks each setting
   [/^DELETE$/, /^$/, ['delete']],
   [/^POST$/, /^\/(?:start|eula)$/, ['start']],
@@ -57,7 +58,7 @@ const PANEL_RULES: Array<[RegExp, RegExp, Requirement]> = [
   [READ, /^\/api\/servers$/, 'signed-in'],
   [/^POST$/, /^\/api\/servers$/, ['create']],
   [READ, /^\/api\/software(?:\/|$)/, 'signed-in'],
-  [READ, /^\/api\/system(?:\/telemetry|\/telemetry-settings)?$/, 'signed-in'],
+  [READ, /^\/api\/system(?:\/telemetry|\/telemetry-settings|\/connection)?$/, 'signed-in'],
   [ANY_METHOD, /^\/api\/system\/storage(?:\/|$)/, ['storage']],
 ];
 

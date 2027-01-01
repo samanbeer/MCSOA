@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { writeEulaFile } from '../properties.js';
 import { serverManager } from '../serverManager.js';
+import { diagnose } from '../slowness.js';
 import { getServerDir, store } from '../store.js';
 import type { BackupSchedule, ServerConfig, SoftwareId } from '../types.js';
 import { currentAccess } from './access.js';
@@ -133,6 +134,12 @@ serversRoutes.delete('/:id', async (c) => {
   const deleted = await serverManager.deleteServer(id);
   if (!deleted) return c.json({ error: 'Server not found' }, 404);
   return c.json({ ok: true });
+});
+
+serversRoutes.get('/:id/slowness', (c) => {
+  const id = c.req.param('id');
+  if (!store.has(id)) return c.json({ error: 'Server not found' }, 404);
+  return c.json(diagnose(id));
 });
 
 serversRoutes.get('/:id/eula/raw', (c) => {

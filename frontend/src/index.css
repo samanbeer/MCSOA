@@ -1290,6 +1290,8 @@ input[type='range']::-webkit-slider-thumb:hover {
 }
 
 .modal-body {
+  max-height: calc(100dvh - 160px);
+  overflow-y: auto;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -1523,6 +1525,118 @@ input[type='range']::-webkit-slider-thumb:hover {
 
 .transfer-body p {
   margin: 0;
+}
+
+.connection-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.connection-check > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.connection-check > div {
+  flex: 1;
+}
+
+.connection-check small {
+  display: block;
+  font-size: 12.5px;
+  color: #4b5563;
+}
+
+.connection-check p {
+  margin: 3px 0 0;
+}
+
+.connection-check button {
+  padding: 4px;
+  border: none;
+  background: none;
+  color: #4b5563;
+}
+
+.connection-check.good > svg {
+  color: #1f8f2a;
+}
+
+.connection-check.fair {
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+
+.connection-check.bad {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.slow-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  margin-bottom: 18px;
+}
+
+.slow-bar.slow {
+  padding: 12px 16px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #78350f;
+}
+
+.slow-notice {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #ecfdf3;
+  color: #14622a;
+  font-weight: 600;
+}
+
+.slow-cause {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: var(--bg-subtle);
+}
+
+.slow-apps-head,
+.slow-app {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.slow-app {
+  padding: 9px 0;
+  border-top: 1px solid var(--border-light);
+}
+
+.slow-app strong,
+.slow-app small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.slow-app small,
+.slow-app > span {
+  font-size: 12.5px;
+  color: #5f6670;
 }
 
 .transfer-note {

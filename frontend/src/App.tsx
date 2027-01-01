@@ -32,6 +32,8 @@ import type {
   WsEvent,
 } from './types';
 
+const NO_SAMPLES: TpsSample[] = [];
+
 const VALID_TABS: NavTab[] = [
   'servers',
   'server',
@@ -409,6 +411,7 @@ export default function App() {
           <DashboardPage
             server={selectedServer}
             system={system}
+            tpsSamples={tpsHistories[selectedServer.id] ?? NO_SAMPLES}
             onNavigate={navigateTab}
             onServerUpdated={handleServerUpdated}
           />

@@ -3,6 +3,7 @@ import type { AuthUser, NavTab, Permission } from './types';
 
 export interface Access {
   isAdmin: boolean;
+  isViewer: boolean;
   /** May change things that need this permission. */
   can: (permission: Permission) => boolean;
   /** May open the page. Viewers may look at most of them without changing anything. */
@@ -29,6 +30,7 @@ export function describeAccess(user: AuthUser | null): Access {
     isAdmin || Boolean(user.permissions?.includes(permission));
   return {
     isAdmin,
+    isViewer: user?.role === 'viewer',
     can,
     canOpen: (tab) => {
       if (tab === 'access') return isAdmin;

@@ -2,17 +2,20 @@ import type {
   AuthUser,
   BackupInfo,
   BackupSchedule,
+  Connection,
   ConsoleLine,
   ContentHit,
   FileEntry,
   InstalledContentItem,
   LogFileInfo,
   Permission,
+  PhoneApp,
   PlayersData,
   ReceiveStatus,
   SendStatus,
   ServerOptionsResponse,
   ServerView,
+  Slowness,
   SoftwareId,
   SoftwareInfo,
   SoftwareVersion,
@@ -72,6 +75,15 @@ export const api = {
   // System & Task Manager
   getSystem: () => request<SystemStats>('/api/system'),
   getTelemetry: () => request<TelemetryResponse>('/api/system/telemetry'),
+
+  getSlowness: (id: string) => request<Slowness>(`/api/servers/${id}/slowness`),
+  checkConnection: () => request<Connection>('/api/system/connection'),
+  getPhoneApps: () => request<{ available: boolean; apps: PhoneApp[] }>('/api/system/apps'),
+  stopPhoneApp: (name: string) =>
+    request<{ ok: boolean }>('/api/system/apps/stop', {
+      method: 'POST',
+      body: JSON.stringify({ package: name }),
+    }),
 
   // Auth / Access
   getAuthStatus: () =>

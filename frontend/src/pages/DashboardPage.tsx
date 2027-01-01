@@ -23,11 +23,13 @@ import { useAccess } from '../access';
 import { api } from '../api';
 import { ConnectModal } from '../components/ConnectModal';
 import { EulaModal } from '../components/EulaModal';
-import type { NavTab, ServerView, SystemStats } from '../types';
+import { SlowServerModal } from '../components/SlowServerModal';
+import type { NavTab, ServerView, SystemStats, TpsSample } from '../types';
 
 interface DashboardPageProps {
   server: ServerView;
   system: SystemStats | null;
+  tpsSamples: TpsSample[];
   onNavigate: (tab: NavTab) => void;
   onServerUpdated: (server: ServerView) => void;
 }
@@ -40,15 +42,20 @@ const SOFTWARE_LABELS: Record<ServerView['software'], string> = {
   neoforge: 'NeoForge',
 };
 
+const SLOW_TPS = 17;
+const SLOW_SAMPLES = 3;
+
 export function DashboardPage({
   server,
   system,
+  tpsSamples,
   onNavigate,
   onServerUpdated,
 }: DashboardPageProps) {
-  const { can, canOpen } = useAccess();
+  const { can, canOpen, isViewer } = useAccess();
   const [connectOpen, setConnectOpen] = useState(false);
   const [eulaOpen, setEulaOpen] = useState(false);
+  const [slowOpen, setSlowOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fixingCrash, setFixingCrash] = useState(false);
@@ -57,6 +64,13 @@ export function DashboardPage({
   const isRunning = server.status === 'online' || server.status === 'starting';
   const isBusyState =
     server.status === 'installing' || server.status === 'stopping';
+
+  // One slow moment is normal, so several measurements in a row have to agree
+  const lately = tpsSamples.slice(-SLOW_SAMPLES);
+  const isSlow =
+    server.status === 'online' &&
+    lately.length === SLOW_SAMPLES &&
+    lately.every((s) => s.tps < SLOW_TPS);
 
   const crashAction = server.crashDiagnosis?.action;
   const canFixCrash =
@@ -391,6 +405,15 @@ export function DashboardPage({
           </>
         )}
       </div>
+
+      {server.status === 'online' && !isViewer && (
+        <div className={`slow-bar ${isSlow ? 'slow' : ''}`}>
+          {isSlow && <strong>The server does not keep up.</strong>}
+          <button className={isSlow ? 'btn-dark' : 'btn-outline'} onClick={() => setSlowOpen(true)}>
+            <Gauge size={14} /> Why does it lag?
+          </button>
+        </div>
+      )}
 
       {/* Exaroton-style 4 Live Stat Widgets */}
       {(() => {
@@ -744,6 +767,7 @@ export function DashboardPage({
       {connectOpen && (
         <ConnectModal server={server} onClose={() => setConnectOpen(false)} />
       )}
+      {slowOpen && <SlowServerModal server={server} onClose={() => setSlowOpen(false)} />}
       {eulaOpen && (
         <EulaModal
           server={server}

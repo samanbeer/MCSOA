@@ -1,6 +1,9 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { checkConnection } from '../connectionCheck.js';
+import { canManageApps, listApps, stopApp } from '../phoneApps.js';
 import { resolveChild } from '../safePath.js';
 import { serverManager } from '../serverManager.js';
 import { DATA_DIR, RUNTIMES_DIR, getServerDir, store } from '../store.js';
@@ -91,6 +94,21 @@ systemRoutes.get('/telemetry', (c) => {
     history: getTelemetryHistory(),
     tps: serverManager.getAllTpsHistories(),
   });
+});
+
+systemRoutes.get('/connection', async (c) => c.json(await checkConnection()));
+
+// Only for admins: see permissions.ts
+systemRoutes.get('/apps', async (c) => {
+  if (!canManageApps()) return c.json({ available: false, apps: [] });
+  return c.json({ available: true, apps: await listApps(os.cpus().length || 8) });
+});
+
+systemRoutes.post('/apps/stop', async (c) => {
+  if (!canManageApps()) return c.json({ error: 'This needs the root mode' }, 400);
+  const body = (await c.req.json()) as { package?: string };
+  stopApp(String(body.package ?? ''));
+  return c.json({ ok: true });
 });
 
 systemRoutes.get('/telemetry-settings', (c) => {

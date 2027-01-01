@@ -359,6 +359,35 @@ export interface AndroidAppInfo {
   };
 }
 
+/** Possible reasons why a server lags. */
+export interface Slowness {
+  tps: number | null;
+  causes: Array<{ id: string; title: string; advice: string }>;
+  suggested: { viewDistance: number; simulationDistance: number };
+}
+
+export interface Ping {
+  ms: number;
+  jitter: number;
+  lostPercent: number;
+  rating: 'good' | 'fair' | 'bad';
+}
+
+export interface Connection {
+  router: Ping | null;
+  internet: Ping | null;
+  rating: Ping['rating'];
+  advice: string;
+}
+
+/** Another app on a rooted phone. */
+export interface PhoneApp {
+  package: string;
+  memoryMb: number;
+  cpuPercent: number;
+  canStop: boolean;
+}
+
 export interface McsoaAndroidBridgeApi {
   isAndroidApp(): boolean;
   getAppInfoJson(): string;
@@ -372,6 +401,8 @@ export interface McsoaAndroidBridgeApi {
   restartMcsoa(): void;
   stopMcsoa(): void;
   clearAndroidCache(): string;
+  isPowerSaveMode?(): boolean;
+  openAppList?(): void;
 }
 
 declare global {

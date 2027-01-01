@@ -188,7 +188,7 @@ Turn it off in the panel under **Access → Anonymous Usage Statistics**, or sta
 
 MCSOA is free for you, but not for me: I pay for the server and the domain behind the free public addresses myself. If it is useful to you, **€1 is more than enough**.
 
-**[Support MCSOA](https://www.mcsoa.party/support)**
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/K2V722WMAB)
 
 ---
 

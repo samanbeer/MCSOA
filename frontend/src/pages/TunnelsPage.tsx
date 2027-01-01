@@ -184,6 +184,8 @@ export function TunnelsPage({ server, onServerUpdated }: TunnelsPageProps) {
         )}
       </div>
 
+      <SupportCard />
+
       {/* Subdomain Setup Form */}
       <div className="options-section">
         <div className="options-section-title">
@@ -292,8 +294,6 @@ export function TunnelsPage({ server, onServerUpdated }: TunnelsPageProps) {
           </div>
         )}
       </div>
-
-      <SupportCard />
     </div>
   );
 }

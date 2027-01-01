@@ -2,5 +2,8 @@
   "installCommand": "",
   "buildCommand": "",
   "outputDirectory": "docs",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/support", "destination": "https://ko-fi.com/samanbeer", "permanent": false }
+  ]
 }

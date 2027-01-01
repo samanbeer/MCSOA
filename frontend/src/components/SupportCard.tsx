@@ -5,7 +5,7 @@ export const SUPPORT_URL = 'https://www.mcsoa.party/support';
 
 export function SupportCard() {
   return (
-    <div className="option-card" style={{ marginTop: 20 }}>
+    <div className="option-card" style={{ margin: '20px 0' }}>
       <div style={{ flex: '1 1 260px' }}>
         <div className="option-label">MCSOA is free for you, but not for me</div>
         <div className="option-desc">

@@ -74,6 +74,24 @@ async function readProcessMemoryMb(pid: number): Promise<number | null> {
   return null;
 }
 
+/** Colours and cursor movements for a terminal, which the web console would show as text. */
+const TERMINAL_CODES = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\^_])/g;
+
+export function cleanConsoleLine(raw: string): string {
+  return raw.replace(TERMINAL_CODES, '').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
+}
+
+/**
+ * Command that reports tick times. /tick came with Minecraft 1.20.3; before that only Paper has
+ * something similar, and other servers would answer with an error every few seconds.
+ */
+export function tickCommand(software: SoftwareId, version: string): string | null {
+  const [major = 0, minor = 0, patch = 0] = version.split(/[.-]/).map(Number);
+  const hasTick = major > 1 || minor > 20 || (minor === 20 && patch >= 3);
+  if (hasTick) return 'tick query';
+  return software === 'paper' ? 'tps' : null;
+}
+
 export const AIKAR_FLAGS =
   '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+UseStringDeduplication -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:SurvivorRatio=32 -Djava.net.preferIPv4Stack=true';
 
@@ -263,8 +281,10 @@ class ServerManager {
       const cfg = store.get(id);
       const state = this.getOrInitState(id);
       if ((!child && !isBridge) || !cfg || state.status !== 'online') return;
-      this.suppressTpsUntil.set(id, Date.now() + 1800);
-      const tpsCmd = cfg.software === 'paper' ? 'tps' : 'tick query';
+      const tpsCmd = tickCommand(cfg.software, cfg.version);
+      if (!tpsCmd) return;
+      // Until the next round: a busy phone may take seconds to answer
+      this.suppressTpsUntil.set(id, Date.now() + 7500);
       if (isBridge) {
         const bridgeUrl = process.env.MCSOA_IOS_JVM_BRIDGE;
         if (bridgeUrl) {
@@ -923,6 +943,10 @@ class ServerManager {
     if (!extraArgs.some((a) => a.startsWith('-Djava.net.preferIPv4Stack='))) {
       extraArgs.push('-Djava.net.preferIPv4Stack=true');
     }
+    // Otherwise Windows garbles accented letters, both in the console and in commands like /say
+    for (const stream of ['stdin', 'stdout', 'stderr']) {
+      extraArgs.push(`-D${stream}.encoding=UTF-8`);
+    }
 
     const heapMb = this.heapFor(freshCfg);
     if (!freshCfg.memoryAuto && heapMb < freshCfg.memoryMb) {
@@ -990,7 +1014,8 @@ class ServerManager {
         partial += chunk.toString('utf-8');
         const lines = partial.split(/\r?\n/);
         partial = lines.pop() ?? '';
-        for (const line of lines) {
+        for (const raw of lines) {
+          const line = cleanConsoleLine(raw);
           if (!line) continue;
           const suppressed = this.parseServerLine(id, line);
           if (!suppressed) {
@@ -1093,7 +1118,7 @@ class ServerManager {
     if (paperTps) {
       const val = Number(paperTps[1].replace(',', '.'));
       if (!Number.isNaN(val)) {
-        this.recordTps(id, val, val > 0 ? Math.min(50, 1000 / Math.max(val, 0.1)) : null);
+        this.recordTps(id, val, null); // This command does not tell the tick time
       }
       return inTpsWindow;
     }
@@ -1238,9 +1263,10 @@ class ServerManager {
         };
         for (const item of data.lines ?? []) {
           if (item.seq > lastSeq) lastSeq = item.seq;
-          const suppressed = this.parseServerLine(id, item.text);
+          const line = cleanConsoleLine(item.text);
+          const suppressed = this.parseServerLine(id, line);
           if (!suppressed) {
-            this.appendConsole(id, item.stream === 'stderr' ? 'stderr' : 'stdout', item.text);
+            this.appendConsole(id, item.stream === 'stderr' ? 'stderr' : 'stdout', line);
           }
         }
         if (data.running === false) {
@@ -1377,6 +1403,8 @@ class ServerManager {
   sendCommand(id: string, command: string): boolean {
     const trimmed = command.trim();
     if (!trimmed || !(this.processes.has(id) || this.bridgeActive.has(id))) return false;
+    // Somebody wants to see this answer
+    if (/^\/?(?:tps|mspt|tick)\b/i.test(trimmed)) this.suppressTpsUntil.delete(id);
     this.appendConsole(id, 'system', `> ${trimmed}`);
     return this.writeCommand(id, trimmed);
   }

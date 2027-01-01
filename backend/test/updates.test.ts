@@ -8,6 +8,7 @@ const dataDir = tempDir();
 process.env.MC_DATA_DIR = dataDir;
 const { store, getServerDir } = await import('../src/store.js');
 const { serverManager } = await import('../src/serverManager.js');
+const { cleanConsoleLine, tickCommand } = await import('../src/serverManager.js');
 const manager = serverManager as any;
 const realFetch = globalThis.fetch;
 
@@ -67,4 +68,35 @@ test('tick times are read in every number format', () => {
   assert.deepEqual(read('[Server thread/INFO]: Average time per tick: 100,0ms (Target: 50,0ms)'), [10, 100]);
   assert.equal(read('TPS from last 1m, 5m, 15m: *19.5, *20.0, *20.0')[0], 19.5);
   assert.equal(read('TPS from last 1m, 5m, 15m: 18,2, 20,0, 20,0')[0], 18.2);
+});
+
+test('colour codes of the terminal do not reach the console', () => {
+  const esc = '\u001b';
+  const raw = `[02:21:07 INFO]: ${esc}[38;5;3mTPS from last 1m, 5m, 15m: ${esc}[0m${esc}[38;5;9m14.0${esc}[0m, ${esc}[38;5;9m14.0${esc}[0m, ${esc}[38;5;9m14.0${esc}[0m`;
+  const line = cleanConsoleLine(raw);
+  assert.equal(line, '[02:21:07 INFO]: TPS from last 1m, 5m, 15m: 14.0, 14.0, 14.0');
+  store.create(serverConfig('ansi') as any);
+  manager.parseServerLine('ansi', line);
+  assert.equal(manager.getOrInitState('ansi').tps, 14);
+  assert.equal(cleanConsoleLine(`${esc}]0;title\u0007Žluťoučký ◴ [1m] \t§a`), 'Žluťoučký ◴ [1m] \t§a');
+});
+
+test('tick times are only asked for where the server understands it', () => {
+  assert.equal(tickCommand('paper', '26.4.1'), 'tick query');
+  assert.equal(tickCommand('fabric', '1.21.1'), 'tick query');
+  assert.equal(tickCommand('forge', '1.20.3'), 'tick query');
+  assert.equal(tickCommand('paper', '1.20.1'), 'tps');
+  assert.equal(tickCommand('forge', '1.20.1'), null);
+  assert.equal(tickCommand('vanilla', '1.12.2'), null);
+});
+
+test('own questions stay hidden, answers to the user are shown', () => {
+  store.create(serverConfig('q') as any);
+  const answer = '[Server thread/INFO]: Average time per tick: 8.4ms (Target: 50.0ms)';
+  manager.suppressTpsUntil.set('q', Date.now() + 7500);
+  assert.equal(manager.parseServerLine('q', answer), true);
+  manager.processes.set('q', { stdin: { writable: true, write() {} } });
+  serverManager.sendCommand('q', '/tick query');
+  assert.equal(manager.parseServerLine('q', answer), false);
+  manager.processes.delete('q');
 });

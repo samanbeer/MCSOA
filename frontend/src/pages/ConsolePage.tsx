@@ -137,7 +137,21 @@ export function ConsolePage({
         ) : (
           lines.map((l) => (
             <div key={l.id} className={classifyLine(l)}>
-              {l.text}
+              {l.parts
+                ? l.parts.map((part, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        color: part.color,
+                        fontWeight: part.bold ? 700 : undefined,
+                        fontStyle: part.italic ? 'italic' : undefined,
+                        textDecoration: part.underline ? 'underline' : undefined,
+                      }}
+                    >
+                      {part.text}
+                    </span>
+                  ))
+                : l.text}
             </div>
           ))
         )}

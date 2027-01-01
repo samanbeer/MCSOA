@@ -161,11 +161,22 @@ export interface SystemStats {
   systemJavaVersion: number | null;
 }
 
+/** A piece of a console line with its own colour. */
+export interface ConsolePart {
+  text: string;
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+}
+
 export interface ConsoleLine {
   id: number;
   timestamp: string;
   stream: 'stdout' | 'stderr' | 'system';
   text: string;
+  /** The same text in colour, when the server sent colours. */
+  parts?: ConsolePart[];
 }
 
 export type WsEvent =

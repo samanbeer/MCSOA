@@ -2,6 +2,7 @@ import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { cleanConsoleLine, consoleParts } from './consoleColors.js';
 import { analyzeCrash } from './crashAnalyzer.js';
 import { applyBoost, hasBoostWork, supportsBoost } from './boost.js';
 import { bridgeFetch } from './iosBridge.js';
@@ -72,13 +73,6 @@ async function readProcessMemoryMb(pid: number): Promise<number | null> {
     return null;
   }
   return null;
-}
-
-/** Colours and cursor movements for a terminal, which the web console would show as text. */
-const TERMINAL_CODES = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\^_])/g;
-
-export function cleanConsoleLine(raw: string): string {
-  return raw.replace(TERMINAL_CODES, '').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
 }
 
 /**
@@ -405,7 +399,7 @@ class ServerManager {
   private appendConsole(
     id: string,
     stream: ConsoleLine['stream'],
-    text: string
+    raw: string
   ): void {
     let buf = this.consoles.get(id);
     if (!buf) {
@@ -416,8 +410,10 @@ class ServerManager {
       id: this.lineSeq++,
       timestamp: new Date().toISOString(),
       stream,
-      text,
+      text: cleanConsoleLine(raw),
     };
+    const parts = consoleParts(raw);
+    if (parts) line.parts = parts;
     buf.push(line);
     if (buf.length > MAX_CONSOLE_LINES) {
       buf.splice(0, buf.length - MAX_CONSOLE_LINES);
@@ -1019,7 +1015,7 @@ class ServerManager {
           if (!line) continue;
           const suppressed = this.parseServerLine(id, line);
           if (!suppressed) {
-            this.appendConsole(id, stream, line);
+            this.appendConsole(id, stream, raw);
           }
         }
       };
@@ -1266,7 +1262,7 @@ class ServerManager {
           const line = cleanConsoleLine(item.text);
           const suppressed = this.parseServerLine(id, line);
           if (!suppressed) {
-            this.appendConsole(id, item.stream === 'stderr' ? 'stderr' : 'stdout', line);
+            this.appendConsole(id, item.stream === 'stderr' ? 'stderr' : 'stdout', item.text);
           }
         }
         if (data.running === false) {

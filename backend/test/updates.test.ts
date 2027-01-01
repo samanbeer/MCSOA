@@ -8,7 +8,8 @@ const dataDir = tempDir();
 process.env.MC_DATA_DIR = dataDir;
 const { store, getServerDir } = await import('../src/store.js');
 const { serverManager } = await import('../src/serverManager.js');
-const { cleanConsoleLine, tickCommand } = await import('../src/serverManager.js');
+const { tickCommand } = await import('../src/serverManager.js');
+const { cleanConsoleLine, consoleParts } = await import('../src/consoleColors.js');
 const manager = serverManager as any;
 const realFetch = globalThis.fetch;
 
@@ -99,4 +100,29 @@ test('own questions stay hidden, answers to the user are shown', () => {
   serverManager.sendCommand('q', '/tick query');
   assert.equal(manager.parseServerLine('q', answer), false);
   manager.processes.delete('q');
+});
+
+test('the console shows the colours the server sent', () => {
+  const esc = '\u001b';
+  const raw = `[INFO]: ${esc}[38;5;3mTPS: ${esc}[0m${esc}[38;5;10m19.9${esc}[0m, ${esc}[1;38;2;255;0;128mx${esc}[22;39m end`;
+  const parts = consoleParts(raw)!;
+  assert.deepEqual(parts, [
+    { text: '[INFO]: ' },
+    { text: 'TPS: ', color: '#ffaa00' },
+    { text: '19.9', color: '#55ff55' },
+    { text: ', ' },
+    { text: 'x', bold: true, color: parts[4].color },
+    { text: ' end' },
+  ]);
+  assert.equal(parts.map((p) => p.text).join(''), cleanConsoleLine(raw));
+  assert.equal(consoleParts('no colours'), undefined);
+  // Black would be invisible on the dark console; broken codes must not break the line
+  assert.notEqual(consoleParts(`${esc}[30mdark`)![0].color, '#000000');
+  assert.equal(consoleParts(`${esc}[38;5mx${esc}[38;5;999my`), undefined);
+
+  store.create(serverConfig('colour') as any);
+  manager.appendConsole('colour', 'stdout', raw);
+  const line = serverManager.getConsoleHistory('colour').at(-1)!;
+  assert.equal(line.text, cleanConsoleLine(raw));
+  assert.equal(line.parts?.length, 6);
 });

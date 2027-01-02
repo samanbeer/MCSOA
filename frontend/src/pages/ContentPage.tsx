@@ -276,9 +276,7 @@ export function ContentPage({ server, onOpenModpacks }: ContentPageProps) {
           <div style={{ fontSize: 13, color: '#5d6673', fontWeight: 600, marginTop: 2 }}>
             {supported
               ? `${server.software.toUpperCase()} ${server.version} · Folder: /${folder}`
-              : server.software === 'pumpkin'
-                ? `Pumpkin ${server.version} · Plugins and mods made for other servers do not work with it`
-                : `Vanilla ${server.version} · Switch to Paper, Fabric, NeoForge, or Forge for plugins/mods`}
+              : `Vanilla ${server.version} · Switch to Paper, Fabric, NeoForge, or Forge for plugins/mods`}
           </div>
         </div>
 

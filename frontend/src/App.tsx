@@ -64,7 +64,6 @@ export default function App() {
   const [authRequired, setAuthRequired] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const access = useMemo(() => describeAccess(user), [user]);
 
   const [system, setSystem] = useState<SystemStats | null>(null);
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryPoint[]>([]);
@@ -95,6 +94,15 @@ export default function App() {
 
   const selectedServer =
     servers.find((s) => s.id === selectedServerId) ?? null;
+
+  // Pumpkin runs neither plugins nor mods
+  const hidesContent = selectedServer?.software === 'pumpkin';
+  const access = useMemo(() => {
+    const all = describeAccess(user);
+    return hidesContent
+      ? { ...all, canOpen: (tab: NavTab) => tab !== 'content' && all.canOpen(tab) }
+      : all;
+  }, [user, hidesContent]);
 
   const loadInitialData = useCallback(async () => {
     const auth = await api.getAuthStatus().catch(() => null);
@@ -267,6 +275,11 @@ export default function App() {
     }
     setActiveTab(nextTab);
   }, []);
+
+  // Left over from another server or an old link
+  useEffect(() => {
+    if (hidesContent && activeTab === 'content') navigateTab('server');
+  }, [hidesContent, activeTab, navigateTab]);
 
   useEffect(() => {
     const onBeforeInstall = (e: Event) => {

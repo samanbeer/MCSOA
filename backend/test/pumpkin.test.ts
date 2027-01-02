@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isWeakPhone } from '../src/memory.js';
+import { isLowOnMemory, isWeakPhone, type DeviceKind } from '../src/memory.js';
 import {
   chooseRelease,
   pumpkinConfig,
@@ -61,6 +61,17 @@ test('old phones are told apart', () => {
   assert.ok(isWeakPhone({ kind: 'phone', totalMb: 1909, freeMb: null }));
   assert.ok(!isWeakPhone({ kind: 'phone', totalMb: 3700, freeMb: null }));
   assert.ok(!isWeakPhone({ kind: 'server', totalMb: 1000, freeMb: null }));
+});
+
+test('Pumpkin is recommended where little memory is left for Paper', () => {
+  const low = (kind: DeviceKind, totalMb: number) => isLowOnMemory({ kind, totalMb, freeMb: null });
+  assert.ok(low('phone', 1909));
+  assert.ok(low('phone', 3700), 'a phone with 4 GB');
+  assert.ok(!low('phone', 5500), 'a phone with 6 GB');
+  assert.ok(low('server', 1950));
+  assert.ok(!low('server', 3900));
+  assert.ok(low('desktop', 4000));
+  assert.ok(!low('desktop', 8000));
 });
 
 test('new versions come from the list, but only complete ones from known places', () => {

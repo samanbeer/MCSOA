@@ -39,6 +39,11 @@ export function maxHeapMb(device: Device): number {
   return Math.max(512, Math.min(MAX_HEAP_MB, roundDown(usable / JAVA_SHARE)));
 }
 
+/** Too little is left for Paper, such as on a phone with 4 GB or a small rented server with 2 GB. */
+export function isLowOnMemory(device: Device): boolean {
+  return maxHeapMb(device) < 1536;
+}
+
 /**
  * Heap for a server that is about to start.
  * @param wantedMb set by the user, or null for as much as possible

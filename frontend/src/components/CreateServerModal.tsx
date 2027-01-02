@@ -223,8 +223,8 @@ export function CreateServerModal({
 
           {recommended && effectiveSoftware !== recommended.id && (
             <div className="software-hint">
-              This phone is too weak for a smooth game with this choice. Starting takes minutes and
-              new parts of the world lag. We strongly recommend {recommended.name}.
+              This device has too little memory or power for a smooth game with this choice. We
+              recommend {recommended.name}.
             </div>
           )}
 

@@ -1,4 +1,4 @@
-import { isWeakPhone } from '../memory.js';
+import { isLowOnMemory } from '../memory.js';
 import { describeDevice } from '../system.js';
 import type { SoftwareId, SoftwareInfo, SoftwareVersion } from '../types.js';
 import { downloadFabricJar, fetchLatestFabric, listFabricVersions } from './fabric.js';
@@ -9,7 +9,8 @@ import { downloadPumpkin, latestPumpkin, listPumpkinVersions, pumpkinRunsHere } 
 import { downloadVanillaJar, listVanillaVersions } from './vanilla.js';
 
 /** Old phones are too slow for servers that need Java. */
-const needsPumpkin = pumpkinRunsHere && (process.arch === 'arm' || isWeakPhone(describeDevice()));
+const needsPumpkin =
+  pumpkinRunsHere && (process.arch === 'arm' || isLowOnMemory(describeDevice()));
 
 const PUMPKIN: SoftwareInfo = {
   id: 'pumpkin',
@@ -17,7 +18,7 @@ const PUMPKIN: SoftwareInfo = {
   description: needsPumpkin
     ? 'Starts in seconds and needs very little memory. Some things from Minecraft are still missing. Thanks, Pumpkin-MC team!'
     : 'Experimental, but extremely good performance on any device. Some things from Minecraft are still missing. Thanks, Pumpkin-MC team!',
-  badge: needsPumpkin ? 'Recommended for your phone' : 'Experimental',
+  badge: needsPumpkin ? 'Recommended for your device' : 'Experimental',
   supportsPlugins: false,
   supportsMods: false,
   recommended: needsPumpkin,

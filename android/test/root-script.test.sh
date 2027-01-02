@@ -67,7 +67,9 @@ ls -A /dev > /devices
 cat /proc/self/mounts > /mounts
 echo done >> /result.tmp
 cat /result.tmp > /result
-sleep 300
+# Stands for a Minecraft server
+bash -c 'sleep 300; true' &
+wait
 SH
 
 root_sh() { PATH="$TOOLS:$PATH" MCSOA_SH=/bin/sh MCSOA_LOCAL_SECRET=s3cret sh "$SCRIPT" "$@"; }
@@ -79,6 +81,9 @@ start() {
     cat "$WORK/log"
     fail "MCSOA did not start"
 }
+inside() { ls -l /proc/[0-9]*/root 2>/dev/null | grep -F "$ROOTFS" | sed -E 's|.*/proc/([0-9]+)/root.*|\1|'; }
+# By number, because a deleted folder no longer shows up in the links of its processes
+alive() { for pid in "$@"; do grep -sq '^State:[[:space:]]*[^ZX[:space:]]' "/proc/$pid/status" && echo "$pid"; done; true; }
 running() { ls -l /proc/[0-9]*/root 2>/dev/null | grep -Fc "$ROOTFS" || true; }
 
 # What versions up to 0.1.27 did
@@ -112,9 +117,11 @@ pass "nothing is left after a stop"
 
 start
 [ -z "$(leaked)" ] || fail "not safe to delete: $(leaked)"
+STARTED="$(inside)"
+[ "$(echo "$STARTED" | wc -w)" -ge 3 ] || fail "expected the backend and a server, found: $STARTED"
 rm -rf --one-file-system "$DATA" 2>/dev/null || true
-for _ in $(seq 80); do [ "$(running)" = 0 ] && break; sleep 0.1; done
-[ "$(running)" = 0 ] || fail "the server survived the uninstall"
+for _ in $(seq 80); do [ -z "$(alive $STARTED)" ] && break; sleep 0.1; done
+[ -z "$(alive $STARTED)" ] || fail "survived the uninstall: $(alive $STARTED)"
 [ -c /dev/null ] && [ "$(ls -A /dev | wc -l)" = "$DEV_BEFORE" ] || fail "the real /dev changed"
 PID=""
 pass "uninstalling a running app ends it and leaves the phone alone"

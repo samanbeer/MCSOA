@@ -70,13 +70,36 @@ clean() {
     unmount_all
 }
 
-# A process of root survives the uninstall of the app. End it when the files are gone.
+# A process and everything it started, without the watcher that asks.
+family() {
+    read -r self _ < /proc/self/stat
+    parents="$(grep '^PPid:' /proc/[0-9]*/status 2>/dev/null || true)"
+    found=" $1 " before=""
+    while [ "$found" != "$before" ]; do
+        before="$found"
+        # Alternates between "/proc/12/status:PPid:" and the number of the parent
+        for word in $parents; do
+            case "$word" in
+                /proc/*) pid="${word#/proc/}" pid="${pid%%/*}" ;;
+                *)
+                    case "$found" in *" $pid "*) continue ;; esac
+                    [ "$pid" != "$self" ] || continue
+                    case "$found" in *" $word "*) found="$found$pid " ;; esac
+                    ;;
+            esac
+        done
+    done
+}
+
+# A process of root survives the uninstall of the app. End it when the files are gone. By then
+# inside_pids finds nothing, because the kernel has forgotten the path of the deleted folder.
 watch_uninstall() {
     main="$1"
     while kill -0 "$main" 2>/dev/null; do
         sleep 3
         [ -e "$ROOTFS/usr/bin/env" ] && continue
-        signal_all KILL
+        family "$main"
+        kill -KILL $found 2>/dev/null || true
         return
     done
 }

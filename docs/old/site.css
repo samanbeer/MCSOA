@@ -66,6 +66,7 @@ td:nth-child(2),th:nth-child(2){background:#fff;font-weight:600}td,thead th{padd
 .inst li{counter-increment:s;padding:0 0 28px 62px;position:relative}
 .inst li::before{content:counter(s);position:absolute;left:0;top:0;width:42px;height:42px;background:#333a41;font:700 20px "Space Grotesk",sans-serif;border-radius:4px;box-shadow:inset 0 -4px 0 #1c2125}
 .inst li p{color:#c9d0d6;margin-top:5px;max-width:56ch}
+.termux{min-width:0;border:1px solid #56616b;border-radius:8px;padding:0 18px}.termux summary{padding:14px 0}.termux p{padding:0 0 14px}.termux h4{margin:8px 0 4px;font:600 17px "Space Grotesk",sans-serif}.termux .cmd{margin:0 0 18px}
 .warn{background:#ffd24d;color:#2b2000;border-radius:8px;padding:20px 22px}.warn p{margin-top:6px}
 .qr{display:flex;align-items:center}.qr img{width:128px;height:128px;background:#fff;padding:9px;border-radius:6px;flex:none}
 .cmd{background:#101316;border-radius:8px;padding:16px;margin-top:12px}.cmd code{display:block;margin-bottom:12px}

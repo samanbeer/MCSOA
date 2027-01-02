@@ -29,20 +29,22 @@
     var gap = String(style.gap).split(' ')[0];
     if (/^\d+$/.test(gap)) gap += 'px';
     var column = now.flexDirection.indexOf('column') === 0;
-    if (!column && el.children.length === 1 && el.textContent && el.firstChild === el.children[0]) {
-      // An icon followed by plain text
-      if (el.firstChild.nodeName.toLowerCase() === 'svg') el.firstChild.style.marginRight = gap;
-      return;
-    }
-    each(el, function (child, i) {
+    each(el, function (child) {
       var own = child.style;
       if (now.flexWrap === 'wrap') {
         if (!own.margin) own.margin = 'calc(' + gap + ' / 2)';
-      } else if (i > 0) {
-        var side = column ? 'marginTop' : 'marginLeft';
-        if (!own[side]) own[side] = gap;
+        return;
       }
+      if (child.previousSibling && !own[column ? 'marginTop' : 'marginLeft']) {
+        own[column ? 'marginTop' : 'marginLeft'] = gap;
+      }
+      // Plain text cannot have a margin of its own
+      if (!column && isText(child.nextSibling) && !own.marginRight) own.marginRight = gap;
     });
+  }
+
+  function isText(node) {
+    return Boolean(node) && node.nodeType === 3;
   }
 
   function each(el, run) {
@@ -52,7 +54,7 @@
   function fixAll(el) {
     if (el.nodeType !== 1) return;
     fix(el);
-    var inside = el.querySelectorAll('[style], [class]');
+    var inside = el.querySelectorAll('*');
     for (var i = 0; i < inside.length; i++) fix(inside[i]);
   }
 

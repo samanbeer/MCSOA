@@ -1825,8 +1825,8 @@ input[type='range']::-webkit-slider-thumb:hover {
   inset: auto 0 0;
   height: 20px;
   background:
-    repeating-linear-gradient(90deg, #4c9a2f 0 8px, transparent 8px 20px, #4c9a2f 20px 24px, transparent 24px 32px) 0 8px / 32px 4px repeat-x,
-    linear-gradient(#63b93f 0 4px, #4c9a2f 4px 8px, #86592f 8px 100%);
+    repeating-linear-gradient(90deg, #4c9a2f 0, #4c9a2f 8px, transparent 8px, transparent 20px, #4c9a2f 20px, #4c9a2f 24px, transparent 24px, transparent 32px) 0 8px / 32px 4px repeat-x,
+    linear-gradient(#63b93f 0, #63b93f 4px, #4c9a2f 4px, #4c9a2f 8px, #86592f 8px, #86592f 100%);
 }
 
 .support-cloud {

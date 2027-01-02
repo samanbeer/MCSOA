@@ -13,7 +13,7 @@ interface Decl {
   type: string;
   prop: string;
   value: string;
-  cloneBefore(overrides: { prop?: string; value: string }): void;
+  cloneBefore(overrides: { value: string }): void;
 }
 interface Rule {
   selector: string;
@@ -56,14 +56,12 @@ export function oldBrowsers(): Plugin {
 
     const display = get('display') ?? '';
     const before = layouts.get(rule.selector);
-    const layout: Layout = before ?? { column: false, wrap: false, grid: false, gap: '0' };
+    const layout: Layout = { ...(before ?? { column: false, wrap: false, grid: false, gap: '0' }) };
     if (/grid/.test(display)) layout.grid = true;
     const direction = get('flex-direction');
     if (direction) layout.column = direction.startsWith('column');
     if (get('flex-wrap')) layout.wrap = get('flex-wrap') === 'wrap';
-    const gap = get('gap');
-    if (gap) layout.gap = gap;
-    layouts.set(rule.selector, layout);
+    layout.gap = get('gap') ?? layout.gap;
 
     if (get('place-items') === 'center') {
       own.push('flex-direction: column', 'align-items: center', 'justify-content: center');
@@ -71,15 +69,13 @@ export function oldBrowsers(): Plugin {
       const template = get('grid-template-columns');
       if (get('grid-auto-columns')) {
         children.push('flex: 1 1 0%', 'min-width: 0');
-      } else if (template) {
-        const width = columnWidth(template);
+      } else if (template || /grid/.test(display)) {
+        const width = template ? columnWidth(template) : null;
         layout.wrap = Boolean(width);
         layout.column = !width;
-        own.push(width ? 'flex-wrap: wrap' : 'flex-direction: column');
-        if (width) children.push(`flex: 1 1 ${width}`, 'min-width: 0');
-      } else if (/grid/.test(display)) {
-        layout.column = true;
-        own.push('flex-direction: column');
+        own.push(...(width ? ['flex-direction: row', 'flex-wrap: wrap'] : ['flex-direction: column', 'flex-wrap: nowrap']));
+        // In a column, the width of wider screens would become the height
+        children.push(width ? `flex: 1 1 ${width}` : 'flex: none', 'min-width: 0');
       }
     }
 
@@ -87,17 +83,34 @@ export function oldBrowsers(): Plugin {
     if (layout.column && /auto|scroll/.test(get('overflow-y') ?? '')) children.push('flex-shrink: 0');
 
     let out = '';
-    const [rowGap, columnGap = rowGap] = layout.gap.split(' ');
-    if (rowGap !== '0' && (gap || layout.grid)) {
-      if (layout.wrap) children.push(`margin: calc(${rowGap} / 2) calc(${columnGap} / 2)`);
-      else if (layout.column) out += `${each(' > * + *')} { margin-top: ${rowGap}; }\n`;
-      else {
+    const changed =
+      !before ||
+      before.gap !== layout.gap ||
+      before.column !== layout.column ||
+      before.wrap !== layout.wrap;
+    if (changed && (layout.gap !== '0' || (before && before.gap !== '0'))) {
+      const [rowGap, columnGap = rowGap] = layout.gap.split(' ');
+      // Takes back what the same elements got on wider screens
+      if (before) children.push('margin: 0');
+      if (layout.wrap) {
+        if (before) children.pop();
+        children.push(`margin: calc(${rowGap} / 2) calc(${columnGap} / 2)`);
+      } else if (layout.column) {
+        out += `${each(' > * + *')} { margin-top: ${rowGap}; }\n`;
+      } else {
         out += `${each(' > * + *')} { margin-left: ${columnGap}; }\n`;
         // An icon followed by plain text, which no selector can reach
         out += `${each(' > svg:only-child')} { margin-right: ${columnGap}; }\n`;
       }
     }
+    layouts.set(rule.selector, layout);
+
     if (children.length) out = `${each(' > *')} { ${children.join('; ')}; }\n${out}`;
+    const inset = get('inset');
+    if (inset) {
+      const [top, right = top, bottom = top, left = right] = inset.split(' ');
+      own.push(`top: ${top}`, `right: ${right}`, `bottom: ${bottom}`, `left: ${left}`);
+    }
     if (own.length) out = `${rule.selector} { ${own.join('; ')}; }\n${out}`;
     return out;
   };
@@ -117,12 +130,6 @@ export function oldBrowsers(): Plugin {
                   const rule = node as unknown as Rule;
                   for (const decl of [...rule.nodes]) {
                     if (decl.type !== 'decl') continue;
-                    if (decl.prop === 'inset') {
-                      const [top, right = top, bottom = top, left = right] = decl.value.split(' ');
-                      for (const [prop, value] of Object.entries({ top, right, bottom, left })) {
-                        decl.cloneBefore({ prop, value });
-                      }
-                    }
                     const known = olderValue(decl.value);
                     if (known !== decl.value) decl.cloneBefore({ value: known });
                     if (decl.prop !== 'display') continue;
@@ -141,7 +148,9 @@ export function oldBrowsers(): Plugin {
       },
     }),
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'old-browser.css', source: css });
+      // Such a browser also frames whatever was tapped, as if it came from a keyboard
+      const source = `button:focus, a:focus { outline: none; }\n${css}`;
+      this.emitFile({ type: 'asset', fileName: 'old-browser.css', source });
     },
     transformIndexHtml: () => {
       const script = readFileSync(new URL('./public/old-browser.js', import.meta.url), 'utf-8');

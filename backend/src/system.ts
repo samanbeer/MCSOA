@@ -270,7 +270,8 @@ export function computeOptimalDistances(software: string = 'paper'): {
   let simulationDistance: number;
 
   if (isWeakPhone(describeDevice())) {
-    viewDistance = 5;
+    // Measured on a phone from 2015 with eight cores: Pumpkin keeps up with a flying player
+    viewDistance = software === 'pumpkin' && cores >= 8 ? 7 : 5;
     simulationDistance = 4;
   } else if (isMobile) {
     if (mem.totalMb < 4500 || cores <= 4) {

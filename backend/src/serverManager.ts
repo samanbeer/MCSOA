@@ -7,6 +7,7 @@ import { analyzeCrash } from './crashAnalyzer.js';
 import { applyBoost, hasBoostWork, supportsBoost } from './boost.js';
 import { bridgeFetch } from './iosBridge.js';
 import { downloadFile, pickChecksum, USER_AGENT } from './download.js';
+import { cpus } from './cpu.js';
 import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
 import { canUseLobby, isLobbyOn } from './lobby/picolimbo.js';
 import { pumpkinBuild, pumpkinLine, pumpkinProgram, writePumpkinConfig } from './software/pumpkin.js';
@@ -1056,6 +1057,8 @@ class ServerManager {
     this.appendConsole(cfg.id, 'system', `Starting ${cfg.name} (Pumpkin ${cfg.version})`);
     const child = spawn(program, [], {
       cwd: dir,
+      // Its own count misses the cores that a hot phone has switched off right now
+      env: { ...process.env, PUMPKIN_CPUS: String(cpus().length || 4) },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.attachProcess(cfg.id, child, dir);

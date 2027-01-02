@@ -17,17 +17,19 @@ const VERSION = '0.3.1+26.4.1-26.70';
 const MINECRAFT = '26.4.1';
 const BUILDS: Record<string, { url: string; sha256: string; size: number }> = {
   'linux-arm': {
-    url: 'https://github.com/samanbeer/MCSOA/releases/download/pumpkin-armv7-v1/pumpkin-armv7.tar.gz',
-    sha256: 'af8eabed005b105e9d966b74b915e1411ce813bea3d237e51dfb840b2677d395',
-    size: 44_600_878,
+    url: 'https://github.com/samanbeer/MCSOA/releases/download/pumpkin-armv7-v2/pumpkin-armv7.tar.gz',
+    sha256: '053b1d44fbbcb76e9ba4487eba2ba36d017be976c87867efc3cad6b112f1a363',
+    size: 44_267_688,
   },
 };
 // Shared by all servers, and not in their folders, where it would make every backup 45 MB larger
-const PROGRAM = path.join(DATA_DIR, 'pumpkin', VERSION.replace(/\W+/g, '-'), 'pumpkin');
+const PROGRAMS = path.join(DATA_DIR, 'pumpkin');
 const CONFIG = 'pumpkin.toml';
 
 const build = BUILDS[`${process.platform}-${process.arch}`];
 export const pumpkinRunsHere = Boolean(build);
+// Named after its content, so that a better build of the same version is downloaded as well
+const PROGRAM = path.join(PROGRAMS, build?.sha256.slice(0, 12) ?? 'none', 'pumpkin');
 export const pumpkinBuild = VERSION;
 
 export function listPumpkinVersions(): SoftwareVersion[] {
@@ -42,9 +44,8 @@ export async function downloadPumpkin(
   if (version !== MINECRAFT) throw new Error(`Pumpkin is available for Minecraft ${MINECRAFT} only`);
   const installed: InstalledSoftware = { jarFile: 'pumpkin', build: VERSION, requiredJava: 0 };
   if (fs.existsSync(PROGRAM)) return installed;
-  const dir = path.join(DATA_DIR, 'pumpkin');
-  const archive = path.join(dir, 'pumpkin.tar.gz');
-  const staged = path.join(dir, '.new');
+  const archive = path.join(PROGRAMS, 'pumpkin.tar.gz');
+  const staged = path.join(PROGRAMS, '.new');
   try {
     fs.rmSync(staged, { recursive: true, force: true });
     await downloadFile(build.url, archive, {
@@ -55,8 +56,13 @@ export async function downloadPumpkin(
     onProgress?.(90, 'Unpacking Pumpkin...');
     await extractForeignArchive(archive, staged, 'tar.gz');
     fs.chmodSync(path.join(staged, 'pumpkin'), 0o755);
-    // Older versions are kept while other servers may still run them
     replaceDir(staged, path.dirname(PROGRAM));
+    // Running servers are not disturbed by this, Linux keeps the file for them
+    for (const old of fs.readdirSync(PROGRAMS)) {
+      if (old !== path.basename(path.dirname(PROGRAM))) {
+        fs.rmSync(path.join(PROGRAMS, old), { recursive: true, force: true });
+      }
+    }
   } finally {
     fs.rmSync(archive, { force: true });
     fs.rmSync(staged, { recursive: true, force: true });

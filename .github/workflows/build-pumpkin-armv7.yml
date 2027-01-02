@@ -14,6 +14,9 @@ env:
   TARGET: armv7-unknown-linux-gnueabihf
   CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
   CC_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-gcc
+  CFLAGS_armv7_unknown_linux_gnueabihf: -mfpu=neon
+  # Every phone with Android 7 has NEON, but Rust does not expect it
+  CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_RUSTFLAGS: -C target-feature=+neon
 
 jobs:
   build:
@@ -39,6 +42,23 @@ jobs:
           t, n = re.subn(r'(?ms)^(wasmtime = \{.*?features = \[)', r'\1"pulley", ', t, count=1)
           assert n == 1
           open('Cargo.toml', 'w').write(t)
+          E
+      # Hot phones switch cores off. Pumpkin counts only the others when it starts, and then creates
+      # the map with half of them for as long as it runs. MCSOA tells it how many there really are.
+      - name: Take the number of cores from PUMPKIN_CPUS
+        run: |
+          python3 - <<'E'
+          import pathlib, re
+          count = 0
+          for name in ('crates/pumpkin-world/src/chunk_system/schedule.rs', 'crates/pumpkin-core/src/server/mod.rs'):
+              file = pathlib.Path(name)
+              text, n = re.subn(
+                  r'let cpus = ((?:std::)?thread::available_parallelism\(\)\.map_or\(1, std::num::NonZero::get\));',
+                  r'let cpus = std::env::var("PUMPKIN_CPUS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or_else(|| \1);',
+                  file.read_text())
+              file.write_text(text)
+              count += n
+          assert count == 2, count
           E
       - name: Build
         env:

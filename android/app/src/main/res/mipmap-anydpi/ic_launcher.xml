@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 does not know adaptive icons. The same picture, without the margin they cut off. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillColor="#141619"
+        android:pathData="M14,0h44a14,14 0 0 1 14,14v44a14,14 0 0 1 -14,14h-44a14,14 0 0 1 -14,-14v-44a14,14 0 0 1 14,-14z" />
+    <group
+        android:translateX="-18"
+        android:translateY="-18">
+        <path
+            android:fillColor="#4ADE80"
+            android:pathData="M54,24 L80,39 L54,54 L28,39 Z" />
+        <path
+            android:fillColor="#22C55E"
+            android:pathData="M45,33 L52,37 L45,41 L38,37 Z" />
+        <path
+            android:fillColor="#86EFAC"
+            android:pathData="M61,35 L68,39 L61,43 L54,39 Z" />
+        <path
+            android:fillColor="#8B5A2B"
+            android:pathData="M28,39 L54,54 L54,84 L28,69 Z" />
+        <path
+            android:fillColor="#22C55E"
+            android:pathData="M28,39 L54,54 L54,62 L28,47 Z" />
+        <path
+            android:fillColor="#22C55E"
+            android:pathData="M36,50 L44,55 L44,59 L36,54 Z" />
+        <path
+            android:fillColor="#6E441F"
+            android:pathData="M34,60 L42,65 L42,71 L34,66 Z" />
+        <path
+            android:fillColor="#6B421E"
+            android:pathData="M54,54 L80,39 L80,69 L54,84 Z" />
+        <path
+            android:fillColor="#16A34A"
+            android:pathData="M54,54 L80,39 L80,47 L54,62 Z" />
+        <path
+            android:fillColor="#16A34A"
+            android:pathData="M63,55 L71,50 L71,54 L63,59 Z" />
+        <path
+            android:fillColor="#543316"
+            android:pathData="M65,63 L73,58 L73,64 L65,69 Z" />
+    </group>
+</vector>

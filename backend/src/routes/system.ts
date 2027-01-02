@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { cpus } from '../cpu.js';
 import { Hono } from 'hono';
 import { checkConnection } from '../connectionCheck.js';
 import { canManageApps, listApps, stopApp } from '../phoneApps.js';
@@ -101,7 +102,7 @@ systemRoutes.get('/connection', async (c) => c.json(await checkConnection()));
 // Only for admins: see permissions.ts
 systemRoutes.get('/apps', async (c) => {
   if (!canManageApps()) return c.json({ available: false, apps: [] });
-  return c.json({ available: true, apps: await listApps(os.cpus().length || 8) });
+  return c.json({ available: true, apps: await listApps(cpus().length || 8) });
 });
 
 systemRoutes.post('/apps/stop', async (c) => {

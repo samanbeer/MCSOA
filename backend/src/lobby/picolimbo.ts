@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { cpus } from '../cpu.js';
 import { extractForeignArchive, replaceDir } from '../archive.js';
 import { cleanConsoleLine } from '../consoleColors.js';
 import { downloadFile } from '../download.js';
@@ -53,7 +54,7 @@ const runsHere =
   !process.env.MCSOA_IOS_JVM_BRIDGE && `${process.platform}-${process.arch}` in BUILDS;
 
 const strongDevice =
-  os.totalmem() / 1048576 >= AUTO_MEMORY_MB && os.cpus().length >= AUTO_CORES;
+  os.totalmem() / 1048576 >= AUTO_MEMORY_MB && cpus().length >= AUTO_CORES;
 
 export function canUseLobby(cfg: ServerConfig): boolean {
   return runsHere && isLobbyVersion(cfg.version);

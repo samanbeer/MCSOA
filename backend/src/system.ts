@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import os from 'node:os';
+import { cpus } from './cpu.js';
 import { DATA_DIR } from './store.js';
 import { type Device, isWeakPhone, maxHeapMb } from './memory.js';
 import type { DeviceSpecs, SystemStats, TelemetryPoint } from './types.js';
@@ -16,10 +17,10 @@ let cachedDiskInfoAt = 0;
 const telemetryHistory: TelemetryPoint[] = [];
 
 function sampleCpuTimes(): { idle: number; total: number } {
-  const cpus = os.cpus();
+  const all = cpus();
   let idle = 0;
   let total = 0;
-  for (const cpu of cpus) {
+  for (const cpu of all) {
     idle += cpu.times.idle;
     total +=
       cpu.times.user +
@@ -54,7 +55,7 @@ function detectOsName(): string {
 }
 
 function detectCpuModel(): string {
-  const fromOs = os.cpus()[0]?.model?.trim();
+  const fromOs = cpus()[0]?.model?.trim();
   if (fromOs && fromOs !== 'unknown') return fromOs;
 
   if (process.platform === 'linux') {
@@ -71,7 +72,7 @@ function detectCpuModel(): string {
     }
     if (soc) return `ARM64 SoC (${soc})`;
   }
-  return `${process.arch} CPU (${os.cpus().length} cores)`;
+  return `${process.arch} CPU (${cpus().length} cores)`;
 }
 
 function detectCpuFreqMhz(): number | null {
@@ -83,7 +84,7 @@ function detectCpuFreqMhz(): number | null {
       return Math.round(Number(khz) / 1000);
     }
   }
-  const speed = os.cpus()[0]?.speed;
+  const speed = cpus()[0]?.speed;
   return speed && speed > 0 ? speed : null;
 }
 
@@ -260,7 +261,7 @@ export function computeOptimalDistances(software: string = 'paper'): {
   simulationDistance: number;
 } {
   const mem = getMemoryInfoMb();
-  const cores = os.cpus().length;
+  const cores = cpus().length;
   const freqMhz = detectCpuFreqMhz() ?? 0;
   const isMobile = isPhone();
   const isProot = Boolean(process.env.PROOT_TMP_DIR || process.env.PROOT_NO_SECCOMP);
@@ -324,7 +325,7 @@ export function getDeviceSpecs(): DeviceSpecs {
     runtime: getRuntimeLabel(),
     lanIp: detectLanIp(),
     cpuModel: detectCpuModel(),
-    cpuCores: os.cpus().length,
+    cpuCores: cpus().length,
     cpuFreqMhz: detectCpuFreqMhz(),
     gpuModel: detectGpuModel(),
     memTotalMb: mem.totalMb,
@@ -343,7 +344,7 @@ export function getSystemStats(): SystemStats {
     runtime: getRuntimeLabel(),
     lanIp: detectLanIp(),
     cpuPercent: cachedCpuPercent,
-    cpuCores: os.cpus().length,
+    cpuCores: cpus().length,
     memTotalMb: mem.totalMb,
     memUsedMb: mem.usedMb,
     maxHeapMb: maxHeapMb(describeDevice()),

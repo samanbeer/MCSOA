@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { cpus } from '../cpu.js';
 import { Hono } from 'hono';
 import {
   readServerProperties,
@@ -145,7 +146,7 @@ optionsRoutes.post('/:id/options/optimize-chunks', (c) => {
   if (!cfg) return c.json({ error: 'Server not found' }, 404);
 
   const serverDir = getServerDir(id);
-  const cores = Math.max(2, os.cpus().length);
+  const cores = Math.max(2, cpus().length);
   const workerThreads = Math.max(2, Math.min(6, cores - 2));
   const ioThreads = Math.max(1, Math.min(3, Math.floor(cores / 4)));
 

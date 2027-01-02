@@ -118,7 +118,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      - run: gradle :app:compileReleaseKotlin --no-daemon
+      - run: gradle :app:compileReleaseKotlin :app:lintRelease --no-daemon
         working-directory: android
       - name: Test the root mode with the mount tools of Android
         run: |

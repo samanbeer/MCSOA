@@ -1,12 +1,12 @@
 package com.mcsoa.app.daemon
 
 import android.content.Context
+import android.os.Build
 import com.mcsoa.app.AppConfig
 import com.mcsoa.app.LocalSecret
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -24,7 +24,24 @@ class ProotEngine(
     @Volatile
     private var process: Process? = null
 
-    override fun isAlive(): Boolean = running.get() && (process?.isAlive == true)
+    override fun isAlive(): Boolean = running.get() && process?.let { !hasEnded(it) } == true
+
+    /** Like !isAlive, which Android 7 does not have yet. */
+    private fun hasEnded(proc: Process): Boolean = try {
+        proc.exitValue()
+        true
+    } catch (_: IllegalThreadStateException) {
+        false
+    }
+
+    private fun kill(proc: Process) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            proc.destroyForcibly()
+        } else {
+            val pid = proc.javaClass.getDeclaredField("pid").apply { isAccessible = true }.getInt(proc)
+            android.os.Process.killProcess(pid)
+        }
+    }
 
     override fun start(onLog: (String) -> Unit, onExit: (Int) -> Unit) {
         val nativeLibDir = context.applicationInfo.nativeLibraryDir
@@ -121,9 +138,8 @@ class ProotEngine(
         val proc = process ?: return
         try {
             proc.destroy()
-            if (!proc.waitFor(4, TimeUnit.SECONDS)) {
-                proc.destroyForcibly()
-            }
+            repeat(40) { if (!hasEnded(proc)) Thread.sleep(100) }
+            if (!hasEnded(proc)) kill(proc)
         } catch (_: Exception) {
         } finally {
             process = null

@@ -95,8 +95,9 @@ android {
     }
 
     lint {
-        disable += setOf("ExpiredTargetSdkVersion", "ExifInterface")
-        abortOnError = false
+        // Calls that old versions of Android do not have crash the app there
+        checkOnly += "NewApi"
+        abortOnError = true
     }
 }
 

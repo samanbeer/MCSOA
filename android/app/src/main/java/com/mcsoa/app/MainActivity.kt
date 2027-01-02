@@ -39,6 +39,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.mcsoa.app.bootstrap.RootfsInstaller
 import com.mcsoa.app.daemon.BackendHealth
@@ -90,6 +91,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var firstRunProgressBar: ProgressBar
 
     private var webView: WebView? = null
+    /** The page in the WebView has finished loading. */
+    private var panelReady = false
     private var lastLoadedUrl: String? = null
     private var healthWatchJob: Job? = null
     private var currentDaemonState: DaemonState = DaemonState.STOPPED
@@ -570,7 +573,14 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun attachWebViewIfNeeded(url: String) {
-        if (webView != null || !isPanel(Uri.parse(url))) return
+        if (!isPanel(Uri.parse(url))) return
+        // Hidden in the meantime, for example by a locked screen. onStart comes back here.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (webView != null) {
+            // The page does not report again that it is ready, and the splash would wait forever
+            if (panelReady) mcSplashView.finishAndDismiss()
+            return
+        }
         CookieManager.getInstance().setCookie(panelOrigin(), LocalSecret.cookie(this))
         val wv = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -614,6 +624,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onPageFinished(view: WebView?, loadedUrl: String?) {
                     if (loadedUrl != null && isPanel(Uri.parse(loadedUrl))) {
                         lastLoadedUrl = loadedUrl
+                        panelReady = true
                         mcSplashView.finishAndDismiss()
                     }
                 }
@@ -686,6 +697,7 @@ class MainActivity : AppCompatActivity() {
         val wv = webView ?: return
         wv.url?.takeIf { isPanel(Uri.parse(it)) }?.let { lastLoadedUrl = it }
         webView = null
+        panelReady = false
         try {
             webViewContainer.removeAllViews()
             wv.stopLoading()

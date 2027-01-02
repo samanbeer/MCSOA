@@ -93,7 +93,9 @@ class ProotEngine(
             environment().apply {
                 put("PROOT_TMP_DIR", tmpDir.absolutePath)
                 put("LD_LIBRARY_PATH", nativeLibDir)
-                put("PROOT_NO_SECCOMP", "1")
+                // Without seccomp, PRoot stops every program at every system call, which is far too slow
+                // for old phones. Since Android 8 apps have a filter of their own that gets in the way.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) put("PROOT_NO_SECCOMP", "1")
                 if (loaderBin.exists()) {
                     put("PROOT_LOADER", loaderBin.absolutePath)
                 }

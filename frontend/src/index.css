@@ -1780,6 +1780,224 @@ input[type='range']::-webkit-slider-thumb:hover {
   to { background-position: 40px 0; }
 }
 
+/* Support card: a Minecraft chest that keeps giving hearts. Only transform and
+   opacity move, and nothing runs off screen, so it costs the phone next to nothing. */
+.support-card {
+  margin: 20px 0;
+  background: #ffffff;
+  border: 2px solid #2f7d1f;
+  border-radius: 8px;
+  overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
+}
+
+.support-scene {
+  position: relative;
+  height: 112px;
+  background: #8cc8f5;
+  overflow: hidden;
+}
+
+.support-grass {
+  position: absolute;
+  inset: auto 0 0;
+  height: 20px;
+  background:
+    repeating-linear-gradient(90deg, #4c9a2f 0 8px, transparent 8px 20px, #4c9a2f 20px 24px, transparent 24px 32px) 0 8px / 32px 4px repeat-x,
+    linear-gradient(#63b93f 0 4px, #4c9a2f 4px 8px, #86592f 8px 100%);
+}
+
+.support-cloud {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  width: 56px;
+  height: 12px;
+  background: #ffffff;
+  box-shadow: 12px -8px 0 -2px #ffffff;
+  opacity: 0.85;
+  transform: translateX(24px);
+  animation: supportCloud 38s linear infinite;
+}
+
+.support-cloud.second {
+  top: 36px;
+  width: 40px;
+  opacity: 0.6;
+  transform: translateX(250px);
+  animation-duration: 52s;
+  animation-delay: -30s;
+}
+
+.support-chest {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  width: 56px;
+  height: 48px;
+  margin-left: -28px;
+  transform-origin: 50% 100%;
+  animation: supportChest 4s ease-in-out infinite;
+}
+
+.support-chest-base {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+}
+
+.support-chest-lid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 20px;
+  animation: supportLid 4s ease-in-out infinite;
+}
+
+.support-chest-latch {
+  position: absolute;
+  left: 20px;
+  top: 12px;
+}
+
+.support-heart {
+  position: absolute;
+  left: 14px;
+  top: 4px;
+  transform: translate(0, -42px);
+  animation: supportHeartOne 4s ease-out infinite;
+}
+
+.support-heart.two {
+  transform: translate(-46px, -26px);
+  animation-name: supportHeartTwo;
+}
+
+.support-heart.three {
+  transform: translate(46px, -26px);
+  animation-name: supportHeartThree;
+}
+
+.support-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 15px;
+}
+
+.support-text {
+  flex: 1 1 260px;
+}
+
+.support-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex-shrink: 0;
+  min-height: 46px;
+  padding: 10px 22px;
+  overflow: hidden;
+  background: #217a2b;
+  border: 2px solid #0c2f11;
+  border-radius: 3px;
+  box-shadow: inset 2px 2px 0 #5cc267, inset -2px -4px 0 #155a1d;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  text-shadow: 1px 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+.support-btn:hover {
+  background: #278d33;
+}
+
+.support-btn:active {
+  transform: translateY(2px);
+}
+
+.support-btn:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* The shine of an enchanted item */
+.support-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 38%, rgba(208, 150, 255, 0.65) 50%, transparent 62%);
+  transform: translateX(-100%);
+  animation: supportGlint 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.support-btn-heart {
+  animation: supportBeat 1s ease-in-out infinite;
+}
+
+@keyframes supportCloud {
+  from { transform: translateX(-80px); }
+  to { transform: translateX(1200px); }
+}
+
+@keyframes supportChest {
+  0%, 12%, 24%, 100% { transform: none; }
+  15% { transform: scale(1.1, 0.86); }
+  19% { transform: translateY(-5px) scale(0.96, 1.05); }
+}
+
+@keyframes supportLid {
+  0%, 17%, 86%, 100% { transform: none; }
+  24%, 76% { transform: translateY(-9px); }
+}
+
+@keyframes supportHeartOne {
+  0%, 19% { transform: translate(0, 8px) scale(0.4); opacity: 0; }
+  24% { opacity: 1; }
+  38%, 62% { transform: translate(0, -42px); opacity: 1; }
+  80%, 100% { transform: translate(0, -54px); opacity: 0; }
+}
+
+@keyframes supportHeartTwo {
+  0%, 23% { transform: translate(0, 8px) scale(0.4); opacity: 0; }
+  28% { opacity: 1; }
+  42%, 66% { transform: translate(-46px, -26px); opacity: 1; }
+  84%, 100% { transform: translate(-52px, -40px); opacity: 0; }
+}
+
+@keyframes supportHeartThree {
+  0%, 27% { transform: translate(0, 8px) scale(0.4); opacity: 0; }
+  32% { opacity: 1; }
+  46%, 70% { transform: translate(46px, -26px); opacity: 1; }
+  88%, 100% { transform: translate(52px, -40px); opacity: 0; }
+}
+
+@keyframes supportBeat {
+  0%, 40%, 100% { transform: scale(1); }
+  15% { transform: scale(1.28); }
+  28% { transform: scale(1.06); }
+}
+
+@keyframes supportGlint {
+  0%, 35% { transform: translateX(-100%); }
+  75%, 100% { transform: translateX(100%); }
+}
+
+@media (max-width: 560px) {
+  .support-body {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .support-text {
+    flex: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

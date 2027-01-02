@@ -1093,6 +1093,8 @@ class ServerManager {
 
     child.stdout.on('data', handleChunk('stdout'));
     child.stderr.on('data', handleChunk('stderr'));
+    // A command can meet a server that is just ending. Without this, MCSOA would end with it.
+    child.stdin.on('error', () => {});
 
     child.on('error', (err) => {
       if (child.pid !== undefined) return; // It runs; the exit handler covers its end

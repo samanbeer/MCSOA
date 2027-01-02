@@ -74,3 +74,17 @@ test('a crashed server restarts, but not forever', async () => {
   mock.timers.reset();
   delete manager.startServer;
 });
+
+test('a command to a server that is just ending does not end MCSOA', async () => {
+  store.create(serverConfig('e') as any);
+  const dir = getServerDir('e');
+  fs.writeFileSync(path.join(dir, '.mcsoa-pregen-done'), '');
+  const child = spawn(process.execPath, [path.resolve('test/fake-server.cjs')], { cwd: dir });
+  manager.attachProcess('e', child, dir);
+  const ended = new Promise((resolve) => child.on('exit', resolve));
+  // What Node reports when the other side is gone; it throws when nobody listens
+  child.stdin.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' }));
+  child.kill();
+  await ended;
+  assert.equal(manager.sendCommand('e', 'list'), false);
+});

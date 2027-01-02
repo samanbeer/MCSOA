@@ -1,0 +1,49 @@
+/* Layout for browsers without grid, flex gaps, clamp() and max(). Everything else comes from docs/site.css. */
+body{overflow-x:hidden}
+header{position:relative;position:sticky;padding:12px 20px}
+.brand img{margin-right:10px}
+.btn svg,.social svg{margin-right:8px;flex:none}
+.pick{display:block}.pick button,.os button{display:inline-block;margin:0 6px 6px 0}.os{display:block}
+.get{display:block}.get .btn{margin-right:18px}.get small{display:block;margin-top:14px}
+.chap button{margin:0 6px 6px 0}
+.tabs button{display:block;width:100%;margin-bottom:4px}
+.tour figure{margin-bottom:22px!important}
+.swipe i{display:block;margin:0 4px}
+.qr img,.scan img{margin-right:18px}.qr p,.scan p{flex:1}
+.side>*{margin-bottom:22px}.side .btn{display:flex}
+.live i{margin-right:10px;flex:none}
+#feat{display:flex;flex-wrap:wrap}#feat li{width:50%;padding:0 20px 32px 0}
+.inst li:before,.nums>li:before{display:block;text-align:center;line-height:42px}
+.faq>h2{margin-bottom:24px}
+.end h2{margin:0 28px 20px 0}.give{margin-top:28px}.give>*{margin:8px 0}.give>div{flex:1 1 260px;padding-right:24px}
+.foot>p{margin:0 32px 20px 0}.foot .links a{margin-right:22px}.foot .links{margin-top:16px}.foot .social a{margin-right:22px}
+.facts li{margin:0 8px 8px 0}.scan{display:flex}
+.two>div{margin-bottom:36px}
+.step{display:block}.step .phone{margin-top:28px}.step .btn{margin-bottom:4px}
+html:not(.motion) *{-webkit-animation:none!important;animation:none!important;transition:none!important}
+
+@media(min-width:601px){
+ .get{display:flex}.get small{margin-top:0}
+}
+@media(max-width:900px){
+ nav a{display:block}nav.open{display:block}
+ .tour{display:flex;flex-direction:column}.tour>*{width:100%}
+}
+@media(max-width:600px){
+ .tabs button{width:auto;margin:0 10px 0 0;display:block}
+ .get .btn{margin:0 0 12px;display:flex}.get small{margin-top:4px}
+}
+@media(min-width:641px){
+ .step{display:flex}.step>div:first-child{flex:1;padding-right:40px}.step .phone{width:300px;flex:none;margin-top:0}
+}
+@media(min-width:901px){
+ nav a{margin-left:6px}
+ .hero,.tour,.inst,.faq,.two,.guide{display:flex}
+ .hero>div,.hero>svg{flex:1}.hero>div{padding-right:20px}#world{width:54%}
+ .tour>div{width:31%;padding-right:36px}.tour>figure{flex:1}
+ .inst>ol,.two>div{flex:3;padding-right:60px}.inst>.side,.two>img{flex:2}
+ .faq>h2{flex:1;padding-right:40px}.faq>div{flex:2}
+ .toc{width:220px;margin-right:60px;flex:none}.toc a{display:block;margin-bottom:2px}.guide>div:last-child{flex:1}
+}
+@media(min-width:1001px){#feat li{width:25%;padding:0 32px 40px 0}}
+@media(min-width:1240px){.band,header{padding-left:calc((100vw - 1200px)/2);padding-right:calc((100vw - 1200px)/2)}#motion{right:calc((100vw - 1200px)/2)}}

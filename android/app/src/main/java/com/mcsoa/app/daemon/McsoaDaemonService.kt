@@ -239,22 +239,13 @@ class McsoaDaemonService : Service() {
 
         if (isAliveBeforeStop) shutDownBackend(activePort)
 
-        val stillAlive = probeHealth(healthUrl)
-        val activeEng = engine
-        if (stillAlive) {
-            if (activeEng != null) {
-                activeEng.stop { line -> appendLog(line) }
-            } else {
-                val fallbackEngine: RuntimeEngine = when (activeMode) {
-                    ExecutionMode.ROOT_CHROOT -> RootChrootEngine(this, activePort)
-                    ExecutionMode.PROOT -> ProotEngine(this, activePort)
-                }
-                fallbackEngine.stop { line -> appendLog(line) }
-            }
-        } else if (activeEng != null && activeEng.isAlive()) {
-            // Backend already exited cleanly; just release handle quickly
-            activeEng.stop { line -> appendLog(line) }
+        // Also after a clean exit: in root mode this removes the mounts. Uninstalling the app with
+        // them in place would freeze the phone
+        val activeEng = engine ?: when (activeMode) {
+            ExecutionMode.ROOT_CHROOT -> RootChrootEngine(this, activePort)
+            ExecutionMode.PROOT -> ProotEngine(this, activePort)
         }
+        activeEng.stop { line -> appendLog(line) }
         engine = null
         if (emitStoppedState) {
             updateState(DaemonState.STOPPED, "Stopped")

@@ -196,6 +196,12 @@ Thank you for using MCSOA! If you like it, you can help me keep the free public 
 
 ---
 
+## Contributing
+
+Want to help? You do not need to be a programmer. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report a bug, suggest an idea or send a change.
+
+---
+
 ## Development
 
 - Tests: `npm ci` in `relay` and `backend`, then `npm test` in `backend`. They run on every branch and before each release.

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { extractArchive } from './archive.js';
 import { bridgeFetch } from './iosBridge.js';
-import { downloadFile, reportBytes, USER_AGENT } from './download.js';
+import { type Checksum, downloadFile, reportBytes, USER_AGENT } from './download.js';
 import { RUNTIMES_DIR } from './store.js';
 import { setSystemJavaVersionCache } from './system.js';
 
@@ -136,6 +136,59 @@ function getAdoptiumTarget(): { os: string; arch: string; ext: 'tar.gz' | 'zip' 
   };
 }
 
+interface JavaDownload {
+  label: string;
+  link: string;
+  size: number;
+  checksum: Checksum;
+}
+
+async function findTemurin(major: number, os: string, arch: string): Promise<JavaDownload | null> {
+  const query = new URLSearchParams({
+    architecture: arch,
+    image_type: 'jre',
+    os,
+    vendor: 'eclipse',
+  });
+  const res = await fetch(
+    `https://api.adoptium.net/v3/assets/latest/${major}/hotspot?${query}`,
+    { headers: { 'User-Agent': USER_AGENT } }
+  );
+  if (!res.ok) throw new Error(`Failed to find Java ${major} at Adoptium (HTTP ${res.status})`);
+  const [asset] = (await res.json()) as Array<{
+    binary: { package: { link: string; checksum: string; size: number } };
+  }>;
+  if (!asset) return null;
+  const { link, checksum, size } = asset.binary.package;
+  return { label: 'Adoptium Temurin', link, size, checksum: { algorithm: 'sha256', value: checksum } };
+}
+
+/** Adoptium builds no Java newer than 17 for 32-bit ARM, BellSoft does. */
+async function findLibericaArm32(major: number): Promise<JavaDownload | null> {
+  const query = new URLSearchParams({
+    'version-feature': String(major),
+    'version-modifier': 'latest',
+    os: 'linux',
+    arch: 'arm',
+    bitness: '32',
+    'bundle-type': 'jre',
+    'package-type': 'tar.gz',
+  });
+  const res = await fetch(`https://api.bell-sw.com/v1/liberica/releases?${query}`, {
+    headers: { 'User-Agent': USER_AGENT },
+  });
+  if (!res.ok) throw new Error(`Failed to find Java ${major} at BellSoft (HTTP ${res.status})`);
+  const builds = (await res.json()) as Array<{ downloadUrl: string; sha1: string; size: number }>;
+  const build = builds.find((b) => /arm32-vfp-hflt\.tar\.gz$/.test(b.downloadUrl));
+  if (!build) return null;
+  return {
+    label: 'BellSoft Liberica',
+    link: build.downloadUrl,
+    size: build.size,
+    checksum: { algorithm: 'sha1', value: build.sha1 },
+  };
+}
+
 export async function ensureJavaRuntime(
   requiredMajor: number,
   onProgress?: (percent: number, message: string) => void
@@ -188,39 +241,22 @@ export async function ensureJavaRuntime(
     }
   }
 
-  // 3. Auto-download Adoptium Temurin JRE
+  // 3. Auto-download a JRE
   const { os: adoptOs, arch: adoptArch, ext } = getAdoptiumTarget();
-  const query = new URLSearchParams({
-    architecture: adoptArch,
-    image_type: 'jre',
-    os: adoptOs,
-    vendor: 'eclipse',
-  });
+  const found =
+    adoptOs === 'linux' && adoptArch === 'arm' && requiredMajor > 17
+      ? await findLibericaArm32(requiredMajor)
+      : await findTemurin(requiredMajor, adoptOs, adoptArch);
+  if (!found) throw new Error(`There is no Java ${requiredMajor} for ${adoptOs}/${adoptArch}`);
+  const { label, link, checksum, size } = found;
 
-  onProgress?.(
-    5,
-    `Downloading Adoptium Temurin JRE ${requiredMajor} (${adoptOs}/${adoptArch})...`
-  );
+  onProgress?.(5, `Downloading ${label} JRE ${requiredMajor} (${adoptOs}/${adoptArch})...`);
 
   fs.mkdirSync(runtimeDir, { recursive: true });
   const archivePath = path.join(runtimeDir, `jre-${requiredMajor}.${ext}`);
 
-  const metaRes = await fetch(
-    `https://api.adoptium.net/v3/assets/latest/${requiredMajor}/hotspot?${query}`,
-    { headers: { 'User-Agent': USER_AGENT } }
-  );
-  if (!metaRes.ok) {
-    throw new Error(`Failed to find Java ${requiredMajor} at Adoptium (HTTP ${metaRes.status})`);
-  }
-  const [asset] = (await metaRes.json()) as Array<{
-    binary: { package: { link: string; checksum: string; size: number } };
-  }>;
-  if (!asset) {
-    throw new Error(`Adoptium has no Java ${requiredMajor} for ${adoptOs}/${adoptArch}`);
-  }
-  const { link, checksum, size } = asset.binary.package;
   await downloadFile(link, archivePath, {
-    checksum: { algorithm: 'sha256', value: checksum },
+    checksum,
     sizeHint: size,
     onProgress: reportBytes(`Java ${requiredMajor}`, 5, 85, onProgress),
   });

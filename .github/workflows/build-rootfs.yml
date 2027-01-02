@@ -1,5 +1,7 @@
 name: Build Debian Rootfs Assets
 
+# The apps check these archives against .github/release-pins.json, so a published one is never
+# replaced. Runs outside main only build, which gives the file to test and to pin.
 on:
   workflow_dispatch:
   push:
@@ -10,6 +12,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # Bun does not exist for 32-bit ARM. Node 24 and newer neither.
+  NODE_VERSION: "22.24.0"
+  NODE_ARMV7_SHA256: "3346a150f211a3213997c5c7343d025fb530323974a9e12c904cbf15d57e5d2e"
+
 jobs:
   build-rootfs:
     runs-on: ubuntu-latest
@@ -17,44 +24,79 @@ jobs:
       - name: Set up QEMU for multi-arch Docker
         uses: docker/setup-qemu-action@v3
 
-      - name: Build minimal Debian bookworm rootfs (arm64 & x86_64)
-        run: |
-          set -euo pipefail
-          mkdir -p out
-
-          for pair in "linux/arm64:arm64" "linux/amd64:x86_64"; do
-            PLATFORM="${pair%%:*}"
-            ARCH="${pair##*:}"
-            echo "=== Building Debian rootfs for $PLATFORM ($ARCH) ==="
-
-            cat > Dockerfile.rootfs <<'EOF'
-          FROM debian:bookworm-slim
-          ENV DEBIAN_FRONTEND=noninteractive
-          RUN apt-get update -qq && \
-              apt-get install -y -qq --no-install-recommends \
-                bash ca-certificates curl unzip tar gzip xz-utils procps iproute2 libstdc++6 zlib1g libgcc-s1 && \
-              apt-get clean && \
-              rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
-          EOF
-
-            docker build --platform "$PLATFORM" -t "mcsoa-rootfs:$ARCH" -f Dockerfile.rootfs .
-            CID=$(docker create --platform "$PLATFORM" "mcsoa-rootfs:$ARCH" /bin/bash)
-            docker export "$CID" | gzip -9 > "out/debian-rootfs-${ARCH}.tar.gz"
-            docker rm "$CID" >/dev/null
-            ls -lh "out/debian-rootfs-${ARCH}.tar.gz"
-          done
-
-      - name: Publish rootfs-v1 GitHub Release
+      - name: Build minimal Debian bookworm rootfs
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
+          mkdir -p out
+          PUBLISHED=$(gh release view rootfs-v1 --repo "$REPO" --json assets -q '.assets[].name' || true)
+
+          for pair in "linux/arm64:arm64" "linux/amd64:x86_64" "linux/arm/v7:armv7"; do
+            PLATFORM="${pair%%:*}"
+            ARCH="${pair##*:}"
+            FILE="debian-rootfs-${ARCH}.tar.gz"
+            if grep -qxF "$FILE" <<< "$PUBLISHED"; then
+              echo "=== $FILE is published already ==="
+              continue
+            fi
+            echo "=== Building Debian rootfs for $PLATFORM ($ARCH) ==="
+
+            cat > Dockerfile.rootfs <<'EOF'
+          FROM debian:bookworm-slim
+          ARG NODE_VERSION NODE_SHA256
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN apt-get update -qq && \
+              apt-get install -y -qq --no-install-recommends \
+                bash ca-certificates curl unzip tar gzip xz-utils procps iproute2 libstdc++6 zlib1g libgcc-s1 && \
+              if [ -n "$NODE_SHA256" ]; then \
+                apt-get install -y -qq --no-install-recommends libatomic1 && \
+                curl -fsSL "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-armv7l.tar.gz" -o /tmp/node.tgz && \
+                echo "$NODE_SHA256  /tmp/node.tgz" | sha256sum -c - && \
+                tar -xzf /tmp/node.tgz -C /usr/local --strip-components=1 --no-same-owner \
+                  --wildcards '*/bin/node' '*/LICENSE' && \
+                node --version ; \
+              fi && \
+              apt-get clean && \
+              rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+          EOF
+
+            NODE_ARGS=()
+            if [ "$ARCH" = armv7 ]; then
+              NODE_ARGS=(--build-arg "NODE_VERSION=$NODE_VERSION" --build-arg "NODE_SHA256=$NODE_ARMV7_SHA256")
+            fi
+            docker build --platform "$PLATFORM" "${NODE_ARGS[@]}" -t "mcsoa-rootfs:$ARCH" -f Dockerfile.rootfs .
+            CID=$(docker create --platform "$PLATFORM" "mcsoa-rootfs:$ARCH" /bin/bash)
+            docker export "$CID" | gzip -9 > "out/$FILE"
+            docker rm "$CID" >/dev/null
+            sha256sum "out/$FILE"
+            ls -lh "out/$FILE"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rootfs
+          path: out/
+          if-no-files-found: ignore
+          compression-level: 0
+
+      - name: Publish to the rootfs-v1 GitHub Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          FILES=(out/*.tar.gz)
+          [ ${#FILES[@]} -gt 0 ] || { echo "Nothing new"; exit 0; }
           if gh release view rootfs-v1 --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload rootfs-v1 out/debian-rootfs-arm64.tar.gz out/debian-rootfs-x86_64.tar.gz --repo "$REPO" --clobber
+            gh release upload rootfs-v1 "${FILES[@]}" --repo "$REPO"
           else
-            gh release create rootfs-v1 out/debian-rootfs-arm64.tar.gz out/debian-rootfs-x86_64.tar.gz \
+            gh release create rootfs-v1 "${FILES[@]}" \
               --repo "$REPO" \
               --latest=false \
               --title "MCSOA Debian Rootfs v1" \
-              --notes "Minimal Debian Bookworm rootfs archives (arm64 & x86_64) for MCSOA Universal Android APK."
+              --notes "Minimal Debian Bookworm rootfs archives (arm64, x86_64 & armv7) for MCSOA Universal Android APK."
           fi

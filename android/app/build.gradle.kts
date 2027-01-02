@@ -24,7 +24,7 @@ android {
         versionName = appVersionName
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            abiFilters += listOf("arm64-v8a", "x86_64", "armeabi-v7a")
         }
 
         buildConfigField(

@@ -10,7 +10,8 @@ import java.io.File
 /**
  * Automatic first-run setup for both Root (chroot) and Non-Root (proot).
  * Downloads minimal Debian rootfs, Bun runtime, and prebuilt MCSOA Core bundle
- * matching the device's CPU ABI (arm64-v8a or x86_64).
+ * matching the device's CPU ABI (arm64-v8a, x86_64 or armeabi-v7a).
+ * Bun does not exist for 32-bit phones; their rootfs brings Node.js, which start.sh uses instead.
  */
 object RootfsInstaller {
 
@@ -18,6 +19,8 @@ object RootfsInstaller {
         "https://github.com/samanbeer/MCSOA/releases/download/rootfs-v1/debian-rootfs-arm64.tar.gz"
     private const val FALLBACK_ROOTFS_X64 =
         "https://github.com/samanbeer/MCSOA/releases/download/rootfs-v1/debian-rootfs-x86_64.tar.gz"
+    private const val FALLBACK_ROOTFS_ARM32 =
+        "https://github.com/samanbeer/MCSOA/releases/download/rootfs-v1/debian-rootfs-armv7.tar.gz"
     private const val FALLBACK_BUN_ARM64 =
         "https://github.com/oven-sh/bun/releases/latest/download/bun-linux-aarch64.zip"
     private const val FALLBACK_BUN_X64 =
@@ -28,8 +31,9 @@ object RootfsInstaller {
         return when {
             abis.contains("arm64-v8a") -> "arm64-v8a"
             abis.contains("x86_64") -> "x86_64"
+            abis.contains("armeabi-v7a") -> "armeabi-v7a"
             else -> throw UnsupportedOperationException(
-                "Unsupported CPU architecture (${abis.joinToString()}). MCSOA requires 64-bit arm64-v8a or x86_64."
+                "Unsupported CPU architecture (${abis.joinToString()}). MCSOA requires arm64-v8a, x86_64 or armeabi-v7a."
             )
         }
     }
@@ -49,12 +53,13 @@ object RootfsInstaller {
         val rootfsUrl = manifest.rootfsUrls[abi] ?: when (abi) {
             "arm64-v8a" -> FALLBACK_ROOTFS_ARM64
             "x86_64" -> FALLBACK_ROOTFS_X64
+            "armeabi-v7a" -> FALLBACK_ROOTFS_ARM32
             else -> error("Unsupported ABI: $abi")
         }
         val bunUrl = manifest.bunUrls[abi] ?: when (abi) {
             "arm64-v8a" -> FALLBACK_BUN_ARM64
             "x86_64" -> FALLBACK_BUN_X64
-            else -> error("Unsupported ABI: $abi")
+            else -> null
         }
 
         // 1. Download & extract Debian rootfs (skip if already extracted)
@@ -87,7 +92,7 @@ object RootfsInstaller {
 
         // 2. Download & install Bun runtime
         val bunBin = File(rootfsDir, "root/.bun/bin/bun")
-        if (!bunBin.exists()) {
+        if (bunUrl != null && !bunBin.exists()) {
             val bunZip = File(cacheDir, "bun.zip")
             onProgress(55, "Downloading Bun runtime ($abi)...")
             UpdateManager.downloadFile(bunUrl, bunZip) { pct ->

@@ -29,7 +29,7 @@ export function CreateServerModal({
     typeof window !== 'undefined' &&
     (Boolean(window.McsoaAndroid?.isAndroidApp?.()) || window.innerWidth <= 820);
 
-  const [name, setName] = useState('MyServer');
+  const [name, setName] = useState('');
   const [software, setSoftware] = useState<SoftwareId>('paper');
   const [bedrockCrossplay, setBedrockCrossplay] = useState(false);
   const [cracked, setCracked] = useState(false);
@@ -299,7 +299,7 @@ export function CreateServerModal({
           <button
             type="submit"
             className="btn-green"
-            disabled={submitting || loadingVersions || !version}
+            disabled={submitting || loadingVersions || !version || !name.trim()}
           >
             {submitting ? (
               <>

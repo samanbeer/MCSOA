@@ -150,9 +150,12 @@ test('data from the player arrives complete too', async () => {
   const chunks: Buffer[] = [];
   const done = new Promise((resolve) => {
     onPlayer = (sock) => {
+      // The length alone is not enough: the greeting of the player comes before the data
+      let end = Buffer.alloc(0);
       sock.on('data', (d) => {
         chunks.push(d);
-        if (chunks.reduce((n, c) => n + c.length, 0) >= sent.length) resolve(null);
+        end = Buffer.concat([end, d]).subarray(-16);
+        if (end.equals(sent.subarray(-16))) resolve(null);
       });
     };
   });

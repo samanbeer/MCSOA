@@ -1,0 +1,54 @@
+# Pumpkin has no build for 32-bit ARM, so MCSOA makes one. It only gives the file to test. To release
+# it, pack it with LICENSE and a note where it comes from, attach it to the release pumpkin-armv7-v*
+# and change the version, link and checksum in backend/src/software/pumpkin.ts.
+name: Build Pumpkin for 32-bit ARM
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PUMPKIN: 0.3.1+26.4.1-26.70
+  TARGET: armv7-unknown-linux-gnueabihf
+  CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+  CC_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-gcc
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Pumpkin-MC/Pumpkin
+          ref: ${{ env.PUMPKIN }}
+          submodules: recursive
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -y -q gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf
+          rustup update stable && rustup default stable && rustup target add "$TARGET"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Let plugins run in the interpreter, as there is no compiler for 32-bit ARM
+        run: |
+          python3 - <<'E'
+          import re
+          t = open('Cargo.toml').read()
+          t, n = re.subn(r'(?ms)^(wasmtime = \{.*?features = \[)', r'\1"pulley", ', t, count=1)
+          assert n == 1
+          open('Cargo.toml', 'w').write(t)
+          E
+      - name: Build
+        env:
+          CARGO_BUILD_JOBS: "3"
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+        run: |
+          cargo build --release -p pumpkin --target "$TARGET"
+          ls -l "target/$TARGET/release/pumpkin"; file "target/$TARGET/release/pumpkin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pumpkin-armv7
+          path: target/${{ env.TARGET }}/release/pumpkin

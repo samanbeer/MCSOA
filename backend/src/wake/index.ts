@@ -12,6 +12,7 @@ import {
 import { hostVisitor } from '../lobby/session.js';
 import { isEulaAccepted, readServerProperties, writeServerProperties } from '../properties.js';
 import { serverManager } from '../serverManager.js';
+import { playerFilesDir } from '../software/pumpkin.js';
 import { getServerDir, store } from '../store.js';
 import type { ServerConfig } from '../types.js';
 import { type JoinAnswer, type Visitor, loginRefusal, openGate } from './gate.js';
@@ -55,12 +56,13 @@ function readNames(dir: string, file: string): string[] {
  */
 export function mayWake(cfg: ServerConfig, player: string): boolean {
   const dir = getServerDir(cfg.id);
+  const lists = playerFilesDir(cfg);
   const name = player.toLowerCase();
-  if (readNames(dir, 'banned-players.json').includes(name)) return false;
-  const invited = [...readNames(dir, 'whitelist.json'), ...readNames(dir, 'ops.json')];
+  if (readNames(lists, 'banned-players.json').includes(name)) return false;
+  const invited = [...readNames(lists, 'whitelist.json'), ...readNames(lists, 'ops.json')];
   if (invited.includes(name)) return true;
   if (readServerProperties(dir, cfg.port, cfg.name)['white-list'] === 'true') return false;
-  return cfg.wakeFor !== 'known' || readNames(dir, 'usercache.json').includes(name);
+  return cfg.wakeFor !== 'known' || readNames(lists, 'usercache.json').includes(name);
 }
 
 function expectedWait(id: string): string {

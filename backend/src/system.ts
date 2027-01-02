@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { DATA_DIR } from './store.js';
-import { type Device, maxHeapMb } from './memory.js';
+import { type Device, isWeakPhone, maxHeapMb } from './memory.js';
 import type { DeviceSpecs, SystemStats, TelemetryPoint } from './types.js';
 
 const MAX_HISTORY = 60;
@@ -268,7 +268,10 @@ export function computeOptimalDistances(software: string = 'paper'): {
   let viewDistance: number;
   let simulationDistance: number;
 
-  if (isMobile) {
+  if (isWeakPhone(describeDevice())) {
+    viewDistance = 5;
+    simulationDistance = 4;
+  } else if (isMobile) {
     if (mem.totalMb < 4500 || cores <= 4) {
       viewDistance = 6;
       simulationDistance = 4;

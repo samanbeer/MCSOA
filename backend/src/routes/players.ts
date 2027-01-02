@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { serverManager } from '../serverManager.js';
-import { getServerDir, store } from '../store.js';
+import { playerFilesDir } from '../software/pumpkin.js';
+import { store } from '../store.js';
 
 export const playersRoutes = new Hono();
 
@@ -37,6 +38,7 @@ function readJsonList<T>(filePath: string): T[] {
 }
 
 function writeJsonList(filePath: string, data: unknown[]): void {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf-8');
 }
 
@@ -71,7 +73,7 @@ playersRoutes.get('/:id/players', (c) => {
   const view = serverManager.getServerViewById(id);
   if (!view) return c.json({ error: 'Server not found' }, 404);
 
-  const dir = getServerDir(id);
+  const dir = playerFilesDir(store.get(id)!);
   return c.json({
     online: view.playerNames,
     whitelist: readJsonList<PlayerEntry>(path.join(dir, 'whitelist.json')),
@@ -103,7 +105,7 @@ playersRoutes.post('/:id/players/:list', async (c) => {
   const target = body.target?.trim();
   if (!target) return c.json({ error: 'Target player/IP is required' }, 400);
 
-  const dir = getServerDir(id);
+  const dir = playerFilesDir(store.get(id)!);
   const isOnline = view.status === 'online';
 
   if (list === 'whitelist') {
@@ -189,7 +191,7 @@ playersRoutes.delete('/:id/players/:list/:target', (c) => {
   const view = serverManager.getServerViewById(id);
   if (!view) return c.json({ error: 'Server not found' }, 404);
 
-  const dir = getServerDir(id);
+  const dir = playerFilesDir(store.get(id)!);
   const isOnline = view.status === 'online';
 
   if (list === 'whitelist') {

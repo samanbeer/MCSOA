@@ -1,4 +1,4 @@
-export type SoftwareId = 'vanilla' | 'paper' | 'fabric' | 'forge' | 'neoforge';
+export type SoftwareId = 'vanilla' | 'paper' | 'fabric' | 'forge' | 'neoforge' | 'pumpkin';
 
 export type ServerStatus =
   | 'offline'
@@ -94,6 +94,8 @@ export interface SoftwareInfo {
   badge: string;
   supportsPlugins: boolean;
   supportsMods: boolean;
+  /** The best choice for this device. */
+  recommended?: boolean;
 }
 
 export interface SoftwareVersion {

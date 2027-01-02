@@ -40,6 +40,7 @@ const SOFTWARE_LABELS: Record<ServerView['software'], string> = {
   fabric: 'Fabric',
   forge: 'Forge',
   neoforge: 'NeoForge',
+  pumpkin: 'Pumpkin',
 };
 
 const SLOW_TPS = 17;
@@ -739,8 +740,10 @@ export function DashboardPage({
         </div>
         <div className="ex-info-bar">
           <span className="ex-info-value" style={{ fontSize: 15 }}>
-            {server.memoryMb} MB RAM &nbsp;·&nbsp; Port {server.port} &nbsp;·&nbsp;
-            Java {server.javaVersion ?? server.requiredJava}
+            {server.memoryMb} MB RAM &nbsp;·&nbsp; Port {server.port}
+            {server.requiredJava > 0 && (
+              <> &nbsp;·&nbsp; Java {server.javaVersion ?? server.requiredJava}</>
+            )}
           </span>
           <button
             className="btn-green"

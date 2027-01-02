@@ -3,9 +3,22 @@ import { downloadFabricJar, fetchLatestFabric, listFabricVersions } from './fabr
 import { downloadForgeServer, findForgeBuild, listForgeVersions } from './forge.js';
 import { downloadNeoForgeServer, findNeoForgeBuild, listNeoForgeVersions } from './neoforge.js';
 import { downloadPaperJar, fetchLatestPaperBuild, listPaperVersions } from './paper.js';
+import { downloadPumpkin, listPumpkinVersions, pumpkinBuild, pumpkinRunsHere } from './pumpkin.js';
 import { downloadVanillaJar, listVanillaVersions } from './vanilla.js';
 
+const PUMPKIN: SoftwareInfo = {
+  id: 'pumpkin',
+  name: 'Pumpkin',
+  description:
+    'Made for older phones: starts in seconds and needs very little memory. It is still being developed, so some things from Minecraft may be missing. Thanks to the Pumpkin-MC team for making it!',
+  badge: 'Best for your phone',
+  supportsPlugins: false,
+  supportsMods: false,
+  recommended: true,
+};
+
 export const SOFTWARE_CATALOG: SoftwareInfo[] = [
+  ...(pumpkinRunsHere ? [PUMPKIN] : []),
   {
     id: 'vanilla',
     name: 'Vanilla',
@@ -19,7 +32,7 @@ export const SOFTWARE_CATALOG: SoftwareInfo[] = [
     name: 'Paper',
     description:
       'Faster, smoother version of normal Minecraft that also supports plugins. Best choice for almost every server!',
-    badge: 'Recommended',
+    badge: pumpkinRunsHere ? 'Plugins' : 'Recommended',
     supportsPlugins: true,
     supportsMods: false,
   },
@@ -54,6 +67,7 @@ export const SOFTWARE_CATALOG: SoftwareInfo[] = [
 
 export interface InstalledSoftware {
   jarFile: string;
+  /** 0 when it does not need Java. */
   requiredJava: number;
   /** Identifies the build within one Minecraft version; vanilla has only one. */
   build?: string;
@@ -73,6 +87,8 @@ export async function getLatestBuild(
       return findForgeBuild(version);
     case 'neoforge':
       return findNeoForgeBuild(version);
+    case 'pumpkin':
+      return pumpkinBuild;
     default:
       return null;
   }
@@ -93,6 +109,8 @@ export async function listVersionsForSoftware(
       return listForgeVersions();
     case 'neoforge':
       return listNeoForgeVersions();
+    case 'pumpkin':
+      return listPumpkinVersions();
     default:
       throw new Error(`Unsupported software: ${software}`);
   }
@@ -115,6 +133,8 @@ export async function downloadServerSoftware(
       return downloadForgeServer(version, serverDir, onProgress);
     case 'neoforge':
       return downloadNeoForgeServer(version, serverDir, onProgress);
+    case 'pumpkin':
+      return downloadPumpkin(version, onProgress);
     default:
       throw new Error(`Unsupported software: ${software}`);
   }

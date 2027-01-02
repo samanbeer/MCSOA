@@ -9,6 +9,7 @@ import { bridgeFetch } from './iosBridge.js';
 import { downloadFile, pickChecksum, USER_AGENT } from './download.js';
 import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
 import { canUseLobby, isLobbyOn } from './lobby/picolimbo.js';
+import { pumpkinBuild, pumpkinLine, pumpkinProgram, writePumpkinConfig } from './software/pumpkin.js';
 import { relayClient } from './relayClient.js';
 import {
   ensureEulaAccepted,
@@ -19,7 +20,7 @@ import {
 } from './properties.js';
 import { downloadServerSoftware, getLatestBuild } from './software/index.js';
 import { getServerDir, store } from './store.js';
-import { heapForStart, maxHeapMb } from './memory.js';
+import { heapForStart, isWeakPhone, maxHeapMb } from './memory.js';
 import { computeOptimalDistances, describeDevice, detectLanIp } from './system.js';
 import type {
   ConsoleLine,
@@ -90,6 +91,9 @@ export function tickCommand(software: SoftwareId, version: string): string | nul
 export const AIKAR_FLAGS =
   '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+UseStringDeduplication -XX:G1NewSizePercent=30 -XX:G1MaxNewSizePercent=40 -XX:G1HeapRegionSize=8M -XX:G1ReservePercent=20 -XX:G1MixedGCCountTarget=4 -XX:InitiatingHeapOccupancyPercent=15 -XX:SurvivorRatio=32 -Djava.net.preferIPv4Stack=true';
 
+/** Longest wait for one chunk of the silent generation around the spawn. */
+const PREGEN_ANSWER_MS = 30_000;
+
 class ServerManager {
   private states = new Map<string, ServerRuntimeState>();
   private processes = new Map<string, ChildProcessWithoutNullStreams>();
@@ -101,6 +105,8 @@ class ServerManager {
   private suppressTpsUntil = new Map<string, number>();
   private suppressPregenUntil = new Map<string, number>();
   private pregenActive = new Set<string>();
+  /** Called when the server answers to a forceload command. */
+  private pregenAnswers = new Map<string, () => void>();
   private crashRestarts = new Map<string, number[]>();
   /** Servers whose files are being replaced or packed, with what is happening to them. */
   private busyFiles = new Map<string, string>();
@@ -231,13 +237,22 @@ class ServerManager {
           const busy = st.playersOnline > 0 || (st.tps !== null && st.tps < 17);
           const stepDelay = busy ? 1200 : isMobile ? 450 : 250;
 
-          this.suppressPregenUntil.set(id, Date.now() + 3000);
+          // A slow phone needs seconds for a chunk. Without waiting for it, the commands would
+          // pile up and hang the server until all of them are done.
+          this.suppressPregenUntil.set(id, Date.now() + PREGEN_ANSWER_MS);
+          const sentAt = Date.now();
+          const answered = new Promise<void>((resolve) => {
+            this.pregenAnswers.set(id, resolve);
+            setTimeout(resolve, PREGEN_ANSWER_MS).unref();
+          });
           try {
             child.stdin.write(`forceload add ${ch.bx} ${ch.bz}\n`);
           } catch {
             return;
           }
-          await new Promise((r) => setTimeout(r, stepDelay));
+          await answered;
+          // Leaves the players at least as much time as the chunk took
+          await new Promise((r) => setTimeout(r, Math.max(stepDelay, Date.now() - sentAt)));
 
           const childAfter = this.processes.get(id);
           if (!childAfter || childAfter.killed) return;
@@ -264,6 +279,7 @@ class ServerManager {
         // Best-effort silent pre-generation
       } finally {
         this.pregenActive.delete(id);
+        this.pregenAnswers.delete(id);
       }
     })();
   }
@@ -520,6 +536,12 @@ class ServerManager {
     const dir = getServerDir(id);
     writeEulaFile(dir, false);
     const { viewDistance, simulationDistance } = computeOptimalDistances(software);
+    const weak = isWeakPhone(describeDevice());
+    // Paper ends a server that hangs for a minute, which new terrain can cause on an old phone.
+    // It fills in the rest of the file itself.
+    if (weak && software === 'paper') {
+      fs.writeFileSync(path.join(dir, 'spigot.yml'), 'settings:\n  timeout-time: 300\n');
+    }
     writeServerProperties(
       dir,
       {
@@ -529,6 +551,8 @@ class ServerManager {
         'network-compression-threshold': '512',
         'view-distance': String(viewDistance),
         'simulation-distance': String(simulationDistance),
+        // The same pause for the other server software, in milliseconds
+        ...(weak && { 'max-players': '5', 'max-tick-time': '300000' }),
       },
       port,
       cfg.name
@@ -831,7 +855,9 @@ class ServerManager {
     const jarTarget = cfg.jarFile?.startsWith('@')
       ? cfg.jarFile.slice(1)
       : cfg.jarFile;
-    if (!jarTarget || !fs.existsSync(path.join(dir, jarTarget))) {
+    // The program of Pumpkin is not in the folder of the server and is checked when it starts
+    const inFolder = cfg.software !== 'pumpkin';
+    if (!jarTarget || (inFolder && !fs.existsSync(path.join(dir, jarTarget)))) {
       await this.installSoftware(id, cfg.software, cfg.version);
     } else if (cfg.autoUpdate === 'auto') {
       await this.updateBeforeStart(cfg);
@@ -918,9 +944,13 @@ class ServerManager {
       installProgress: {
         stage: 'java',
         percent: 5,
-        message: `Checking Java ${freshCfg.requiredJava} runtime...`,
+        message: freshCfg.requiredJava
+          ? `Checking Java ${freshCfg.requiredJava} runtime...`
+          : 'Starting the server...',
       },
     });
+
+    if (freshCfg.software === 'pumpkin') return this.startPumpkin(freshCfg, dir);
 
     let javaRes;
     try {
@@ -1009,6 +1039,35 @@ class ServerManager {
     });
 
     return this.getServerView(freshCfg);
+  }
+
+  private async startPumpkin(cfg: ServerConfig, dir: string): Promise<ServerView> {
+    let program: string;
+    try {
+      program = await pumpkinProgram();
+      writePumpkinConfig(cfg, dir);
+      if (cfg.build !== pumpkinBuild) store.update(cfg.id, { build: pumpkinBuild });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.updateState(cfg.id, { status: 'crashed', installProgress: null, lastError: msg });
+      this.appendConsole(cfg.id, 'stderr', msg);
+      throw err;
+    }
+    this.appendConsole(cfg.id, 'system', `Starting ${cfg.name} (Pumpkin ${cfg.version})`);
+    const child = spawn(program, [], {
+      cwd: dir,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    this.attachProcess(cfg.id, child, dir);
+    this.updateState(cfg.id, {
+      status: 'starting',
+      pid: child.pid ?? null,
+      startedAt: Date.now(),
+      javaPath: null,
+      javaVersion: null,
+      installProgress: null,
+    });
+    return this.getServerView(cfg);
   }
 
   /** Tracks a server process: its output, its failure to start and its end. */
@@ -1116,7 +1175,8 @@ class ServerManager {
     this.appendConsole(id, isError ? 'stderr' : 'system', text);
   }
 
-  private parseServerLine(id: string, line: string): boolean {
+  private parseServerLine(id: string, rawLine: string): boolean {
+    const line = store.get(id)?.software === 'pumpkin' ? pumpkinLine(rawLine) : rawLine;
     const state = this.getOrInitState(id);
     const inTpsWindow = (this.suppressTpsUntil.get(id) ?? 0) > Date.now();
 
@@ -1159,6 +1219,7 @@ class ServerManager {
         line
       )
     ) {
+      if (/marked/i.test(line)) this.pregenAnswers.get(id)?.();
       return true;
     }
 
@@ -1171,7 +1232,7 @@ class ServerManager {
     }
 
     // Detect server ready: "Done (12.345s)! For help, type "help""
-    if (state.status === 'starting' && /Done \([\d.]+s\)!/i.test(line)) {
+    if (state.status === 'starting' && /Done \([\d.]+s\)!|Started server; took \d/i.test(line)) {
       this.updateState(id, { status: 'online', tps: 20.0 });
       this.startTpsPoller(id);
       this.scheduleFirstStartSpawnPregen(id);

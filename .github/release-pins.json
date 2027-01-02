@@ -31,6 +31,10 @@
     "x86_64": {
       "file": "debian-rootfs-x86_64.tar.gz",
       "sha256": "a03d2621fed67363209860690a193e3b36c9360bfa65dcdd6a7ab8de49aac776"
+    },
+    "armeabi-v7a": {
+      "file": "debian-rootfs-armv7.tar.gz",
+      "sha256": "cebcaeb0f7d4ef57b6b43c92ddfba0968da3283fc887f49210e7d8178da796e2"
     }
   }
 }

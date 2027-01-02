@@ -17,7 +17,7 @@ import type { Manifest } from './send.js';
 
 const STAGED_PREFIX = '.receive-';
 const SPARE_BYTES = 300 * 1024 * 1024;
-const SOFTWARE: SoftwareId[] = ['vanilla', 'paper', 'fabric', 'forge', 'neoforge'];
+const SOFTWARE: SoftwareId[] = ['vanilla', 'paper', 'fabric', 'forge', 'neoforge', 'pumpkin'];
 
 export interface ReceiveStatus {
   state: 'connecting' | 'receiving' | 'done' | 'failed';

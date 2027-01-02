@@ -48,7 +48,7 @@ Think of it as a free, self-hosted exaroton running on your own hardware.
 | --- | --- | --- | --- |
 | Windows 10 / 11 (x64) | Single portable `MCSOA.exe` | Beta | Zero-install desktop manager, System Tray, auto-setup, and OTA updates. |
 | macOS (Intel & Apple Silicon) | Universal `MCSOA-macOS-universal.dmg` | Beta | Native Universal binary (M1–M4 & Intel), auto-setup, caffeinate sleep lock, and OTA updates. |
-| Android (Non-Root & Root) | Universal APK (`mcsoa-universal.apk`) | Supported (Primary) | Recommended. Automatic setup, background daemon, and OTA updates. |
+| Android (Non-Root & Root) | Universal APK (`mcsoa-universal.apk`) | Supported (Primary) | Recommended. Automatic setup, background daemon, and OTA updates. Also runs on old 32-bit phones (Android 7 or newer). |
 | iPhone & iPad (iOS 15+) | AltStore / SideStore (`.ipa`) & TrollStore (`.tipa`) | Beta (Untested) | iPhone variants were not tested properly — please report any issues. |
 | Linux PC / VPS (x64 & ARM64) | Single install command | Supported | Optional auto-start service on boot. |
 | Raspberry Pi (ARM64) | Single install command | Supported | Lightweight footprint, zero Docker required. |
@@ -214,6 +214,8 @@ Want to help? You do not need to be a programmer. See [CONTRIBUTING.md](CONTRIBU
 ## License
 
 MCSOA is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see the [LICENSE](LICENSE) file for details.
+
+Old phones with 32-bit Android run [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) (GPL v3), a Minecraft server that needs neither Java nor much memory. **Big thanks to the Pumpkin-MC team!** MCSOA builds it for 32-bit ARM from their unchanged server code, see [build-pumpkin-armv7.yml](.github/workflows/build-pumpkin-armv7.yml); please report problems with this build here, not to them.
 
 The optional waiting lobby runs on [PicoLimbo](https://github.com/Quozul/PicoLimbo) (MIT), which MCSOA downloads when the lobby is used.
 

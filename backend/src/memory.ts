@@ -28,6 +28,11 @@ function systemReserveMb({ kind, totalMb }: Device): number {
   }
 }
 
+/** Old phones: enough for a few players, but creating new terrain takes them seconds per chunk. */
+export function isWeakPhone({ kind, totalMb }: Device): boolean {
+  return kind === 'phone' && totalMb < 3000;
+}
+
 /** Largest heap that is safe for this device when nothing else needs memory. */
 export function maxHeapMb(device: Device): number {
   const usable = device.totalMb - systemReserveMb(device) - JAVA_FIXED_MB;

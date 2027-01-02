@@ -1,6 +1,7 @@
 import { Check, Copy, Plug, X } from 'lucide-react';
 import { useState } from 'react';
 import type { ServerView } from '../types';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface ConnectModalProps {
   server: ServerView;
@@ -17,7 +18,7 @@ export function ConnectModal({ server, onClose }: ConnectModalProps) {
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <ModalBackdrop onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -153,6 +154,6 @@ export function ConnectModal({ server, onClose }: ConnectModalProps) {
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

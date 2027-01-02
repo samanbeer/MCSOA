@@ -1,5 +1,6 @@
 import { Check, Loader2 } from 'lucide-react';
 import type { ServerView } from '../../types';
+import { ModalBackdrop } from '../ModalBackdrop';
 
 type Progress = NonNullable<ServerView['installProgress']>;
 
@@ -67,7 +68,7 @@ export function ModpackInstallModal({ title, uploading, progress, log }: Modpack
     (uploading ? `Uploading "${title}"...` : `Connecting & preparing "${title}"...`);
 
   return (
-    <div className="modal-backdrop" style={{ zIndex: 1200 }}>
+    <ModalBackdrop style={{ zIndex: 1200 }}>
       <div
         className="modal-card"
         style={{
@@ -164,7 +165,7 @@ export function ModpackInstallModal({ title, uploading, progress, log }: Modpack
           MCSOA will automatically install the matching mod loader &amp; disable client-only mods.
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }
 

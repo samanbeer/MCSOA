@@ -4,6 +4,7 @@ import { api } from '../api';
 import type { SendStatus, ServerView } from '../types';
 import { QrCode } from './QrCode';
 import { TransferProgress } from './TransferProgress';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface MoveServerModalProps {
   server: ServerView;
@@ -86,7 +87,7 @@ export function MoveServerModal({ server, onClose, onDeleted }: MoveServerModalP
   const problem = error ?? (state === 'failed' ? send?.error : null);
 
   return (
-    <div className="modal-backdrop" onClick={close}>
+    <ModalBackdrop onClick={close}>
       <div className="modal-card" role="dialog" aria-modal="true" aria-label="Move server" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -201,6 +202,6 @@ export function MoveServerModal({ server, onClose, onDeleted }: MoveServerModalP
           )}
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

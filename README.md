@@ -215,7 +215,7 @@ Want to help? You do not need to be a programmer. See [CONTRIBUTING.md](CONTRIBU
 
 MCSOA is licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see the [LICENSE](LICENSE) file for details.
 
-Old phones with 32-bit Android run [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) (GPL v3), a Minecraft server that needs neither Java nor much memory. **Big thanks to the Pumpkin-MC team!** MCSOA builds it for 32-bit ARM from their source with two small changes, see [build-pumpkin-armv7.yml](.github/workflows/build-pumpkin-armv7.yml); please report problems with this build here, not to them.
+[Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) (GPL v3) is a Minecraft server that needs neither Java nor much memory. MCSOA recommends it on old phones with 32-bit Android and offers it as an experimental choice everywhere else except on iOS. **Big thanks to the Pumpkin-MC team!** For Android and Linux, MCSOA builds it from their source with small changes, see [pumpkin.yml](.github/workflows/pumpkin.yml); please report problems with these builds here, not to them.
 
 The optional waiting lobby runs on [PicoLimbo](https://github.com/Quozul/PicoLimbo) (MIT), which MCSOA downloads when the lobby is used.
 

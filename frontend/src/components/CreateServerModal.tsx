@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { ConnectionCheck } from './ConnectionCheck';
 import type { ServerView, SoftwareId, SoftwareInfo, SoftwareVersion } from '../types';
+import { ModalBackdrop } from './ModalBackdrop';
+import { SoftwarePicker } from './software/SoftwarePicker';
 
 interface CreateServerModalProps {
   maxHeapMb: number;
@@ -36,8 +38,9 @@ export function CreateServerModal({
   const [versions, setVersions] = useState<SoftwareVersion[]>([]);
   const [version, setVersion] = useState('');
   const [loadingVersions, setLoadingVersions] = useState(true);
+  const [catalog, setCatalog] = useState<SoftwareInfo[]>([]);
   // Something made for this device, such as Pumpkin on old phones
-  const [recommended, setRecommended] = useState<SoftwareInfo | null>(null);
+  const recommended = catalog.find((s) => s.recommended);
   // null: as much as the device can spare
   const [memoryMb, setMemoryMb] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -71,11 +74,10 @@ export function CreateServerModal({
   useEffect(() => {
     api
       .listSoftware()
-      .then((catalog) => {
-        const best = catalog.find((s) => s.recommended);
-        if (!best) return;
-        setRecommended(best);
-        setSoftware(best.id);
+      .then((list) => {
+        setCatalog(list);
+        const best = list.find((s) => s.recommended);
+        if (best) setSoftware(best.id);
       })
       .catch(() => {}); // The usual choices are enough
   }, []);
@@ -111,7 +113,7 @@ export function CreateServerModal({
   const recLabel = getRecommendedRamLabel(effectiveSoftware, bedrockCrossplay);
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <ModalBackdrop onClick={onClose}>
       <form
         className="modal-card"
         onSubmit={handleSubmit}
@@ -209,35 +211,20 @@ export function CreateServerModal({
           </label>
 
           <div className="form-field">
-            <label>Software</label>
-            <select
-              className="option-select"
+            <label>Server Type</label>
+            <SoftwarePicker
+              compact
+              catalog={catalog}
               value={effectiveSoftware}
               disabled={bedrockCrossplay}
-              onChange={(e) => setSoftware(e.target.value as SoftwareId)}
-            >
-              {recommended && (
-                <option value={recommended.id}>
-                  {recommended.name} (★ {recommended.badge})
-                </option>
-              )}
-              <option value="paper">
-                {recommended
-                  ? 'Paper (Supports plugins, but slow on this phone)'
-                  : 'Paper (Best for most players — Faster Vanilla + Plugins)'}
-              </option>
-              <option value="vanilla">Vanilla (Official unmodded Minecraft)</option>
-              <option value="fabric">Fabric (For lightweight Mods &amp; Modpacks)</option>
-              <option value="neoforge">NeoForge (For modern Mods &amp; Modpacks)</option>
-              <option value="forge">Forge (For classic Mods &amp; Modpacks)</option>
-            </select>
+              onSelect={setSoftware}
+            />
           </div>
 
-          {recommended && (
-            <div className={`software-hint ${effectiveSoftware === recommended.id ? 'good' : 'slow'}`}>
-              {effectiveSoftware === recommended.id
-                ? recommended.description
-                : `This phone is too weak for a smooth game with this choice. Starting takes minutes and new parts of the world lag. We strongly recommend ${recommended.name}.`}
+          {recommended && effectiveSoftware !== recommended.id && (
+            <div className="software-hint">
+              This phone is too weak for a smooth game with this choice. Starting takes minutes and
+              new parts of the world lag. We strongly recommend {recommended.name}.
             </div>
           )}
 
@@ -344,6 +331,6 @@ export function CreateServerModal({
           </button>
         </div>
       </form>
-    </div>
+    </ModalBackdrop>
   );
 }

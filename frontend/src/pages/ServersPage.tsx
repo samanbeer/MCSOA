@@ -1,6 +1,5 @@
 import { Download, Plus, Power, Server, Smartphone, Square, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useAccess } from '../access';
 import { api } from '../api';
 import { MoveServerModal } from '../components/MoveServerModal';
@@ -198,24 +197,19 @@ export function ServersPage({
         </div>
       )}
 
-      {/* The animated page would cut off a window placed inside it */}
-      {moving &&
-        createPortal(
-          <MoveServerModal
-            server={moving}
-            onClose={() => setMovingId(null)}
-            onDeleted={onDeleted}
-          />,
-          document.body
-        )}
-      {receiving &&
-        createPortal(
-          <ReceiveServerModal
-            onClose={() => setReceiving(false)}
-            onOpenServer={onSelectServer}
-          />,
-          document.body
-        )}
+      {moving && (
+        <MoveServerModal
+          server={moving}
+          onClose={() => setMovingId(null)}
+          onDeleted={onDeleted}
+        />
+      )}
+      {receiving && (
+        <ReceiveServerModal
+          onClose={() => setReceiving(false)}
+          onOpenServer={onSelectServer}
+        />
+      )}
     </div>
   );
 }

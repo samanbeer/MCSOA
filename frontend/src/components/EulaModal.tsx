@@ -1,5 +1,6 @@
 import { Check, ExternalLink, FileText, ShieldCheck, X } from 'lucide-react';
 import type { ServerView } from '../types';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface EulaModalProps {
   server: ServerView;
@@ -9,7 +10,7 @@ interface EulaModalProps {
 
 export function EulaModal({ server, onAccept, onClose }: EulaModalProps) {
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <ModalBackdrop onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -97,6 +98,6 @@ export function EulaModal({ server, onAccept, onClose }: EulaModalProps) {
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

@@ -1,10 +1,10 @@
 import { Gauge, Loader2, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useAccess } from '../access';
 import { api } from '../api';
 import { ConnectionCheck } from './ConnectionCheck';
 import type { PhoneApp, ServerView, Slowness } from '../types';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface SlowServerModalProps {
   server: ServerView;
@@ -82,9 +82,8 @@ export function SlowServerModal({ server, onClose }: SlowServerModalProps) {
     await loadApps();
   };
 
-  // The animated page would cut off a window placed inside it
-  return createPortal(
-    <div className="modal-backdrop" onClick={onClose}>
+  return (
+    <ModalBackdrop onClick={onClose}>
       <div
         className="modal-card"
         role="dialog"
@@ -190,7 +189,6 @@ export function SlowServerModal({ server, onClose }: SlowServerModalProps) {
           </button>
         </div>
       </div>
-    </div>,
-    document.body
+    </ModalBackdrop>
   );
 }

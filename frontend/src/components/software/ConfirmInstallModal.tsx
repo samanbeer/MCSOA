@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react';
 import type { ServerView, SoftwareId } from '../../types';
+import { ModalBackdrop } from '../ModalBackdrop';
 
 export interface InstallTarget {
   software: SoftwareId;
@@ -24,7 +25,7 @@ export function ConfirmInstallModal({
   onCancel,
 }: ConfirmInstallModalProps) {
   return (
-    <div className="modal-backdrop" onClick={onCancel}>
+    <ModalBackdrop onClick={onCancel}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span>
@@ -88,6 +89,6 @@ export function ConfirmInstallModal({
           </button>
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

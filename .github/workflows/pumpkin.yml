@@ -1,0 +1,192 @@
+# Offers new versions of Pumpkin in MCSOA on their own. Every day it looks for a new release, builds it
+# for the Linux systems MCSOA runs on, Android included, and tries every file. Only when all of them
+# work, it adds the version to the list that the apps read. When something fails, nothing changes for
+# users and GitHub sends an e-mail. Started by hand outside of main, it builds and tries without
+# publishing.
+#
+# The builds of the project itself are used on Windows and macOS. Those for Linux need a newer system
+# than many devices have, and there are none for 32-bit ARM.
+name: Pumpkin
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release of Pumpkin, such as 0.3.1+26.4.1-26.70 (empty = the latest, when it is new)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pumpkin
+  cancel-in-progress: false
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ inputs.version }}
+        run: node .github/scripts/publish-pumpkin.mjs find "$WANTED" >> "$GITHUB_OUTPUT"
+
+  official:
+    needs: find
+    if: needs.find.outputs.version
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            file: pumpkin-X64-Windows.exe
+          - os: macos-latest
+            file: pumpkin-ARM64-macOS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.find.outputs.version }}
+        run: |
+          gh release download "$VERSION" --repo Pumpkin-MC/Pumpkin -p "${{ matrix.file }}"
+          chmod +x "${{ matrix.file }}"
+          node .github/scripts/try-pumpkin.mjs "${{ matrix.file }}"
+
+  build:
+    needs: find
+    if: needs.find.outputs.version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: armv7
+            target: armv7-unknown-linux-gnueabihf
+            os: ubuntu-22.04
+          - name: arm64
+            target: aarch64-unknown-linux-gnu
+            os: ubuntu-22.04-arm
+          - name: x64
+            target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    env:
+      TARGET: ${{ matrix.target }}
+      CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+      CC_armv7_unknown_linux_gnueabihf: arm-linux-gnueabihf-gcc
+      CFLAGS_armv7_unknown_linux_gnueabihf: -mfpu=neon
+      # Every phone with Android 7 has NEON, but Rust does not expect it
+      CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_RUSTFLAGS: -C target-feature=+neon
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Pumpkin-MC/Pumpkin
+          ref: ${{ needs.find.outputs.version }}
+          submodules: recursive
+      - run: |
+          if [ "${{ matrix.name }}" = armv7 ]; then
+            sudo apt-get update -q && sudo apt-get install -y -q gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf
+          fi
+          rustup update stable && rustup default stable && rustup target add "$TARGET"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+          cache-on-failure: true
+      - name: Let plugins run in the interpreter, as there is no compiler for 32-bit ARM
+        if: matrix.name == 'armv7'
+        run: |
+          python3 - <<'E'
+          import re
+          t = open('Cargo.toml').read()
+          t, n = re.subn(r'(?ms)^(wasmtime = \{.*?features = \[)', r'\1"pulley", ', t, count=1)
+          assert n == 1
+          open('Cargo.toml', 'w').write(t)
+          E
+      # Hot phones switch cores off. Pumpkin counts only the others when it starts, and then creates
+      # the map with half of them for as long as it runs. MCSOA tells it how many there really are.
+      - name: Take the number of cores from PUMPKIN_CPUS
+        run: |
+          python3 - <<'E'
+          import pathlib, re
+          count = 0
+          for name in ('crates/pumpkin-world/src/chunk_system/schedule.rs', 'crates/pumpkin-core/src/server/mod.rs'):
+              file = pathlib.Path(name)
+              text, n = re.subn(
+                  r'let cpus = ((?:std::)?thread::available_parallelism\(\)\.map_or\(1, std::num::NonZero::get\));',
+                  r'let cpus = std::env::var("PUMPKIN_CPUS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or_else(|| \1);',
+                  file.read_text())
+              file.write_text(text)
+              count += n
+          assert count == 2, count
+          E
+      - name: Build
+        env:
+          CARGO_BUILD_JOBS: "3"
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+        run: |
+          cargo build --release -p pumpkin --target "$TARGET"
+          ls -l "target/$TARGET/release/pumpkin"; file "target/$TARGET/release/pumpkin"
+      - uses: actions/checkout@v4
+        with:
+          path: mcsoa
+      - name: Try it on the Linux that the Android app uses
+        run: |
+          RUNNER=""
+          if [ "${{ matrix.name }}" = armv7 ]; then
+            sudo apt-get install -y -q qemu-user-static
+            export QEMU_LD_PREFIX=/usr/arm-linux-gnueabihf
+            RUNNER=qemu-arm-static
+          fi
+          node mcsoa/.github/scripts/try-pumpkin.mjs "target/$TARGET/release/pumpkin" $RUNNER
+      - name: Pack it with the licence and where it comes from
+        env:
+          VERSION: ${{ needs.find.outputs.version }}
+        run: |
+          mkdir pack
+          cp "target/$TARGET/release/pumpkin" LICENSE pack/
+          cat > pack/README.txt <<E
+          Pumpkin $VERSION for Linux ($TARGET)
+
+          Pumpkin is a Minecraft server made by Aleksander Medvedev and the Pumpkin contributors:
+          https://github.com/Pumpkin-MC/Pumpkin    https://pumpkinmc.org
+          Thank you for making it! It is licensed under the GNU GPL v3, see LICENSE.
+
+          This build was made by the MCSOA project, not by the Pumpkin project. Please report problems
+          with it to MCSOA first: https://github.com/samanbeer/MCSOA/issues
+          Source code: tag $VERSION of the repository above. The small changes and the exact steps are in
+          https://github.com/samanbeer/MCSOA/blob/main/.github/workflows/pumpkin.yml
+          E
+          tar --owner=0 --group=0 -C pack -cf - pumpkin LICENSE README.txt | gzip -9n > "pumpkin-${{ matrix.name }}.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pumpkin-${{ matrix.name }}
+          path: pumpkin-${{ matrix.name }}.tar.gz
+          compression-level: 0
+
+  publish:
+    needs: [find, official, build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pumpkin-*
+          path: builds
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.find.outputs.version }}
+        run: node .github/scripts/publish-pumpkin.mjs publish "$VERSION" builds

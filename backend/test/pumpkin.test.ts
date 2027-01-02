@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isWeakPhone } from '../src/memory.js';
-import { pumpkinConfig, pumpkinLine, setTomlValue } from '../src/software/pumpkin.js';
+import {
+  chooseRelease,
+  pumpkinConfig,
+  pumpkinLine,
+  readReleases,
+  setTomlValue,
+} from '../src/software/pumpkin.js';
 
 const props = {
   'server-port': '25570',
@@ -55,4 +61,27 @@ test('old phones are told apart', () => {
   assert.ok(isWeakPhone({ kind: 'phone', totalMb: 1909, freeMb: null }));
   assert.ok(!isWeakPhone({ kind: 'phone', totalMb: 3700, freeMb: null }));
   assert.ok(!isWeakPhone({ kind: 'server', totalMb: 1000, freeMb: null }));
+});
+
+test('new versions come from the list, but only complete ones from known places', () => {
+  const build = (url: string) => ({ url, sha256: 'a'.repeat(64), size: 5 });
+  const ours = 'https://github.com/samanbeer/MCSOA/releases/download/x/p.tar.gz';
+  const release = (minecraft: string, version: string, builds: object) => ({ minecraft, version, builds });
+  const json = JSON.stringify({
+    releases: [
+      release('27.1', '0.5', { 'linux-arm64': build(ours) }),
+      release('27.1', '0.4', { 'linux-arm64': build(ours) }),
+      release('26.4.1', '0.3', { 'linux-arm64': build(ours), 'linux-arm': build(ours) }),
+      release('26.9', 'evil', { 'linux-arm64': build('https://github.com.example.org/x/p.tar.gz') }),
+      release('26.8', 'broken', { 'linux-arm64': { ...build(ours), sha256: '' } }),
+    ],
+  });
+  const all = readReleases(json, 'linux-arm64');
+  assert.deepEqual(all.map((r) => r.version), ['0.5', '0.4', '0.3']);
+  assert.deepEqual(readReleases(json, 'linux-arm').map((r) => r.minecraft), ['26.4.1']);
+
+  assert.equal(chooseRelease(all, '27.1')?.version, '0.5', 'the newest for a new server');
+  assert.equal(chooseRelease(all, '27.1', '0.4')?.version, '0.4', 'a server keeps its version');
+  assert.equal(chooseRelease(all, '27.1', 'gone')?.version, '0.5');
+  assert.equal(chooseRelease(all, '25.1'), undefined);
 });

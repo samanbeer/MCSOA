@@ -1,46 +1,55 @@
+import { isWeakPhone } from '../memory.js';
+import { describeDevice } from '../system.js';
 import type { SoftwareId, SoftwareInfo, SoftwareVersion } from '../types.js';
 import { downloadFabricJar, fetchLatestFabric, listFabricVersions } from './fabric.js';
 import { downloadForgeServer, findForgeBuild, listForgeVersions } from './forge.js';
 import { downloadNeoForgeServer, findNeoForgeBuild, listNeoForgeVersions } from './neoforge.js';
 import { downloadPaperJar, fetchLatestPaperBuild, listPaperVersions } from './paper.js';
-import { downloadPumpkin, listPumpkinVersions, pumpkinBuild, pumpkinRunsHere } from './pumpkin.js';
+import { downloadPumpkin, latestPumpkin, listPumpkinVersions, pumpkinRunsHere } from './pumpkin.js';
 import { downloadVanillaJar, listVanillaVersions } from './vanilla.js';
+
+/** Old phones are too slow for servers that need Java. */
+const needsPumpkin = pumpkinRunsHere && (process.arch === 'arm' || isWeakPhone(describeDevice()));
 
 const PUMPKIN: SoftwareInfo = {
   id: 'pumpkin',
   name: 'Pumpkin',
-  description:
-    'Made for older phones: starts in seconds and needs very little memory. It is still being developed, so some things from Minecraft may be missing. Thanks to the Pumpkin-MC team for making it!',
-  badge: 'Best for your phone',
+  description: needsPumpkin
+    ? 'Starts in seconds and needs very little memory. Some things from Minecraft are still missing. Thanks, Pumpkin-MC team!'
+    : 'Experimental, but extremely good performance on any device. Some things from Minecraft are still missing. Thanks, Pumpkin-MC team!',
+  badge: needsPumpkin ? 'Recommended for your phone' : 'Experimental',
   supportsPlugins: false,
   supportsMods: false,
-  recommended: true,
+  recommended: needsPumpkin,
 };
 
-export const SOFTWARE_CATALOG: SoftwareInfo[] = [
-  ...(pumpkinRunsHere ? [PUMPKIN] : []),
-  {
-    id: 'vanilla',
-    name: 'Vanilla',
-    description: 'The official unmodified Minecraft server directly from Mojang.',
-    badge: 'Official',
-    supportsPlugins: false,
-    supportsMods: false,
-  },
+const WITHOUT_MODS: SoftwareInfo[] = [
   {
     id: 'paper',
     name: 'Paper',
-    description:
-      'Faster, smoother version of normal Minecraft that also supports plugins. Best choice for almost every server!',
-    badge: pumpkinRunsHere ? 'Plugins' : 'Recommended',
+    description: 'Runs smoother than Vanilla and supports plugins. The best choice for most servers.',
+    badge: needsPumpkin ? 'Plugins' : 'Recommended',
     supportsPlugins: true,
     supportsMods: false,
   },
   {
+    id: 'vanilla',
+    name: 'Vanilla',
+    description: 'The original Minecraft server from Mojang, without any changes.',
+    badge: 'Original',
+    supportsPlugins: false,
+    supportsMods: false,
+  },
+];
+
+export const SOFTWARE_CATALOG: SoftwareInfo[] = [
+  ...(needsPumpkin ? [PUMPKIN] : []),
+  ...WITHOUT_MODS,
+  ...(pumpkinRunsHere && !needsPumpkin ? [PUMPKIN] : []),
+  {
     id: 'fabric',
     name: 'Fabric',
-    description:
-      'Lightweight, fast-updating mod loader ideal for performance mods (Lithium, FerriteCore) and modern modpacks.',
+    description: 'Light and fast, and quick to support new Minecraft versions.',
     badge: 'Mods',
     supportsPlugins: false,
     supportsMods: true,
@@ -48,8 +57,7 @@ export const SOFTWARE_CATALOG: SoftwareInfo[] = [
   {
     id: 'neoforge',
     name: 'NeoForge',
-    description:
-      'Modern successor of Forge for Minecraft 1.20.2 and newer. Most new modpacks are built for it.',
+    description: 'Most new big modpacks are made for it. Minecraft 1.20.2 and newer.',
     badge: 'Mods',
     supportsPlugins: false,
     supportsMods: true,
@@ -57,8 +65,7 @@ export const SOFTWARE_CATALOG: SoftwareInfo[] = [
   {
     id: 'forge',
     name: 'Forge',
-    description:
-      'Classic Minecraft modding platform supporting thousands of Forge mods and CurseForge modpacks.',
+    description: 'The classic choice, with thousands of older mods and modpacks.',
     badge: 'Mods',
     supportsPlugins: false,
     supportsMods: true,
@@ -88,7 +95,7 @@ export async function getLatestBuild(
     case 'neoforge':
       return findNeoForgeBuild(version);
     case 'pumpkin':
-      return pumpkinBuild;
+      return latestPumpkin(version);
     default:
       return null;
   }

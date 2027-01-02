@@ -2,11 +2,13 @@ package com.mcsoa.app.daemon
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import com.mcsoa.app.AppConfig
 import com.mcsoa.app.LocalSecret
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -23,6 +25,8 @@ class ProotEngine(
     private val running = AtomicBoolean(false)
     @Volatile
     private var process: Process? = null
+    @Volatile
+    private var stopped = false
 
     override fun isAlive(): Boolean = running.get() && process?.let { !hasEnded(it) } == true
 
@@ -46,9 +50,7 @@ class ProotEngine(
     override fun start(onLog: (String) -> Unit, onExit: (Int) -> Unit) {
         val nativeLibDir = context.applicationInfo.nativeLibraryDir
         val prootBin = File(nativeLibDir, "libproot.so")
-        val loaderBin = File(nativeLibDir, "libproot-loader.so")
         val rootfs = AppConfig.rootfsDir(context)
-        val tmpDir = AppConfig.prootTmpDir(context)
 
         if (!prootBin.exists()) {
             onLog("[ERROR] libproot.so not found in $nativeLibDir (unsupported CPU ABI?)")
@@ -67,8 +69,16 @@ class ProotEngine(
         resolv.writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
         File(rootfs, "opt/mcsoa/start.sh").setExecutable(true, false)
 
-        val cmd = listOf(
-            prootBin.absolutePath,
+        stopped = false
+        launch(fastModeWorks(onLog), onLog, onExit)
+    }
+
+    private fun proot(fast: Boolean, options: List<String>, command: List<String>): ProcessBuilder {
+        val nativeLibDir = context.applicationInfo.nativeLibraryDir
+        val loaderBin = File(nativeLibDir, "libproot-loader.so")
+        val rootfs = AppConfig.rootfsDir(context)
+        val tmpDir = AppConfig.prootTmpDir(context)
+        val cmd = listOf(File(nativeLibDir, "libproot.so").absolutePath) + options + listOf(
             "--link2symlink",
             "-0",
             "-r", rootfs.absolutePath,
@@ -76,33 +86,74 @@ class ProotEngine(
             "-b", "/proc",
             "-b", "/sys",
             "-b", "${tmpDir.absolutePath}:/tmp",
-            "-w", "/opt/mcsoa",
             "/usr/bin/env", "-i",
             "HOME=/root",
             "TERM=xterm-256color",
-            "PORT=$port",
-            "MCSOA_MOBILE=1",
-            "${LocalSecret.ENV}=${LocalSecret.get(context)}",
             "PATH=/root/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            "/bin/bash", "/opt/mcsoa/start.sh"
-        )
-
-        val pb = ProcessBuilder(cmd).apply {
+        ) + command
+        return ProcessBuilder(cmd).apply {
             redirectErrorStream(true)
             directory(rootfs)
             environment().apply {
                 put("PROOT_TMP_DIR", tmpDir.absolutePath)
                 put("LD_LIBRARY_PATH", nativeLibDir)
-                // Without seccomp, PRoot stops every program at every system call, which is far too slow
-                // for old phones. Since Android 8 apps have a filter of their own that gets in the way.
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) put("PROOT_NO_SECCOMP", "1")
-                if (loaderBin.exists()) {
-                    put("PROOT_LOADER", loaderBin.absolutePath)
-                }
+                if (!fast) put("PROOT_NO_SECCOMP", "1")
+                if (loaderBin.exists()) put("PROOT_LOADER", loaderBin.absolutePath)
             }
         }
+    }
 
-        onLog("[PROOT] Launching MCSOA inside Debian PRoot on port $port...")
+    /**
+     * With seccomp, PRoot stops programs only at the system calls it has to change, without it at
+     * every one, which makes Java start half as fast and Pumpkin several times slower. Since Android 8 apps have a seccomp filter
+     * of their own, and on some phones the two do not get along. So it is tried once with the things
+     * MCSOA needs, and again after an update of the app or of Android.
+     */
+    private fun fastModeWorks(onLog: (String) -> Unit): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val prootBin = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
+        val key = "${Build.FINGERPRINT} ${prootBin.length()} ${prootBin.lastModified()}"
+        val saved = File(context.filesDir, "proot-fast-mode")
+        runCatching { saved.readLines() }.getOrNull()?.let {
+            if (it.size == 2 && it[0] == key) return it[1] == "yes"
+        }
+
+        val output = File(context.cacheDir, "proot-fast-mode.log")
+        val works = runCatching {
+            val proc = proot(
+                fast = true,
+                options = listOf("--kill-on-exit", "-w", "/tmp"),
+                command = listOf("/bin/bash", "-c", "exec \"\$(command -v bun || command -v node)\" -e '$FAST_MODE_TEST'")
+            ).redirectOutput(output).start()
+            if (!proc.waitFor(20, TimeUnit.SECONDS)) {
+                proc.destroy()
+                if (!proc.waitFor(2, TimeUnit.SECONDS)) proc.destroyForcibly()
+            }
+            output.readText().contains("fast-mode-works")
+        }.getOrDefault(false)
+        if (!works) {
+            onLog("[PROOT] The fast mode does not work on this phone: " +
+                runCatching { output.readText().takeLast(300).trim() }.getOrDefault("no output"))
+        }
+        output.delete()
+        runCatching { saved.writeText("$key\n${if (works) "yes" else "no"}\n") }
+        return works
+    }
+
+    private fun launch(fast: Boolean, onLog: (String) -> Unit, onExit: (Int) -> Unit) {
+        val pb = proot(
+            fast,
+            options = listOf("-w", "/opt/mcsoa"),
+            command = listOf(
+                "PORT=$port",
+                "MCSOA_MOBILE=1",
+                "${LocalSecret.ENV}=${LocalSecret.get(context)}",
+                "/bin/bash", "/opt/mcsoa/start.sh"
+            )
+        )
+        val startedAt = SystemClock.elapsedRealtime()
+
+        onLog("[PROOT] Launching MCSOA inside Debian PRoot on port $port (${if (fast) "fast" else "compatible"} mode)...")
         try {
             val proc = pb.start()
             process = proc
@@ -124,7 +175,13 @@ class ProotEngine(
                         -1
                     }
                     running.set(false)
-                    onExit(code)
+                    val early = SystemClock.elapsedRealtime() - startedAt < 20_000
+                    if (fast && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && code != 0 && early && !stopped) {
+                        onLog("[PROOT] Ended with code $code, trying again in the compatible mode...")
+                        launch(fast = false, onLog, onExit)
+                    } else {
+                        onExit(code)
+                    }
                 }
             }, "mcsoa-proot-io").start()
         } catch (e: Exception) {
@@ -136,6 +193,7 @@ class ProotEngine(
 
     override fun stop(onLog: (String) -> Unit) {
         onLog("[PROOT] Stopping PRoot process...")
+        stopped = true
         running.set(false)
         val proc = process ?: return
         try {
@@ -147,5 +205,24 @@ class ProotEngine(
             process = null
             onLog("[PROOT] PRoot stopped.")
         }
+    }
+
+    private companion object {
+        /** Files, links, another program, and a connection. No single quotes, it is passed to bash in them. */
+        const val FAST_MODE_TEST = """
+            const fs = require("fs"), http = require("http"), { execFileSync } = require("child_process");
+            const dir = fs.mkdtempSync("/tmp/fast-");
+            fs.writeFileSync(dir + "/a", "ok");
+            fs.linkSync(dir + "/a", dir + "/b");
+            fs.renameSync(dir + "/b", dir + "/c");
+            const text = execFileSync("/bin/cat", [dir + "/c"]).toString();
+            fs.rmSync(dir, { recursive: true });
+            const server = http.createServer((req, res) => res.end(text));
+            server.listen(0, "127.0.0.1", async () => {
+              const res = await fetch("http://127.0.0.1:" + server.address().port);
+              if ((await res.text()) === "ok") console.log("fast-mode-works");
+              process.exit(0);
+            });
+        """
     }
 }

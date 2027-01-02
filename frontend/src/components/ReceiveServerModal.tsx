@@ -4,6 +4,7 @@ import { api } from '../api';
 import type { ReceiveStatus } from '../types';
 import { QrScanner, canScan } from './QrScanner';
 import { TransferProgress } from './TransferProgress';
+import { ModalBackdrop } from './ModalBackdrop';
 
 interface ReceiveServerModalProps {
   onClose: () => void;
@@ -60,7 +61,7 @@ export function ReceiveServerModal({ onClose, onOpenServer }: ReceiveServerModal
   const choosing = !active && state !== 'done';
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <ModalBackdrop onClick={onClose}>
       <div className="modal-card" role="dialog" aria-modal="true" aria-label="Receive a server" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -189,6 +190,6 @@ export function ReceiveServerModal({ onClose, onOpenServer }: ReceiveServerModal
           )}
         </div>
       </div>
-    </div>
+    </ModalBackdrop>
   );
 }

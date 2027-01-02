@@ -1,80 +1,197 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { extractForeignArchive, replaceDir } from '../archive.js';
-import { downloadFile, reportBytes } from '../download.js';
+import { downloadFile, reportBytes, USER_AGENT } from '../download.js';
 import { readServerProperties } from '../properties.js';
-import { DATA_DIR, getServerDir } from '../store.js';
+import { DATA_DIR, getServerDir, store } from '../store.js';
 import type { ServerConfig, SoftwareVersion } from '../types.js';
 import type { InstalledSoftware } from './index.js';
 
 /*
  * Pumpkin (https://github.com/Pumpkin-MC/Pumpkin, GPL v3) is a Minecraft server that needs no Java.
  * On a phone from 2015 with 2 GB of memory it starts in a second and uses a tenth of the memory of
- * Paper. Its project has no build for 32-bit ARM, so MCSOA makes one from the same source, see
- * .github/workflows/build-pumpkin-armv7.yml.
+ * Paper. Windows and macOS get the files of its project. Its files for Linux need a newer system
+ * than many devices have, and there are none for 32-bit ARM, so MCSOA builds these from the same
+ * source. A workflow looks for new versions every day, builds and tries them, and adds them to the
+ * list below, so they appear here without an update of MCSOA. See .github/workflows/pumpkin.yml.
  */
-const VERSION = '0.3.1+26.4.1-26.70';
-const MINECRAFT = '26.4.1';
-const BUILDS: Record<string, { url: string; sha256: string; size: number }> = {
-  'linux-arm': {
-    url: 'https://github.com/samanbeer/MCSOA/releases/download/pumpkin-armv7-v2/pumpkin-armv7.tar.gz',
-    sha256: '053b1d44fbbcb76e9ba4487eba2ba36d017be976c87867efc3cad6b112f1a363',
-    size: 44_267_688,
-  },
-};
-// Shared by all servers, and not in their folders, where it would make every backup 45 MB larger
-const PROGRAMS = path.join(DATA_DIR, 'pumpkin');
-const CONFIG = 'pumpkin.toml';
+const LIST_URL = 'https://github.com/samanbeer/MCSOA/releases/download/pumpkin-builds/pumpkin.json';
+const LIST_COPY = path.join(DATA_DIR, 'pumpkin-releases.json');
+const LIST_MAX_AGE_MS = 30 * 60_000;
+const TRUSTED = /^https:\/\/github\.com\/(?:samanbeer\/MCSOA|Pumpkin-MC\/Pumpkin)\/releases\/download\//;
 
-const build = BUILDS[`${process.platform}-${process.arch}`];
-export const pumpkinRunsHere = Boolean(build);
-// Named after its content, so that a better build of the same version is downloaded as well
-const PROGRAM = path.join(PROGRAMS, build?.sha256.slice(0, 12) ?? 'none', 'pumpkin');
-export const pumpkinBuild = VERSION;
-
-export function listPumpkinVersions(): SoftwareVersion[] {
-  return build ? [{ version: MINECRAFT, type: 'release' }] : [];
+interface Build {
+  /** An archive when its name says so, otherwise the program itself. */
+  url: string;
+  sha256: string;
+  size: number;
+}
+export interface PumpkinRelease {
+  minecraft: string;
+  /** Version of Pumpkin. */
+  version: string;
+  builds: Record<string, Build>;
 }
 
-export async function downloadPumpkin(
-  version: string,
+/** For phones that are offline, or as long as the list cannot be read. */
+const BUILT_IN: PumpkinRelease = {
+  minecraft: '26.4.1',
+  version: '0.3.1+26.4.1-26.70',
+  builds: {
+    'linux-arm': {
+      url: 'https://github.com/samanbeer/MCSOA/releases/download/pumpkin-armv7-v2/pumpkin-armv7.tar.gz',
+      sha256: '053b1d44fbbcb76e9ba4487eba2ba36d017be976c87867efc3cad6b112f1a363',
+      size: 44_267_688,
+    },
+  },
+};
+
+const PLATFORM = `${process.platform}-${process.arch}`;
+/** iOS does not let apps start other programs. */
+export const pumpkinRunsHere =
+  !process.env.MCSOA_IOS_JVM_BRIDGE &&
+  ['linux-arm', 'linux-arm64', 'linux-x64', 'win32-x64', 'darwin-arm64'].includes(PLATFORM);
+
+// Shared by all servers, and not in their folders, where it would make every backup 45 MB larger
+const PROGRAMS = path.join(DATA_DIR, 'pumpkin');
+const FILE = process.platform === 'win32' ? 'pumpkin.exe' : 'pumpkin';
+const CONFIG = 'pumpkin.toml';
+
+/** Named after its content, so that a better build of the same version is downloaded as well. */
+const folderOf = (build: Build) => build.sha256.slice(0, 12);
+
+/** Newest first. Leaves out everything that is not complete or not from a known place. */
+export function readReleases(json: string, platform: string): PumpkinRelease[] {
+  const list = JSON.parse(json) as { releases?: PumpkinRelease[] };
+  return (list.releases ?? []).filter((release) => {
+    const build = release.builds?.[platform];
+    return (
+      /^\d+(?:\.\d+)+$/.test(release.minecraft ?? '') &&
+      typeof release.version === 'string' &&
+      TRUSTED.test(build?.url ?? '') &&
+      /^[0-9a-f]{64}$/.test(build?.sha256 ?? '') &&
+      Number.isSafeInteger(build?.size)
+    );
+  });
+}
+
+/** The installed version as long as it is known, otherwise the newest for this Minecraft. */
+export function chooseRelease(
+  releases: PumpkinRelease[],
+  minecraft: string,
+  installed?: string
+): PumpkinRelease | undefined {
+  const fitting = releases.filter((r) => r.minecraft === minecraft);
+  return fitting.find((r) => r.version === installed) ?? fitting[0];
+}
+
+let cached: { releases: PumpkinRelease[]; at: number } | null = null;
+
+async function loadReleases(): Promise<PumpkinRelease[]> {
+  if (cached && Date.now() - cached.at < LIST_MAX_AGE_MS) return cached.releases;
+  try {
+    const res = await fetch(LIST_URL, {
+      headers: { 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    const releases = readReleases(text, PLATFORM);
+    if (releases.length === 0) throw new Error('The list is empty');
+    fs.writeFileSync(LIST_COPY, text);
+    cached = { releases, at: Date.now() };
+    return releases;
+  } catch {
+    try {
+      return readReleases(fs.readFileSync(LIST_COPY, 'utf-8'), PLATFORM);
+    } catch {
+      return BUILT_IN.builds[PLATFORM] ? [BUILT_IN] : [];
+    }
+  }
+}
+
+export async function listPumpkinVersions(): Promise<SoftwareVersion[]> {
+  const versions = new Set((await loadReleases()).map((r) => r.minecraft));
+  if (versions.size === 0) throw new Error('The versions of Pumpkin cannot be loaded right now');
+  return [...versions].map((version) => ({ version, type: 'release' as const }));
+}
+
+export async function latestPumpkin(minecraft: string): Promise<string | null> {
+  return chooseRelease(await loadReleases(), minecraft)?.version ?? null;
+}
+
+async function install(
+  release: PumpkinRelease,
   onProgress?: (percent: number, message: string) => void
-): Promise<InstalledSoftware> {
-  if (!build) throw new Error('Pumpkin is not available for this device');
-  if (version !== MINECRAFT) throw new Error(`Pumpkin is available for Minecraft ${MINECRAFT} only`);
-  const installed: InstalledSoftware = { jarFile: 'pumpkin', build: VERSION, requiredJava: 0 };
-  if (fs.existsSync(PROGRAM)) return installed;
-  const archive = path.join(PROGRAMS, 'pumpkin.tar.gz');
-  const staged = path.join(PROGRAMS, '.new');
+): Promise<string> {
+  const build = release.builds[PLATFORM];
+  const folder = path.join(PROGRAMS, folderOf(build));
+  const program = path.join(folder, FILE);
+  if (fs.existsSync(program)) return program;
+
+  const isArchive = build.url.endsWith('.tar.gz');
+  const archive = path.join(PROGRAMS, `${folderOf(build)}.tar.gz`);
+  const staged = `${folder}.new`;
   try {
     fs.rmSync(staged, { recursive: true, force: true });
-    await downloadFile(build.url, archive, {
+    fs.mkdirSync(staged, { recursive: true });
+    await downloadFile(build.url, isArchive ? archive : path.join(staged, FILE), {
       checksum: { algorithm: 'sha256', value: build.sha256 },
       sizeHint: build.size,
-      onProgress: reportBytes(`Pumpkin ${version}`, 5, 85, onProgress),
+      onProgress: reportBytes(`Pumpkin ${release.minecraft}`, 5, 85, onProgress),
     });
-    onProgress?.(90, 'Unpacking Pumpkin...');
-    await extractForeignArchive(archive, staged, 'tar.gz');
-    fs.chmodSync(path.join(staged, 'pumpkin'), 0o755);
-    replaceDir(staged, path.dirname(PROGRAM));
-    // Running servers are not disturbed by this, Linux keeps the file for them
-    for (const old of fs.readdirSync(PROGRAMS)) {
-      if (old !== path.basename(path.dirname(PROGRAM))) {
-        fs.rmSync(path.join(PROGRAMS, old), { recursive: true, force: true });
-      }
+    if (isArchive) {
+      onProgress?.(90, 'Unpacking Pumpkin...');
+      await extractForeignArchive(archive, staged, 'tar.gz');
     }
+    fs.chmodSync(path.join(staged, FILE), 0o755);
+    replaceDir(staged, folder);
   } finally {
     fs.rmSync(archive, { force: true });
     fs.rmSync(staged, { recursive: true, force: true });
   }
-  onProgress?.(100, `Installed Pumpkin ${version}`);
-  return installed;
+  return program;
 }
 
-/** The program, downloaded again when it is missing, such as after a transfer from another phone. */
-export async function pumpkinProgram(): Promise<string> {
-  await downloadPumpkin(MINECRAFT);
-  return PROGRAM;
+/** Deletes programs that no server uses any more. */
+function removeUnused(releases: PumpkinRelease[], keep: PumpkinRelease): void {
+  const used = new Set([folderOf(keep.builds[PLATFORM])]);
+  for (const cfg of store.list()) {
+    const release = cfg.software === 'pumpkin' && chooseRelease(releases, cfg.version, cfg.build);
+    if (release) used.add(folderOf(release.builds[PLATFORM]));
+  }
+  for (const entry of fs.readdirSync(PROGRAMS)) {
+    if (used.has(entry.split('.')[0])) continue;
+    try {
+      fs.rmSync(path.join(PROGRAMS, entry), { recursive: true, force: true });
+    } catch {
+      // Windows does not delete a program that is running; the next time does
+    }
+  }
+}
+
+export async function downloadPumpkin(
+  minecraft: string,
+  onProgress?: (percent: number, message: string) => void
+): Promise<InstalledSoftware> {
+  if (!pumpkinRunsHere) throw new Error('Pumpkin is not available for this device');
+  const releases = await loadReleases();
+  const release = chooseRelease(releases, minecraft);
+  if (!release) throw new Error(`Pumpkin is not available for Minecraft ${minecraft}`);
+  await install(release, onProgress);
+  removeUnused(releases, release);
+  onProgress?.(100, `Installed Pumpkin ${minecraft}`);
+  return { jarFile: 'pumpkin', build: release.version, requiredJava: 0 };
+}
+
+/** The program of a server, downloaded again when it is missing, such as after a transfer. */
+export async function pumpkinProgram(
+  cfg: ServerConfig
+): Promise<{ program: string; build: string }> {
+  if (!pumpkinRunsHere) throw new Error('Pumpkin is not available for this device');
+  const release = chooseRelease(await loadReleases(), cfg.version, cfg.build);
+  if (!release) throw new Error(`Pumpkin is not available for Minecraft ${cfg.version}`);
+  return { program: await install(release), build: release.version };
 }
 
 /** Sets one value of a TOML file and leaves the rest alone. An empty section means the top. */

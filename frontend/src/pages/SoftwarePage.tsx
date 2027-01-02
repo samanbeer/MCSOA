@@ -9,6 +9,7 @@ import { InstallProgressCard, ModpackInstallModal } from '../components/software
 import { ModpackBrowser } from '../components/software/ModpackBrowser';
 import { VersionList } from '../components/software/VersionList';
 import type { ContentHit, NavTab, ServerView, SoftwareId, SoftwareInfo } from '../types';
+import { SoftwarePicker } from '../components/software/SoftwarePicker';
 
 interface SoftwarePageProps {
   server: ServerView;
@@ -240,90 +241,35 @@ export function SoftwarePage({
         </div>
       )}
 
-      {/* Software Type Selector (Vanilla, Paper, Fabric, NeoForge, Forge + Modpacks) */}
-      <div className="software-grid">
-        {catalog.map((sw) => {
-          const isSelected = selectedTab === sw.id;
-          const isCurrent = server.software === sw.id;
-          return (
-            <button
-              key={sw.id}
-              className={`software-card ${isSelected ? 'selected' : ''}`}
-              onClick={() => setSelectedTab(sw.id)}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: 8,
-                }}
-              >
-                <span style={{ fontSize: 18, fontWeight: 800 }}>{sw.name}</span>
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    padding: '3px 8px',
-                    borderRadius: 999,
-                    background: isCurrent ? '#26b832' : '#2d3138',
-                    color: '#fff',
-                  }}
-                >
-                  {isCurrent ? 'Active' : sw.badge}
-                </span>
-              </div>
-              <p style={{ fontSize: 13, color: '#b0b7c3', lineHeight: 1.45 }}>
-                {sw.description}
-              </p>
-            </button>
-          );
-        })}
+      <SoftwarePicker
+        catalog={catalog}
+        value={selectedTab}
+        current={server.software}
+        onSelect={setSelectedTab}
+      />
 
-        {/* Modpacks Card */}
-        <button
-          className={`software-card ${selectedTab === 'modpacks' ? 'selected' : ''}`}
-          onClick={() => setSelectedTab('modpacks')}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: 8,
-            }}
-          >
-            <span
-              style={{
-                fontSize: 18,
-                fontWeight: 800,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 7,
-              }}
-            >
-              <Boxes size={18} color="#34d042" />
-              Modpacks
-            </span>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                padding: '3px 8px',
-                borderRadius: 999,
-                background: '#26b832',
-                color: '#fff',
-              }}
-            >
-              Auto-Setup
-            </span>
-          </div>
-          <p style={{ fontSize: 13, color: '#b0b7c3', lineHeight: 1.45 }}>
-            Search Modrinth or CurseForge modpacks, or upload a .zip / .mrpack —
-            automatically installs the matching mod loader.
-          </p>
-        </button>
-      </div>
+      <button
+        type="button"
+        className={`software-option modpacks ${selectedTab === 'modpacks' ? 'selected' : ''}`}
+        onClick={() => setSelectedTab('modpacks')}
+      >
+        <span className="software-icon">
+          <Boxes size={26} color="#26b832" />
+        </span>
+        <span className="software-option-text">
+          <span className="software-option-name">
+            <span>Modpacks</span>
+            <span className="software-badge green">Automatic setup</span>
+          </span>
+          <span className="software-option-desc">
+            Find a modpack on Modrinth or CurseForge, or upload a .zip or .mrpack. The matching mod
+            loader is installed for you.
+          </span>
+        </span>
+        <span className="software-check">
+          {selectedTab === 'modpacks' && <Check size={13} strokeWidth={3.5} />}
+        </span>
+      </button>
 
       {selectedTab === 'modpacks' ? (
         <ModpackBrowser

@@ -10,7 +10,7 @@ import { downloadFile, pickChecksum, USER_AGENT } from './download.js';
 import { cpus } from './cpu.js';
 import { ensureJavaRuntime, inferRequiredJavaForMcVersion } from './javaManager.js';
 import { canUseLobby, isLobbyOn } from './lobby/picolimbo.js';
-import { pumpkinBuild, pumpkinLine, pumpkinProgram, writePumpkinConfig } from './software/pumpkin.js';
+import { pumpkinLine, pumpkinProgram, writePumpkinConfig } from './software/pumpkin.js';
 import { relayClient } from './relayClient.js';
 import {
   ensureEulaAccepted,
@@ -1045,9 +1045,10 @@ class ServerManager {
   private async startPumpkin(cfg: ServerConfig, dir: string): Promise<ServerView> {
     let program: string;
     try {
-      program = await pumpkinProgram();
+      const found = await pumpkinProgram(cfg);
+      program = found.program;
       writePumpkinConfig(cfg, dir);
-      if (cfg.build !== pumpkinBuild) store.update(cfg.id, { build: pumpkinBuild });
+      if (cfg.build !== found.build) store.update(cfg.id, { build: found.build });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       this.updateState(cfg.id, { status: 'crashed', installProgress: null, lastError: msg });

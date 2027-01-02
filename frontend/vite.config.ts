@@ -1,8 +1,16 @@
 import { defineConfig } from 'vite';
+import legacy from '@vitejs/plugin-legacy';
 import react from '@vitejs/plugin-react';
+import { oldBrowsers } from './old-browsers';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    // Old phones with Android 7 may still have a browser from 2016. Newer ones do not load this.
+    legacy({ targets: ['chrome >= 51'] }),
+    oldBrowsers(),
+  ],
+  build: { cssTarget: 'chrome51' },
   server: {
     port: 5173,
     proxy: {

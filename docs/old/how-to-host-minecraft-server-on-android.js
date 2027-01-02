@@ -314,4 +314,10 @@ var __values = (this && this.__values) || function(o) {
     var tocSeen = new IntersectionObserver(function (es) { return es.forEach(function (e) { if (e.isIntersecting)
         document.querySelectorAll('#toc a').forEach(function (a) { return a.setAttribute('aria-current', a.hash == '#' + e.target.id); }); }); }, { rootMargin: '-35% 0px -55% 0px' });
     document.querySelectorAll('.step').forEach(function (s) { return tocSeen.observe(s); });
+    var openAnswer = function () { var d = location.hash == '#old-phones' && $('old-phones'); if (d) {
+        d.open = true;
+        d.scrollIntoView();
+    } };
+    addEventListener('hashchange', openAnswer);
+    openAnswer();
 })();

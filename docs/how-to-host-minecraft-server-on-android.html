@@ -113,6 +113,14 @@
     "@type": "Answer",
     "text": "No. The app updates itself and leaves worlds, plugins, mods and backups alone. If a server is running, the app tells you before it updates."
    }
+  },
+  {
+   "@type": "Question",
+   "name": "Does it run on an old 32-bit phone?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yes, on Android 7 or newer. MCSOA recommends Pumpkin there, a light Minecraft server that needs no Java. It is still in development, supports only Minecraft Java 26.4.1 and takes no plugins or mods. We tested it with one player on a phone from 2015 with 2 GB of memory, so start small."
+   }
   }
  ]
 }
@@ -148,10 +156,11 @@ if(js){try{if(localStorage.getItem('motion')=='on')d.documentElement.classList.a
 <section class="band dirt dark"><div class="strip" data-strip="grass"></div><svg id="walker" viewBox="-40 -100 80 118" aria-hidden="true"></svg>
  <h2>Will your phone do?</h2>
  <table class="req"><thead><tr><th></th><th>It works with</th><th>Better</th></tr></thead><tbody>
- <tr><th scope="row">Android</th><td data-l="It works with">8 or newer, 64-bit</td><td data-l="Better">11 or newer</td></tr>
- <tr><th scope="row">Memory</th><td data-l="It works with">4 GB</td><td data-l="Better">6 GB or more, for modpacks too</td></tr>
+ <tr><th scope="row">Android</th><td data-l="It works with">7 or newer</td><td data-l="Better">11 or newer</td></tr>
+ <tr><th scope="row">Memory</th><td data-l="It works with">4 GB, or 2 GB on a 32-bit phone</td><td data-l="Better">6 GB or more, for modpacks too</td></tr>
  <tr><th scope="row">Free space</th><td data-l="It works with">2 GB</td><td data-l="Better">5 GB for worlds and backups</td></tr>
  </tbody></table>
+ <p style="margin-top:22px">Old 32-bit phones work too, <a href="#old-phones">with some limits</a>.</p>
 </section>
 
 <section class="band stone"><div class="strip" data-strip="stone"></div>
@@ -169,6 +178,7 @@ if(js){try{if(localStorage.getItem('motion')=='on')d.documentElement.classList.a
 <section class="band slate dark" id="faq"><div class="strip" data-strip="slate"></div>
  <div class="faq" style="margin-top:0"><h2>Good to know</h2><div>
  <details open><summary>How many friends can join?</summary><p>A modern phone usually handles 2 to 10 players. Mods and a long view distance lower that.</p></details><details><summary>Can I close the app or lock the screen?</summary><p>Yes. The server runs in the background. If it stops, check that MCSOA has unrestricted battery use in Android settings.</p></details><details><summary>What about battery and heat?</summary><p>A server keeps the processor busy. Leave the phone plugged in, out of its case and somewhere cool. Stats shows the temperature.</p></details><details><summary>Can I manage it from a computer?</summary><p>Yes. Create an account with a password in the Access tab, allow access from your network, then open the address it shows in a browser.</p></details><details><summary>Will an update delete my world?</summary><p>No. The app updates itself and leaves worlds, plugins, mods and backups alone. If a server is running, the app tells you before it updates.</p></details>
+ <details id="old-phones"><summary>Does it run on an old 32-bit phone?</summary><p>Yes, on Android 7 or newer. MCSOA recommends <a href="https://github.com/Pumpkin-MC/Pumpkin">Pumpkin</a> there, a light Minecraft server that needs no Java. It is still in development, supports only Minecraft Java 26.4.1 and takes no plugins or mods. We tested it with one player on a phone from 2015 with 2 GB of memory, so start small.</p></details>
  <details><summary>Rooted phone or Termux?</summary><p>Root is optional and switches on a faster mode in the app. If you prefer Termux, install it from <a href="https://f-droid.org/en/packages/com.termux/">F-Droid</a>, not Google Play, run <code>pkg update -y &amp;&amp; pkg install -y curl</code> and then one of these:</p><div id="termux" style="padding-bottom:22px"></div></details>
  </div></div>
 </section>
@@ -183,6 +193,9 @@ if(js){try{if(localStorage.getItem('motion')=='on')d.documentElement.classList.a
 $('termux').innerHTML=cmd(SH_('termux'),'Copy, without root')+cmd(SH_('termux-root'),'Copy, with root');
 const tocSeen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)document.querySelectorAll('#toc a').forEach(a=>a.setAttribute('aria-current',a.hash=='#'+e.target.id))}),{rootMargin:'-35% 0px -55% 0px'});
 document.querySelectorAll('.step').forEach(s=>tocSeen.observe(s));
+// A link to a question opens its answer.
+const openAnswer=()=>{const d=location.hash=='#old-phones'&&$('old-phones');if(d){d.open=true;d.scrollIntoView()}};
+addEventListener('hashchange',openAnswer);openAnswer();
 </script>
 </body>
 </html>
